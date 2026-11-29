@@ -668,6 +668,10 @@
         if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onRide(m);
         return;
       }
+      if (m.type === 'world_share') {
+        if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onShare(m);
+        return;
+      }
       if (m.type === 'started') {
         started = true; state = m.state; keys = {};
         lobbyEl.hidden = true; gameWrap.hidden = false; overEl.hidden = true;

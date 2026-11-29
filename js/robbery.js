@@ -35,7 +35,8 @@
       needPick: 'Нет отмычек — замок сопротивляется.', needDrill: 'Нет дрели — сверлить придётся вручную.',
       drillHint: 'Удерживай кнопку — сверли замок. Тревога растёт.', pickHint: 'Лови щелчок и фиксируй отмычку.',
       guardSee: 'Охрана заметила лицо!', guardMask: 'Маска скрывает лицо.',
-      alarmLabel: 'ТРЕВОГА', noiseLabel: 'ШУМ', storeShort: 'МАГАЗИН', bankShort: 'БАНК · СЕЙФ'
+      alarmLabel: 'ТРЕВОГА', noiseLabel: 'ШУМ', storeShort: 'МАГАЗИН', bankShort: 'БАНК · СЕЙФ',
+      lookout: 'РОБЕРТ НА ШУХЕРЕ'
     },
     en: {
       store: 'STORE · TILL', bank: 'BANK · SAFE', final: 'THE BIG JOB · BANK', robbery: 'ROBBERY',
@@ -50,7 +51,8 @@
       needPick: 'No lockpicks — the lock resists.', needDrill: 'No drill — you must drill by hand.',
       drillHint: 'Hold the button to drill the lock. The alarm grows.', pickHint: 'Catch the click and set the pick.',
       guardSee: 'Security saw your face!', guardMask: 'The mask hides your face.',
-      alarmLabel: 'ALARM', noiseLabel: 'NOISE', storeShort: 'STORE', bankShort: 'BANK · SAFE'
+      alarmLabel: 'ALARM', noiseLabel: 'NOISE', storeShort: 'STORE', bankShort: 'BANK · SAFE',
+      lookout: 'ROBERT IS THE LOOKOUT'
     }
   };
   const L = () => STR[window.UFA_I18N && window.UFA_I18N.lang === 'en' ? 'en' : 'ru'];
@@ -65,6 +67,7 @@
   const ellipse = (x, y, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
 
   let active = false, cb = null, exitCb = null, kind = 'store', finalJob = false, phase = 'threat';
+  let partner = false;
   let threat = 0, alarm = 0, loot = 0, maxLoot = 600, holding = false;
   let t = 0, raf = 0, last = 0, msg = '', msgT = 0, flash = 0;
   let dialAngle = 0, dialTarget = 0, dialStep = 0, dialDir = 1, clickCool = 0, near = false;
@@ -82,6 +85,8 @@
     finalJob = !!(opts && opts.kind === 'final');
     phase = 'threat'; threat = 0; alarm = 0; loot = 0; holding = false;
     maxLoot = finalJob ? 12000 : kind === 'bank' ? 3800 : 620;
+    partner = !!(opts && opts.partner);
+    if (partner) maxLoot = Math.round(maxLoot * 1.5);
     mask = !!(opts && opts.mask);
     lockpick = Number(opts && opts.lockpick) || 0;
     drill = Number(opts && opts.drill) || 0;
@@ -91,8 +96,8 @@
     t = 0; msg = ''; msgT = 0; flash = 0; finished = false; credited = false;
     dialAngle = 0; dialDir = 1; dialStep = 0; clickCool = 0; near = false;
     dialTarget = Math.floor(rand() * 100);
-    alarm = mask ? 0 : kind === 'bank' ? 10 : 6;
-    if (!mask) say(S('guardSee'), 2.6);
+    alarm = (mask || partner) ? 0 : kind === 'bank' ? 10 : 6;
+    if (!mask && !partner) say(S('guardSee'), 2.6);
     screen.hidden = false;
     titleEl.textContent = finalJob ? S('final') : kind === 'bank' ? S('bank') : S('store');
     kickerEl.textContent = S('robbery');
@@ -123,7 +128,7 @@
     if (finished) return;
     finished = true; active = false;
     if (raf) cancelAnimationFrame(raf);
-    const res = { loot: success ? Math.floor(loot) : 0, failed: !success, kind, alarm: Math.floor(alarm), usedDrill: success && lockType === 'drill' };
+    const res = { loot: success ? Math.floor(loot) : 0, failed: !success, kind, alarm: Math.floor(alarm), usedDrill: success && lockType === 'drill', partner };
     screen.hidden = true;
     const f = cb; cb = null;
     if (f) f(res);
@@ -205,7 +210,7 @@
     if (!active) return;
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
     last = now; t += dt;
-    const maskK = mask ? 0.62 : 1;
+    const maskK = (mask ? 0.62 : 1) * (partner ? 0.72 : 1);
     const noiseK = 1 + noise / 180;
     if (phase === 'threat') {
       if (holding) {
@@ -287,6 +292,15 @@
     // игрок с пистолетом
     const aiming = phase !== 'vault';
     window.GAME_ART.drawPerson(c, 100, 184, ALICE, 'right', 0, 1.45);
+    if (partner) {
+      const ROBERT = { skin: '#d9a878', hair: '#2a1c16', hairStyle: 'short', coat: '#3a5a7a', scarf: '#c8d8e8', pants: '#2a3442', hatType: 'none', noStar: true };
+      window.GAME_ART.drawPerson(c, 48, 184, ROBERT, 'right', 0, 1.35);
+      c.font = '700 7px "Golos Text", sans-serif';
+      c.fillStyle = 'rgba(255,232,176,.7)';
+      c.textAlign = 'center';
+      c.fillText(S('lookout'), 48, 202);
+      c.textAlign = 'left';
+    }
     if (mask) {
       R(c, 96, 157, 14, 4, '#1b2026');
       R(c, 98, 157, 10, 1, '#8a939c');
@@ -434,5 +448,5 @@
   });
   if (window.UFA_I18N) window.UFA_I18N.onChange(() => { if (active) { titleEl.textContent = kind === 'bank' ? S('bank') : S('store'); kickerEl.textContent = S('robbery'); const al = document.getElementById('robberyAlarmLabel'); const nl = document.getElementById('robberyNoiseLabel'); const tl = document.getElementById('robberyThreatLabel'); if (al) al.textContent = S('alarmLabel'); if (nl) nl.textContent = S('noiseLabel'); if (tl) tl.textContent = S('threat'); updateHud(); } });
 
-  window.GAME_ROBBERY = { open, abort, get active() { return active; }, get debug() { return { phase, threat, alarm, loot, dialStep, near }; } };
+  window.GAME_ROBBERY = { open, abort, get active() { return active; }, get debug() { return { phase, threat, alarm, loot, dialStep, near, maxLoot, partner }; } };
 })();

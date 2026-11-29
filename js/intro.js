@@ -1,5 +1,5 @@
 /* =========================================================
-   ВСТУПЛЕНИЕ: Гонконг → Уфа
+   ВСТУПЛЕНИЕ: аэропорт → полёт → Уфа
    Пиксельная заставка с оригинальной 8-битной темой.
    ========================================================= */
 (function () {
@@ -22,7 +22,7 @@
 
   // Инструментальная тема вступления: тот же мотив, без вокала.
   // offset — с какой секунды начинать трек (0: файл уже нарезан под сцену прилёта).
-  const INTRO_TRACK = 'assets/audio/intro-indie.mp3';
+  const INTRO_TRACK = 'assets/audio/intro-airport.mp3';
   const INTRO_TRACK_OFFSET = 0;
   if (window.GAME_AUDIO && window.GAME_AUDIO.preloadIntroTrack) window.GAME_AUDIO.preloadIntroTrack(INTRO_TRACK);
 
@@ -188,102 +188,106 @@
     ctx.globalAlpha = 1;
   }
 
-  function drawHK(t) {
-    drawSky('#071321', '#264b6b');
-    drawStars(t, 120);
-    drawMoon(310, 42, 13);
+  function drawAirport(t) {
+    // стены терминала
+    R(0, 0, W, H, '#1b2733');
+    R(0, 0, W, 26, '#141e28');
+    R(0, 26, W, 4, '#2c3d4b');
+    for (let i = 0; i < 8; i++) R(18 + i * 48, 7, 30, 3, '#2f4a5e');
 
-    // далёкие холмы
-    ctx.fillStyle = '#0a1a26';
+    // окно на лётное поле
+    const wx = 10, wy = 32, ww = 240, wh = 116;
+    R(wx - 4, wy - 4, ww + 8, wh + 8, '#2c3d4b');
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(0, 128);
-    ctx.lineTo(38, 92); ctx.lineTo(70, 116); ctx.lineTo(104, 86);
-    ctx.lineTo(140, 118); ctx.lineTo(180, 96); ctx.lineTo(220, 120);
-    ctx.lineTo(260, 90); ctx.lineTo(310, 118); ctx.lineTo(350, 100);
-    ctx.lineTo(384, 124); ctx.lineTo(384, 160); ctx.lineTo(0, 160);
-    ctx.closePath();
-    ctx.fill();
-
-    // небоскрёбы Гонконга
-    const buildings = [
-      [6, 92, 24, 80], [32, 74, 18, 98], [52, 100, 26, 72],
-      [80, 62, 22, 110], [104, 88, 30, 84], [136, 70, 20, 102],
-      [158, 96, 34, 76], [194, 78, 24, 94], [220, 104, 26, 68],
-      [248, 66, 22, 106], [272, 92, 30, 80], [304, 76, 24, 96],
-      [330, 104, 28, 68], [360, 88, 20, 84]
-    ];
-    for (const [bx, by, bw, bh] of buildings) {
-      R(bx, by, bw, bh, '#0c1a27');
-      R(bx, by, bw, 1, '#173247');
-      for (let wy = by + 5; wy < by + bh - 4; wy += 6) {
-        for (let wx = bx + 3; wx < bx + bw - 3; wx += 5) {
-          if ((wx * 7 + wy * 13 + Math.floor(t * 0.7)) % 11 < 5) {
-            R(wx, wy, 2, 3, (wx + wy) % 3 === 0 ? '#ffd98a' : '#7fc0d9');
-          }
-        }
-      }
+    ctx.rect(wx, wy, ww, wh);
+    ctx.clip();
+    // небо
+    const bands = 14;
+    for (let i = 0; i < bands; i++) {
+      ctx.fillStyle = mixHex('#081422', '#2f5878', i / (bands - 1));
+      ctx.fillRect(wx, Math.floor(wy + wh * i / bands), ww, Math.ceil(wh / bands) + 1);
     }
-
-    // неоновые вывески
-    const neons = [
-      [58, 112, 12, 15, '#e05a8f'], [112, 124, 8, 22, '#5bd1c8'],
-      [188, 104, 14, 10, '#ffd36a'], [230, 118, 9, 18, '#b56bff'],
-      [286, 108, 12, 14, '#ff7a5e'], [346, 120, 8, 16, '#6ee7a8']
-    ];
-    for (let i = 0; i < neons.length; i++) {
-      const [nx, ny, nw, nh, col] = neons[i];
-      const flick = Math.sin(t * 3.1 + i * 2) > -0.75 ? 1 : 0.45;
-      ctx.globalAlpha = 0.16 * flick;
-      R(nx - 4, ny - 4, nw + 8, nh + 8, col);
-      ctx.globalAlpha = 0.9 * flick;
-      R(nx, ny, nw, nh, col);
-      R(nx + 2, ny + 3, 2, nh - 6, 'rgba(8,14,21,.55)');
-      R(nx + nw - 4, ny + 3, 2, nh - 6, 'rgba(8,14,21,.55)');
+    drawStars(t, wy + 70);
+    drawMoon(wx + 236, wy + 24, 10);
+    // полоса и рулёжка
+    R(wx, wy + 84, ww, wh - 84, '#0d1a24');
+    R(wx, wy + 84, ww, 2, '#3a5a70');
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 14; i++) {
+      const lx = wx + 8 + i * 21;
+      ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 4 + i);
+      R(lx, wy + 100, 2, 1, '#ffd98a');
+      R(lx, wy + 106, 1, 1, '#5bd1c8');
     }
     ctx.globalAlpha = 1;
+    // здание терминала вдали
+    R(wx, wy + 62, 70, 22, '#10202c');
+    for (let i = 0; i < 10; i++) R(wx + 4 + i * 7, wy + 66, 3, 3, i % 3 ? '#ffd98a' : '#7fc0d9');
+    // самолёт у гейта
+    drawPlane(wx + 30, wy + 78, 1.1, Math.sin(t * 5) > 0);
+    // взлетающий самолёт
+    if (t > 1.4) drawPlane(wx + 120 + (t - 1.4) * 30, wy + 58 - (t - 1.4) * 9, 0.85, Math.sin(t * 6) > 0);
+    ctx.restore();
 
-    // набережная и гавань
-    R(0, 158, W, 10, '#0b1a25');
-    R(0, 158, W, 1, '#2f4d5c');
-    for (let i = 0; i < 18; i++) {
-      const x = i * 22 + 3;
-      R(x, 160, 1, 8, '#12242f');
+    // рама окна и стойки
+    R(wx - 4, wy - 4, ww + 8, 4, '#3a4f5e');
+    R(wx - 4, wy + wh, ww + 8, 4, '#3a4f5e');
+    R(wx - 4, wy - 4, 4, wh + 8, '#3a4f5e');
+    R(wx + ww, wy - 4, 4, wh + 8, '#3a4f5e');
+    for (let i = 1; i < 5; i++) R(wx + i * (ww / 5), wy, 2, wh, '#33485a');
+
+    // табло рейсов справа
+    const bx = 262, by = 34, bw = 60, bh = 66;
+    R(bx - 2, by - 2, bw + 4, bh + 4, '#0c141c');
+    R(bx, by, bw, bh, '#0a1018');
+    for (let i = 0; i < 6; i++) {
+      const yy = by + 5 + i * 10;
+      R(bx + 4, yy, 18, 3, i === 0 ? '#ffd98a' : 'rgba(155,220,180,.5)');
+      R(bx + 26, yy, 12, 3, i === 0 ? '#9fe0a8' : 'rgba(159,224,168,.35)');
+      R(bx + 42, yy, 15, 3, i === 0 ? '#ffd98a' : 'rgba(255,217,138,.3)');
     }
-    const waterTop = 168;
-    R(0, waterTop, W, H - waterTop, '#0a1c2b');
-    for (let i = 0; i < 26; i++) {
-      const wx = (i * 41 + t * 10 * (i % 3 + 1)) % (W + 20) - 10;
-      R(wx, waterTop + 4 + (i % 7) * 9, 12, 1, 'rgba(127,192,217,.25)');
-      if (i % 4 === 0) R(wx + 20, waterTop + 10 + (i % 5) * 8, 6, 1, 'rgba(255,217,138,.22)');
-    }
-    // отражения неона
-    for (let i = 0; i < 8; i++) {
-      const nx = 30 + i * 46;
-      ctx.globalAlpha = 0.12 + 0.06 * Math.sin(t * 2 + i);
-      R(nx, waterTop + 3, 3, 38, i % 2 ? '#e05a8f' : '#ffd98a');
-      ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.16 + 0.05 * Math.sin(t * 3);
+    R(bx, by, bw, bh, '#5bd1c8');
+    ctx.globalAlpha = 1;
+
+    // стойка регистрации
+    R(0, 150, 118, 8, '#2f4250');
+    R(0, 158, 118, 44, '#243440');
+    R(4, 154, 110, 4, '#3a5266');
+    R(20, 132, 26, 18, '#16222c');
+    R(22, 134, 22, 12, '#1f3848');
+    R(24, 136, 18, 8, '#5bd1c8');
+    R(48, 138, 6, 12, '#16222c');
+
+    // кресла ожидания
+    for (let i = 0; i < 4; i++) {
+      const sx = 132 + i * 30;
+      R(sx, 196, 22, 6, '#2a3b48');
+      R(sx + 2, 202, 3, 12, '#1d2b36');
+      R(sx + 17, 202, 3, 12, '#1d2b36');
+      R(sx, 188, 22, 8, '#33485a');
     }
 
-    // пирс
-    R(0, 222, W, 18, '#0c151d');
-    R(0, 222, W, 2, '#2a3b46');
-    for (let i = 0; i < 20; i++) R(i * 20, 224, 1, 16, '#12222c');
+    // пол
+    R(0, 214, W, 26, '#33434f');
+    for (let i = 0; i < 13; i++) R(i * 30, 214, 1, 26, 'rgba(20,30,40,.35)');
+    R(0, 214, W, 2, '#4a6274');
 
     // Элис с чемоданом
-    window.GAME_ART.drawPerson(ctx, 292, 222, MEI, 'right', 0, 1.9, {});
-    R(309, 206, 13, 11, '#7b4b3a');
-    R(309, 206, 13, 2, '#a06a50');
-    R(312, 208, 2, 8, '#5e382c');
-    R(318, 209, 2, 6, '#5e382c');
-    R(309, 217, 3, 2, '#2a201a');
-    R(319, 217, 3, 2, '#2a201a');
-    // сердечко-фонарик
-    const hx = 272, hy = 196 + Math.sin(t * 2) * 2;
+    window.GAME_ART.drawPerson(ctx, 244, 226, MEI, 'right', 0, 1.9, {});
+    R(261, 210, 13, 11, '#7b4b3a');
+    R(261, 210, 13, 2, '#a06a50');
+    R(264, 212, 2, 8, '#5e382c');
+    R(270, 213, 2, 6, '#5e382c');
+    R(261, 221, 3, 2, '#2a201a');
+    R(271, 221, 3, 2, '#2a201a');
+
+    // сердечко
+    const hx = 224, hy = 200 + Math.sin(t * 2) * 2;
     P(hx, hy, '#e05a63'); P(hx + 2, hy, '#e05a63');
     P(hx, hy + 1, '#e05a63'); P(hx + 1, hy + 1, '#e05a63'); P(hx + 2, hy + 1, '#e05a63');
     P(hx + 1, hy + 2, '#e05a63');
-
-    if (t > 1.6) drawPlane(230 + (t - 1.6) * 22, 64 - (t - 1.6) * 4, 0.9, Math.sin(t * 5) > 0);
   }
 
   function drawFlight(t) {
@@ -511,7 +515,7 @@
 
     if (t < 4.6) {
       if (currentScene !== 0) { currentScene = 0; drawCaptionScene(0); }
-      drawHK(t);
+      drawAirport(t);
     } else if (t < 9.4) {
       if (currentScene !== 1) { currentScene = 1; drawCaptionScene(1); }
       drawFlight(t - 4.6);

@@ -1,7 +1,7 @@
 /* Alice in Ufa — service worker: офлайн-режим для GitHub Pages */
 'use strict';
 
-const CACHE = 'alice-ufa-v4';
+const CACHE = 'alice-ufa-v5';
 const CORE = [
   './',
   './index.html',

@@ -606,6 +606,14 @@ wss.on('connection', ws => {
         for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_ride', ride: payload });
         return;
       }
+      if (m.type === 'world_share') {
+        const payload = {
+          amount: Math.max(0, Math.min(100000, Math.round(Number(m.amount) || 0))),
+          reason: String(m.reason || '').slice(0, 32)
+        };
+        for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_share', share: payload });
+        return;
+      }
       if (m.type === 'leave') { removePlayer(ws); return; }
       return;
     }

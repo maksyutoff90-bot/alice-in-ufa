@@ -33,6 +33,7 @@
   let looksOverride = null;
   let bossLook = null;
   let bossName = '';
+  let arenaStage = 0, arenaName = '';
   let p1 = null, p2 = null;
   let keys = {};
   let hitstop = 0, shake = 0, flash = 0;
@@ -46,7 +47,7 @@
     enemyEl.textContent = p2 && p2.boss ? (bossName || L().boss) : L().enemy;
   }
   function syncLabels() {
-    kickerEl.textContent = labelsOverride && labelsOverride.kicker ? labelsOverride.kicker : L().kicker;
+    kickerEl.textContent = (labelsOverride && labelsOverride.kicker ? labelsOverride.kicker : L().kicker) + (arenaName ? ' · ' + arenaName : '');
     titleEl.textContent = labelsOverride && labelsOverride.title ? labelsOverride.title : L().title;
     aliceEl.textContent = L().alice;
     syncEnemyLabel();
@@ -76,6 +77,8 @@
     looksOverride = (opts && opts.looks) || null;
     bossLook = (opts && opts.looks && opts.looks.boss) || null;
     bossName = String((opts && opts.bossName) || '');
+    arenaStage = Math.max(0, Math.min(2, Number(opts && opts.stage) || 0));
+    arenaName = String((opts && opts.arenaName) || '');
     boss = !!(opts && opts.boss);
     rounds = Math.max(1, Math.min(5, Number(opts && opts.rounds) || 1));
     power = Math.max(0, Math.min(4, Number(opts && opts.power) || 0));
@@ -331,20 +334,29 @@
     if (shake > 0.2) c.translate(rnd(-shake, shake), rnd(-shake * 0.6, shake * 0.6));
 
     const time = t;
-    R(0, 0, 480, 270, '#17120f');
+    const palette = [
+      { bg: '#17120f', hall: '#1e1713', crowd: ['#2e2119', '#38281e', '#251a14'], seat: '#1b1310', floor: '#8a6a4a', edge: '#a88058', trim: '#6a4a32' },
+      { bg: '#0e1420', hall: '#141c2a', crowd: ['#1e2a3a', '#26344a', '#172234'], seat: '#101826', floor: '#5a6a7a', edge: '#7a8a9a', trim: '#3a4a5a' },
+      { bg: '#1a0e20', hall: '#241430', crowd: ['#33203e', '#3e2850', '#281a34'], seat: '#1c1026', floor: '#7a4a6a', edge: '#9a6a8a', trim: '#4a2a3a' }
+    ][arenaStage];
+    const rope1 = ['#c8443b', '#4a8ac8', '#e05a8f'][arenaStage];
+    const rope2 = ['#f4ead6', '#dfe8f0', '#ffe0f0'][arenaStage];
+    const lightCol = ['#ffe8b0', '#bfe0ff', '#ff9ad0'][arenaStage];
+    const logoCol = ['#3a2418', '#1a2a3a', '#3a1a2a'][arenaStage];
+    R(0, 0, 480, 270, palette.bg);
 
     // зал
-    R(0, 0, 480, 70, '#1e1713');
+    R(0, 0, 480, 70, palette.hall);
     for (let i = 0; i < 30; i++) {
       const x = 6 + i * 16, y = 14 + (i * 7) % 34;
-      ellipse(x, y, 4, 5, ['#2e2119', '#38281e', '#251a14'][i % 3]);
-      R(x - 5, y + 5, 10, 10, '#1b1310');
+      ellipse(x, y, 4, 5, palette.crowd[i % 3]);
+      R(x - 5, y + 5, 10, 10, palette.seat);
     }
     // прожекторы
     c.globalAlpha = 0.13 + 0.03 * Math.sin(time * 2.1);
-    ellipse(240, 60, 180, 26, '#ffe8b0');
-    ellipse(140, 58, 70, 18, '#fff4d8');
-    ellipse(340, 58, 70, 18, '#fff4d8');
+    ellipse(240, 60, 180, 26, lightCol);
+    ellipse(140, 58, 70, 18, lightCol);
+    ellipse(340, 58, 70, 18, lightCol);
     c.globalAlpha = 1;
 
     // зрители
@@ -364,23 +376,23 @@
 
     // настил ринга
     R(36, 66, 408, 8, '#5e4128');
-    R(44, 74, 392, 178, '#8a6a4a');
-    R(44, 74, 392, 5, '#a88058');
-    R(44, 240, 392, 12, '#6a4a32');
+    R(44, 74, 392, 178, palette.floor);
+    R(44, 74, 392, 5, palette.edge);
+    R(44, 240, 392, 12, palette.trim);
     R(44, 240, 392, 3, '#40291c');
     for (let i = 0; i < 6; i++) R(56, 92 + i * 26, 368, 1, 'rgba(60,40,24,.25)');
     // логотип на полу
     c.globalAlpha = 0.18;
-    c.fillStyle = '#3a2418';
+    c.fillStyle = logoCol;
     c.font = '700 30px "Pixelify Sans", "Golos Text", sans-serif';
     c.textAlign = 'center';
-    c.fillText('UFA', 240, 175);
+    c.fillText(arenaStage === 1 ? 'UFA TOP' : arenaStage === 2 ? 'NEON' : 'UFA', 240, 175);
     c.globalAlpha = 1;
     c.textAlign = 'left';
 
     // канаты
-    R(34, 92, 412, 3, '#c8443b');
-    R(34, 142, 412, 3, '#f4ead6');
+    R(34, 92, 412, 3, rope1);
+    R(34, 142, 412, 3, rope2);
     R(34, 66, 5, 190, '#5e4128');
     R(441, 66, 5, 190, '#5e4128');
     R(34, 66, 5, 6, '#a88058');

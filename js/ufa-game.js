@@ -101,6 +101,10 @@
   let cam = { x: 0, y: 0 };
   let waypoint = null;
   let courier = null;
+  let courierCoop = false;
+  function courierCoopNear() {
+    return state.loc === 'street' && coopPartnerNear(260);
+  }
   let driving = false;
   let sleeping = false;
   let jobIntroActive = false;
@@ -2122,6 +2126,12 @@
       }
       if (state.day % 30 === 0) {
         toast(T('holiday.' + (((state.day / 30 - 1) % 3) + 1)), 'ok', '🎉');
+        const tax = Math.round(Math.max(0, state.money - 500) * 0.1);
+        if (tax > 0) {
+          state.money -= tax;
+          toast(T('tax.paid', { n: tax }), '', '🧾');
+          updateHUD(); save();
+        }
       }
       if (state.day % 7 === 0) {
         state.rentDue = (state.rentDue || 0) + 250;
@@ -2503,6 +2513,32 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawHolidayLights(t) {
+    const step = 56;
+    const yBase = cam.y + 52;
+    const x0 = Math.floor(cam.x / step) * step - step;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255,232,176,.35)';
+    ctx.beginPath();
+    for (let x = x0; x <= cam.x + W + step; x += step) {
+      const y = yBase + Math.sin((x / step) * 1.1) * 5;
+      if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    const colors = ['#ffd98a', '#ff7a8a', '#8ad4ff', '#9fe0a8', '#f0b0ff'];
+    let i = 0;
+    for (let x = x0; x <= cam.x + W + step; x += step) {
+      const y = yBase + Math.sin((x / step) * 1.1) * 5;
+      const glow = 0.35 + 0.25 * ((Math.sin(t * 3 + i * 1.7) + 1) / 2);
+      ctx.globalAlpha = glow;
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.beginPath(); ctx.arc(x, y + 3, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = glow * 0.35;
+      ctx.beginPath(); ctx.arc(x, y + 3, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      i++;
+    }
+  }
   function drawWeatherGround(t) {
     if (!scene || scene.loc.id !== 'street') return;
     if (state.weather === 'rain') {
@@ -3029,6 +3065,7 @@
       ctx.globalAlpha = 1;
       ctx.textAlign = 'left';
     }
+    if (state.loc === 'street' && state.day % 30 === 0) drawHolidayLights(t);
     ctx.restore();
     const ph = phaseOf();
     if (ph === 'night') { ctx.fillStyle = 'rgba(7,14,38,.32)'; ctx.fillRect(0, 0, W, H); }
@@ -3831,6 +3868,8 @@
         }, {
           rounds: 3,
           power: state.arenaWeapon === 'bat' ? 2 : 0,
+          stage: state.day % 3,
+          arenaName: T('gym.arenaName' + (state.day % 3)),
           labels: { kicker: T('gym.arenaKicker'), title: T('gym.arenaTitle') },
           looks: {
             alice: Object.assign({}, PLAYER_LOOK),
@@ -3934,6 +3973,9 @@
       text = T('activity.cashierText') + (closed ? ' · ' + T('robbery.closedStore') : '');
       add(T('activity.startShift'), () => { hideSheets(); startStoreShift('cashier'); }, closed || state.energy < 20, closed ? T('robbery.closedStore') : T('hub.jobEnergy', { n: 20 }));
       add(T('robbery.store'), () => { hideSheets(); startRobbery('store'); }, closed || !hasPistol(), closed ? T('robbery.closedStore') : T('robbery.needGun'));
+      if (coopPartnerNear()) {
+        add(T('coop.robberyStore'), () => { hideSheets(); startRobbery('store', true); }, closed || !hasPistol(), closed ? T('robbery.closedStore') : T('robbery.needGun'));
+      }
     } else if (kind === 'merch') {
       eyebrow = T('activity.merch'); title = T('activity.merch');
       text = T('activity.merchText');
@@ -4540,6 +4582,9 @@
       add(T('bank.withdraw', { n: 500 }), () => bankMove(false, 500), closed || bal < 500, closed ? T('robbery.closedBank') : T('bank.noMoney'));
       add(T('bank.withdrawAll'), () => bankMove(false, bal), closed || bal <= 0, closed ? T('robbery.closedBank') : T('bank.noMoney'));
       add(T('robbery.bank'), () => { hideSheets(); startRobbery('bank'); }, closed || !hasPistol(), closed ? T('robbery.closedBank') : T('robbery.needGun'));
+      if (coopPartnerNear()) {
+        add(T('coop.robberyBank'), () => { hideSheets(); startRobbery('bank', true); }, closed || !hasPistol(), closed ? T('robbery.closedBank') : T('robbery.needGun'));
+      }
     } else if (kind === 'impound') {
       eyebrow = T('impound.title'); title = T('impound.title');
       text = T('impound.text');
@@ -5154,7 +5199,13 @@
     if (mode === 'play' && !overlay && !dialog.active && !arrest) openActivity('robertLetter');
     else pendingLetter = true;
   }
-  function startRobbery(kind) {
+  function coopPartnerNear(range) {
+    const co = window.GAME_WORLDCOOP;
+    if (!co || !co.active || !co.peer) return false;
+    if (co.peer.loc !== state.loc) return false;
+    return Math.hypot(co.peer.x - player.x, co.peer.y - player.y) < (range || 220);
+  }
+  function startRobbery(kind, partner) {
     if (pregnancyLocked()) return;
     if (!hasPistol()) { toast(T('robbery.needGun'), '', '!'); return; }
     if (!window.GAME_ROBBERY) return;
@@ -5164,6 +5215,7 @@
     window.GAME_ROBBERY.open({
       kind,
       mask: !!state.mask,
+      partner: !!partner,
       lockpick: state.lockpick || 0,
       drill: state.drill || 0,
       onDone: (res) => {
@@ -5172,6 +5224,13 @@
         if (res.loot > 0) {
           earn(res.loot, T('robbery.loot'));
           toast(T('robbery.done', { n: res.loot }), 'ok', '$');
+          if (partner && window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active) {
+            const cut = Math.round(res.loot * 0.4);
+            if (cut > 0) {
+              window.GAME_WORLDCOOP.share({ amount: cut, reason: 'robbery' });
+              toast(T('coop.shareOut', { n: cut }), 'ok', '🤝');
+            }
+          }
         } else if (res.failed) {
           toast(T('robbery.failed'), '', '!');
         }
@@ -6357,6 +6416,8 @@
       runJobIntro('courier', () => startCourier(true), { title: T('hub.courier'), sub: T('hub.courierDesc') });
       return;
     }
+    const coop = courierCoop;
+    courierCoop = false;
     useEnergy(15);
     addTime(90);
     const pickups = D.COURIER_SPOTS.filter(s => s.kind === 'pickup');
@@ -6371,11 +6432,11 @@
         guard++;
       } while ((drop.id === pickup.id || (drop.id === lastDrop && drops.length > 1)) && guard < 30);
       const dist = Math.hypot((pickup.x - drop.x) * TILE, (pickup.y - drop.y) * TILE);
-      const pay = Math.round((120 + dist * 0.22) / 10) * 10;
+      const pay = Math.round((120 + dist * 0.22) * (coop ? 1.35 : 1) / 10) * 10;
       orders.push({ pickup, drop, pay });
       lastDrop = drop.id;
     }
-    courier = { orders, index: 0, phase: 'pickup', time: 110, total: 0, done: 0, failed: 0, lastKey: '' };
+    courier = { orders, index: 0, phase: 'pickup', time: coop ? 140 : 110, total: 0, done: 0, failed: 0, lastKey: '', coop };
     waypoint = null;
     if (overlay) hideSheets();
     if (locTimer) clearTimeout(locTimer);
@@ -6402,13 +6463,20 @@
       courier.total += pay;
       courier.done++;
       earn(pay, T('job.courier'));
+      if (courier.coop && window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active) {
+        const cut = Math.round(pay * 0.35);
+        if (cut > 0) {
+          window.GAME_WORLDCOOP.share({ amount: cut, reason: 'courier' });
+          toast(T('coop.shareOut', { n: cut }), 'ok', '🤝');
+        }
+      }
       AUDIO.sfx('level');
       toast(T('courier.delivered', { n: pay, name: locSpot(o.drop, 'name') }), 'ok', '✓');
       courier.index++;
       if (courier.index >= courier.orders.length) finishCourier();
       else {
         courier.phase = 'pickup';
-        courier.time = 110;
+        courier.time = courier.coop ? 140 : 110;
         toast(T('courier.next'), '', '▣');
         updateCourierHud();
       }
@@ -6424,7 +6492,7 @@
     if (courier.index >= courier.orders.length) finishCourier();
     else {
       courier.phase = 'pickup';
-      courier.time = 110;
+      courier.time = courier.coop ? 140 : 110;
       updateCourierHud();
     }
     save();
@@ -6550,6 +6618,9 @@
       add(T('hub.photo'), T('hub.photoDesc'), T('hub.start'), () => { hideSheets(); startMakeup('photo'); }, state.clients < 3 || state.energy < 18, state.clients < 3 ? T('hub.photoLocked') : T('hub.jobEnergy', { n: 18 }));
       add(T('hub.hacker'), T('hub.hackerDesc'), T('sidejob.start'), () => { hideSheets(); startSideJob({ mode: 'sequence', intro: 'hacker', title: T('hub.hacker'), text: T('hub.hackerDesc'), rounds: 1, payPerHit: 1000, energy: 20, time: 120, label: T('job.hacker'), hard: true }); }, state.pregnancyKnown || state.energy < 20, state.pregnancyKnown ? T('preg.easyOnly') : T('hub.jobEnergy', { n: 20 }));
       add(T('hub.courier'), T('hub.courierDesc'), T('courier.start'), () => { hideSheets(); startCourier(); }, state.pregnancyKnown || state.energy < 15 || state.loc !== 'street', state.pregnancyKnown ? T('preg.easyOnly') : state.loc !== 'street' ? T('courier.needCity') : T('hub.jobEnergy', { n: 15 }));
+      if (courierCoopNear()) {
+        add(T('coop.courier'), T('coop.courierDesc'), T('courier.start'), () => { hideSheets(); courierCoop = true; startCourier(); }, state.pregnancyKnown || state.energy < 15 || state.loc !== 'street', state.pregnancyKnown ? T('preg.easyOnly') : state.loc !== 'street' ? T('courier.needCity') : T('hub.jobEnergy', { n: 15 }));
+      }
       add(T('hub.cashier'), T('hub.cashierDesc'), state.loc === 'store' ? T('store.cashier') : T('map.guide'), () => {
         hideSheets();
         if (state.loc === 'store') startStoreShift('cashier');
@@ -7188,6 +7259,15 @@
     if (!window.GAME_WORLDCOOP || window.GAME_WORLDCOOP.role !== 'p2') return;
     if (state.loc !== 'street') return;
     window.GAME_TRAFFIC.applyRemote(e.detail);
+  });
+  window.addEventListener('worldcoop:share', e => {
+    const d = e && e.detail;
+    const amount = Math.floor(Number(d && d.amount) || 0);
+    if (amount <= 0) return;
+    state.money += amount;
+    const reason = d && d.reason === 'courier' ? T('coop.courierShare') : T('coop.robberyShare');
+    toast(T('coop.shareIn', { n: amount, reason }), 'ok', '🤝');
+    updateHUD(); save();
   });
   window.addEventListener('worldcoop:ride', e => {
     const d = e && e.detail;

@@ -158,6 +158,22 @@
     const d = m.ride || m;
     window.dispatchEvent(new CustomEvent('worldcoop:ride', { detail: d }));
   }
+  function share(payload) {
+    if (!active || !ws || ws.readyState !== 1 || !payload) return false;
+    try {
+      ws.send(JSON.stringify({
+        type: 'world_share',
+        amount: Math.max(0, Math.round(Number(payload.amount) || 0)),
+        reason: String(payload.reason || '')
+      }));
+    } catch (e) { return false; }
+    return true;
+  }
+  function onShare(m) {
+    if (!active || !m) return;
+    const d = m.share || m;
+    window.dispatchEvent(new CustomEvent('worldcoop:share', { detail: d }));
+  }
   function onTraffic(m) {
     if (!active || !m || !m.traffic) return;
     window.dispatchEvent(new CustomEvent('worldcoop:traffic', { detail: m.traffic }));
@@ -219,7 +235,7 @@
   function peerLook() { return ownRole === 'p2' ? ALICE : ROBERT; }
 
   window.GAME_WORLDCOOP = {
-    attach, detach, leaveWorld, update, tick, chat, emote, gift, traffic, ride, onState, onChat, onEmote, onGift, onQuest, onQuestDone, onWallet, onBank, onBankDone, onTraffic, onRide,
+    attach, detach, leaveWorld, update, tick, chat, emote, gift, traffic, ride, share, onState, onChat, onEmote, onGift, onQuest, onQuestDone, onWallet, onBank, onBankDone, onTraffic, onRide, onShare,
     lookForPeer, peerLook, selfLook,
     get active() { return active; },
     get peer() { return peer; },
