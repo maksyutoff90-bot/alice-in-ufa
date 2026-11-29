@@ -928,9 +928,9 @@
       ctx.fillText('A', x, y - 32.5);
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
-      R(ctx, x - 11, y - 5, 22, 3, '#6a4a2a');
-      R(ctx, x - 9, y - 2, 2, 4, '#4a3320');
-      R(ctx, x + 7, y - 2, 2, 4, '#4a3320');
+      R(ctx, x + 3, y - 5, 22, 3, '#6a4a2a');
+      R(ctx, x + 5, y - 2, 2, 4, '#4a3320');
+      R(ctx, x + 21, y - 2, 2, 4, '#4a3320');
     } else {
       R(ctx, x - 12, y - 8, 24, 8, '#1f2a36');
       R(ctx, x - 8, y - 12, 16, 4, '#2a3744');
