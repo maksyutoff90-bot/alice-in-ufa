@@ -9,8 +9,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox'] });
   const errors = [];
-  const openGame = async () => {
-    const p = await browser.newPage();
+  const openGame = async (ctx) => {
+    const p = await (ctx || browser).newPage();
     p.on('pageerror', e => errors.push(String(e)));
     await p.setViewport({ width: 900, height: 700 });
     await p.goto(URL, { waitUntil: 'networkidle2' });
@@ -61,8 +61,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await b.screenshot({ path: path.join(__dirname, 'coop-b.png') });
 
   // ---------- открытый мир ----------
+  const worldCtx = browser.createBrowserContext
+    ? await browser.createBrowserContext()
+    : await browser.createIncognitoBrowserContext();
   const c = await openGame();
-  const d = await openGame();
+  const d = await openGame(worldCtx);
   await c.evaluate(() => window.GAME_ONLINE.open());
   await d.evaluate(() => window.GAME_ONLINE.open());
   await sleep(700);
@@ -90,6 +93,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     status: document.getElementById('onlineStatus').textContent
   }));
   if (!worldReady.enter) throw new Error('world enter button is hidden');
+  const friendsD = await d.evaluate(() => JSON.parse(localStorage.getItem('alice-ufa-friends') || '[]'));
+  if (!friendsD.length) throw new Error('partner was not added to friends');
   await c.evaluate(() => document.getElementById('onlineWorldEnter').click());
   await d.evaluate(() => document.getElementById('onlineWorldEnter').click());
   await sleep(700);
@@ -142,6 +147,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const worldBack = await d.evaluate(() => ({ active: !!(window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active) }));
   if (!worldBack.active) throw new Error('world co-op did not resume after rejoin');
 
-  console.log(JSON.stringify({ code, stateA, stateB, worldCode, worldReady, worldOnA, peerSeen, peerEmote, clockSync, gift, rejoinVisible, rejoined, worldBack, errors }, null, 2));
+  console.log(JSON.stringify({ code, stateA, stateB, worldCode, worldReady, friendsD, worldOnA, peerSeen, peerEmote, clockSync, gift, rejoinVisible, rejoined, worldBack, errors }, null, 2));
   await browser.close();
 })().catch(e => { console.error('COOP FAIL:', e.message); process.exit(1); });

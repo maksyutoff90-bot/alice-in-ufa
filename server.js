@@ -247,7 +247,7 @@ wss.on('connection', ws => {
     if (m.type === 'create') {
       removePlayer(ws, true);
       const room = makeRoom(m.mode);
-      const player = { ws, role: 'p1', name: String(m.name || 'Элис').slice(0, 20), token: seatToken() };
+      const player = { ws, role: 'p1', name: String(m.name || 'Элис').slice(0, 20), code: String(m.code || '').slice(0, 12), token: seatToken() };
       room.players.push(player);
       rooms.set(room.code, room);
       send(ws, { type: 'created', room: room.code, role: 'p1', mode: room.kind, token: player.token });
@@ -258,10 +258,10 @@ wss.on('connection', ws => {
       if (!room) return send(ws, { type: 'error', error: 'room_not_found' });
       if (room.players.length >= 2) return send(ws, { type: 'error', error: 'room_full' });
       removePlayer(ws, true);
-      const player = { ws, role: 'p2', name: String(m.name || 'Роберт').slice(0, 20), token: seatToken() };
+      const player = { ws, role: 'p2', name: String(m.name || 'Роберт').slice(0, 20), code: String(m.code || '').slice(0, 12), token: seatToken() };
       room.players.push(player);
       send(ws, { type: 'joined', room: room.code, role: 'p2', mode: room.kind, token: player.token });
-      broadcast(room, { type: 'ready' });
+      broadcast(room, { type: 'ready', players: room.players.map(p => ({ role: p.role, name: p.name, code: p.code })) });
       // отдаём новому игроку уже известное состояние мира
       if (room.kind === 'world' && room.world && room.world.p1) {
         send(ws, { type: 'world_state', role: 'p1', state: room.world.p1 });
@@ -278,7 +278,7 @@ wss.on('connection', ws => {
       player.ws = ws;
       player.leftAt = 0;
       send(ws, { type: 'rejoined', room: room.code, role: player.role, mode: room.kind, token: player.token });
-      broadcast(room, { type: 'ready' });
+      broadcast(room, { type: 'ready', players: room.players.map(p => ({ role: p.role, name: p.name, code: p.code })) });
       if (room.kind === 'world') {
         for (const p of room.players) {
           if (p !== player && p.ws && room.world && room.world[p.role]) {
@@ -292,7 +292,7 @@ wss.on('connection', ws => {
       const list = [];
       for (const r of rooms.values()) {
         if (r.players.length >= 2) continue;
-        list.push({ code: r.code, mode: r.kind, players: r.players.length, host: r.players[0] ? r.players[0].name : '' });
+        list.push({ code: r.code, mode: r.kind, players: r.players.length, host: r.players[0] ? r.players[0].name : '', hostCode: r.players[0] ? r.players[0].code : '' });
       }
       send(ws, { type: 'rooms', rooms: list.slice(0, 20) });
       return;

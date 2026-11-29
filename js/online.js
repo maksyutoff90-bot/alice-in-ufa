@@ -20,6 +20,11 @@
   const roomsEl = document.getElementById('onlineRooms');
   const refreshBtn = document.getElementById('onlineRefresh');
   const rejoinBtn = document.getElementById('onlineRejoin');
+  const myCodeEl = document.getElementById('onlineMyCode');
+  const copyCodeBtn = document.getElementById('onlineCopyCode');
+  const friendCodeInput = document.getElementById('friendCode');
+  const friendAddBtn = document.getElementById('friendAdd');
+  const friendListEl = document.getElementById('friendList');
   const roomsHead = document.querySelector('.online-rooms-head span');
   const hintEl = document.getElementById('onlineHint');
   const lobbyEl = document.getElementById('onlineLobby');
@@ -107,7 +112,11 @@
       joinRoom: 'Войти',
       rejoin: 'Вернуться · {code}',
       reconnected: 'Снова в комнате. Ждём партнёра.',
-      rejoinFail: 'Комната уже закрыта.'
+      rejoinFail: 'Комната уже закрыта.',
+      noFriends: 'Пока нет друзей. Добавь код партнёра.',
+      offline: 'офлайн',
+      copyCode: 'Копировать',
+      onlineWord: 'в сети'
     },
     en: {
       connecting: 'Connecting…',
@@ -175,7 +184,11 @@
       joinRoom: 'Join',
       rejoin: 'Return · {code}',
       reconnected: 'Back in the room. Waiting for your partner.',
-      rejoinFail: 'This room is already closed.'
+      rejoinFail: 'This room is already closed.',
+      noFriends: 'No friends yet. Add your partner’s code.',
+      offline: 'offline',
+      copyCode: 'Copy',
+      onlineWord: 'online'
     }
   };
   const L = () => STR[window.UFA_I18N && window.UFA_I18N.lang === 'en' ? 'en' : 'ru'];
@@ -186,6 +199,64 @@
   let recent = null, pendingRejoin = false;
   const RECENT_KEY = 'alice-ufa-recent-room';
   try { recent = JSON.parse(localStorage.getItem(RECENT_KEY) || 'null'); } catch (e) { recent = null; }
+  const PROFILE_KEY = 'alice-ufa-profile';
+  const FRIENDS_KEY = 'alice-ufa-friends';
+  function makePlayerCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let s = '';
+    for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  }
+  let profile = null;
+  try { profile = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch (e) { profile = null; }
+  if (!profile || !profile.code) {
+    profile = { code: makePlayerCode(), name: '' };
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) { /* ignore */ }
+  }
+  let friends = [];
+  try { friends = JSON.parse(localStorage.getItem(FRIENDS_KEY) || '[]') || []; } catch (e) { friends = []; }
+  let lastRooms = [];
+  function saveFriends() {
+    try { localStorage.setItem(FRIENDS_KEY, JSON.stringify(friends)); } catch (e) { /* ignore */ }
+    renderFriends();
+  }
+  function addFriend(code, name) {
+    const c = String(code || '').trim().toUpperCase();
+    if (!c) return;
+    const i = friends.findIndex(f => f.code === c);
+    if (i === -1) friends.push({ code: c, name: name || '' });
+    else if (name) friends[i].name = name;
+    saveFriends();
+  }
+  function renderFriends() {
+    if (!friendListEl) return;
+    friendListEl.innerHTML = '';
+    if (!friends.length) {
+      const p = document.createElement('div');
+      p.className = 'room-empty';
+      p.textContent = L().noFriends;
+      friendListEl.appendChild(p);
+      return;
+    }
+    for (const f of friends) {
+      const online = lastRooms.find(r => r.hostCode === f.code);
+      const row = document.createElement('div');
+      row.className = 'friend-row';
+      const info = document.createElement('span');
+      info.innerHTML = '<b>' + (f.name || f.code) + '</b> · ' + f.code + (online ? ' · ' + L().onlineWord : '');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn small ghost';
+      btn.textContent = online ? L().joinRoom : L().offline;
+      btn.disabled = !online;
+      if (online) btn.addEventListener('click', () => {
+        codeEl.value = online.code;
+        joinRoom();
+      });
+      row.appendChild(info); row.appendChild(btn);
+      friendListEl.appendChild(row);
+    }
+  }
 
   const base = () => location.protocol === 'file:' ? 'http://localhost:8790' : location.origin;
   const wsUrl = () => base().replace(/^http/, 'ws') + '/ws';
@@ -199,6 +270,10 @@
     if (ws && ws.readyState === 1) {
       try { ws.send(JSON.stringify({ type: 'list_rooms' })); } catch (e) { /* ignore */ }
     }
+  }
+  function saveProfileName() {
+    profile.name = nameEl.value || L().nameAlice;
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) { /* ignore */ }
   }
   function saveRecent(data) {
     recent = data;
@@ -230,7 +305,19 @@
         codeEl.value = r.code;
         joinRoom();
       });
-      row.appendChild(info); row.appendChild(j);
+      if (r.hostCode && r.hostCode !== profile.code) {
+        const star = document.createElement('button');
+        star.type = 'button';
+        star.textContent = '☆';
+        star.title = 'friend';
+        star.addEventListener('click', () => {
+          addFriend(r.hostCode, r.host);
+          star.textContent = '★';
+        });
+        row.appendChild(info); row.appendChild(star); row.appendChild(j);
+      } else {
+        row.appendChild(info); row.appendChild(j);
+      }
       roomsEl.appendChild(row);
     }
   }
@@ -263,6 +350,8 @@
     if (roomsHead) roomsHead.textContent = L().rooms;
     if (refreshBtn) refreshBtn.textContent = L().refresh;
     if (rejoinBtn && recent && recent.code) rejoinBtn.textContent = L().rejoin.replace('{code}', recent.code);
+    if (myCodeEl) myCodeEl.textContent = profile.code;
+    if (copyCodeBtn) copyCodeBtn.textContent = L().copyCode;
     if (!nameEl.value || nameEl.value === 'Элис' || nameEl.value === 'Alice') nameEl.value = L().nameAlice;
   }
   function open(onClose) {
@@ -278,6 +367,8 @@
       rejoinBtn.hidden = !(recent && recent.code) || staticHost();
       if (recent && recent.code) rejoinBtn.textContent = L().rejoin.replace('{code}', recent.code);
     }
+    if (myCodeEl) myCodeEl.textContent = profile.code;
+    renderFriends();
     serverEl.textContent = base();
     setStatus(L().connecting);
     lobbyEl.hidden = false; gameWrap.hidden = true; overEl.hidden = true;
@@ -319,7 +410,7 @@
     ws.onmessage = e => {
       let m; try { m = JSON.parse(e.data); } catch (err) { return; }
       if (m.type === 'hello') { setStatus(L().online); return; }
-      if (m.type === 'rooms') { renderRooms(m.rooms); return; }
+      if (m.type === 'rooms') { lastRooms = m.rooms || []; renderRooms(lastRooms); renderFriends(); return; }
       if (m.type === 'rejoined') {
         room = m.room; role = m.role; peerReady = false;
         roomMode = m.mode === 'world' ? 'world' : 'game';
@@ -344,8 +435,14 @@
       }
       if (m.type === 'ready') {
         peerReady = true;
+        if (Array.isArray(m.players)) {
+          for (const p of m.players) {
+            if (p && p.code && p.code !== profile.code) addFriend(p.code, p.name);
+          }
+        }
         if (roomMode === 'world' && worldEnterBtn) worldEnterBtn.hidden = false;
         setStatus(roomMode === 'world' ? L().worldReady : L().peerJoined);
+        requestRooms();
         return;
       }
       if (m.type === 'world_state') {
@@ -422,13 +519,15 @@
 
   function createRoom() {
     if (!ws || ws.readyState !== 1) return setStatus(L().noConn, true);
-    ws.send(JSON.stringify({ type: 'create', name: nameEl.value || L().nameAlice, mode: lobbyMode }));
+    saveProfileName();
+    ws.send(JSON.stringify({ type: 'create', name: nameEl.value || L().nameAlice, mode: lobbyMode, code: profile.code }));
   }
   function joinRoom() {
     const code = (codeEl.value || '').trim().toUpperCase();
     if (code.length !== 4) return setStatus(L().code4, true);
     if (!ws || ws.readyState !== 1) return setStatus(L().noConn, true);
-    ws.send(JSON.stringify({ type: 'join', room: code, name: nameEl.value || L().nameRobert }));
+    saveProfileName();
+    ws.send(JSON.stringify({ type: 'join', room: code, name: nameEl.value || L().nameRobert, code: profile.code }));
   }
   async function invite() {
     if (!room) return;
@@ -525,6 +624,16 @@
     });
   }
   if (refreshBtn) refreshBtn.addEventListener('click', requestRooms);
+  if (friendAddBtn) friendAddBtn.addEventListener('click', () => {
+    const code = friendCodeInput ? friendCodeInput.value.trim().toUpperCase() : '';
+    if (!code) return;
+    addFriend(code, '');
+    if (friendCodeInput) friendCodeInput.value = '';
+    if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('ok');
+  });
+  if (copyCodeBtn) copyCodeBtn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(profile.code); setStatus(profile.code); } catch (e) { setStatus(profile.code); }
+  });
   if (rejoinBtn) rejoinBtn.addEventListener('click', () => {
     if (!recent) return;
     if (ws && ws.readyState === 1) {

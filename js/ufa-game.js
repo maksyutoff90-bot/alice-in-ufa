@@ -72,7 +72,7 @@
       corruption: 0, robertLeft: false, robertLetter: false, clubTipTotal: 0, clubShowTips: 0,
       romance: 0, dateDay: 0, nightDay: 0,
       furniture: [], furnitureOrders: [],
-      gun: null, ammo: { pistol: 0, smg: 0, rocket: 0 }, weapon: null, scrap: 0, sold: false,
+      gun: null, ammo: { pistol: 0, smg: 0, rocket: 0 }, weapon: null, melee: null, scrap: 0, sold: false,
       bank: 0, impound: [],
       visits: ['apartment'], finished: false, started: false
     };
@@ -267,6 +267,7 @@
       rocket: clamp(Number(ammo.rocket) || 0, 0, 9)
     };
     if (!['pistol', 'smg', 'rocket'].includes(st.weapon) || !st.ammo[st.weapon]) st.weapon = null;
+    st.melee = st.melee === 'bat' ? 'bat' : null;
     if (!st.weapon) {
       for (const k of ['rocket', 'smg', 'pistol']) if (st.ammo[k] > 0) { st.weapon = k; break; }
     }
@@ -2596,6 +2597,18 @@
           ctx.stroke();
           ctx.globalAlpha = 1;
         }
+        if (attackKind === 'bat' && attackAnim > 0) {
+          const k = 1 - attackAnim / 0.32;
+          const dx = player.dir === 'left' ? -1 : player.dir === 'right' ? 1 : 0;
+          const dy = player.dir === 'up' ? -1 : player.dir === 'down' ? 1 : 0;
+          const sw = Math.sin(k * Math.PI);
+          ctx.save();
+          ctx.translate(player.x + dx * 8, player.y - 12 + dy * 6);
+          ctx.rotate((dx >= 0 ? -0.7 : 0.7) + sw * 1.5 * (dx >= 0 ? 1 : -1));
+          R(ctx, -2, -2, 3, 18, '#8a6242');
+          R(ctx, -3, -4, 5, 4, '#a87a4a');
+          ctx.restore();
+        }
         if (WORLD && WORLD.ownChat) {
           const oc = WORLD.ownChat;
           ctx.font = '700 7px "Golos Text", sans-serif';
@@ -3033,6 +3046,7 @@
     }
     const o = OUTFITS[clamp(Number(state.outfit) || 0, 0, OUTFITS.length - 1)];
     PLAYER_LOOK.coat = o.coat; PLAYER_LOOK.scarf = o.scarf; PLAYER_LOOK.pants = o.pants; PLAYER_LOOK.hair = o.hair;
+    PLAYER_LOOK.item = state.melee === 'bat' ? 'bat' : null;
   }
   function setOutfit(i) {
     state.outfit = clamp(Number(i) || 0, 0, OUTFITS.length - 1);
@@ -3434,6 +3448,37 @@
         if (!useEnergy(20)) return;
         addTime(60); state.health = clamp(state.health + 5, 0, 100); updateHUD(); save(); toast(T('toast.health', { n: Math.round(state.health) }), 'ok', '✚'); renderActivity(kind);
       }, state.energy < 20, T('toast.needEnergy'));
+      add(T('gym.arena'), () => {
+        if (!window.GAME_RING) return;
+        if (!useEnergy(10)) return;
+        hideSheets();
+        overlay = 'ring';
+        els.body.classList.add('modal-open');
+        window.GAME_RING.open(res => {
+          overlay = null;
+          els.body.classList.remove('modal-open');
+          updateHint();
+          if (res && res.win) {
+            earn(120, T('gym.arena'));
+            if (!state.melee) {
+              state.melee = 'bat';
+              applyOutfit();
+              toast(T('gym.bat'), 'ok', '🏏');
+            }
+            toast(T('gym.arenaWin'), 'ok', '🥊');
+          } else {
+            state.health = Math.max(10, state.health - 10);
+            toast(T('gym.arenaLose'), '', '!');
+          }
+          updateHUD(); save();
+        }, {
+          labels: { kicker: T('gym.arenaKicker'), title: T('gym.arenaTitle') },
+          looks: {
+            alice: Object.assign({}, PLAYER_LOOK),
+            enemy: { skin: '#c98f5e', hair: '#241a18', build: 'stocky', coat: '#2a3442', pants: '#1e2530', hatType: 'none', noStar: true }
+          }
+        });
+      }, state.energy < 10, T('toast.needEnergy'));
     } else if (kind === 'salon') {
       text = T('activity.salonText');
       if (state.salon === 'hired') add(T('activity.salonWork'), () => { hideSheets(); startMakeup('shift'); });
@@ -5371,22 +5416,23 @@
     attackKind = 'punch';
     if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('select');
     if (state.loc !== 'street' || !window.GAME_TRAFFIC) return;
+    const reach = state.melee === 'bat' ? 42 : 32;
     let best = null;
     for (const w of window.GAME_TRAFFIC.walkers) {
       if (!w.visible || w.down > 0 || w.dead) continue;
       const d = Math.hypot(player.x - w.x, player.y - w.y);
-      if (d < 32 && (!best || d < best.d)) best = { w, d };
+      if (d < reach && (!best || d < best.d)) best = { w, d };
     }
     if (!best) return;
     const w = best.w;
-    let dmg = 1, heavy = false;
+    let dmg = 1 + (state.melee === 'bat' ? 1 : 0), heavy = false;
     if (COMBAT) {
       COMBAT.registerHit();
-      dmg = COMBAT.hitDamage();
+      dmg = COMBAT.hitDamage() + (state.melee === 'bat' ? 1 : 0);
       heavy = COMBAT.isHeavy();
     }
-    attackKind = heavy ? 'kick' : 'punch';
-    attackAnim = heavy ? 0.38 : 0.25;
+    attackKind = state.melee === 'bat' ? 'bat' : heavy ? 'kick' : 'punch';
+    attackAnim = state.melee === 'bat' ? 0.32 : heavy ? 0.38 : 0.25;
     if (heavy && window.GAME_AUDIO) window.GAME_AUDIO.sfx('bodyHit');
     const res = window.GAME_TRAFFIC.hitWalker(w, dmg, player.x, player.y);
     if (res === 'knock' || res === 'dead') dropWalkerCash(w, res === 'dead');
