@@ -2187,6 +2187,7 @@ body.in-dialogue #hudBar .hbtn{opacity:.35;pointer-events:none}
 .online-mode{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
 .online-mode-btn{padding:6px 10px;font:700 10px var(--font-ui);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:rgba(255,255,255,.03);border:1px solid var(--line-soft);cursor:pointer}
 .online-mode-btn.active{color:#241a0e;background:#d8a64f;border-color:#d8a64f}
+.online-mode-btn:disabled{opacity:.4;cursor:default}
 
 /* ---------- настройки джойстика ---------- */
 :root{--joy-size:104px;--joy-alpha:1}

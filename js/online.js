@@ -219,6 +219,8 @@
       createBtn.disabled = true; joinBtn.disabled = true;
       for (const b of modeBtns) b.disabled = true;
       if (worldEnterBtn) worldEnterBtn.hidden = true;
+      hintEl.textContent = L().pagesBlocked;
+      serverEl.textContent = 'npm start';
       return;
     }
     connect();
