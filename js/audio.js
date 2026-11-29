@@ -138,7 +138,14 @@
     ctx = new AC();
     master = ctx.createGain();
     master.gain.value = muted ? 0 : 0.85;
-    master.connect(ctx.destination);
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -14;
+    limiter.knee.value = 18;
+    limiter.ratio.value = 6;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.25;
+    master.connect(limiter);
+    limiter.connect(ctx.destination);
 
     musicGain = ctx.createGain();
     musicGain.gain.value = musicVol;

@@ -106,9 +106,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   });
   if (!worldOnA.active || !worldOnB) throw new Error('world co-op did not activate');
   if (!peerSeen || peerSeen.loc !== 'street') throw new Error('peer state was not received');
+  await c.keyboard.press('Digit1');
+  await sleep(400);
+  const peerEmote = await d.evaluate(() => window.GAME_WORLDCOOP.peerEmote && window.GAME_WORLDCOOP.peerEmote.kind);
+  if (peerEmote !== 'wave') throw new Error('peer emote was not received: ' + peerEmote);
   await c.screenshot({ path: path.join(__dirname, 'coop-world-a.png') });
   await d.screenshot({ path: path.join(__dirname, 'coop-world-b.png') });
 
-  console.log(JSON.stringify({ code, stateA, stateB, worldCode, worldReady, worldOnA, peerSeen, errors }, null, 2));
+  console.log(JSON.stringify({ code, stateA, stateB, worldCode, worldReady, worldOnA, peerSeen, peerEmote, errors }, null, 2));
   await browser.close();
 })().catch(e => { console.error('COOP FAIL:', e.message); process.exit(1); });

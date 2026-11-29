@@ -116,6 +116,7 @@
       t: 0.08 + rand() * 0.75,
       speed: type === 'bus' ? (26 + rand() * 10) : (44 + rand() * 28),
       type,
+      stopPause: 0, atStop: false,
       color: type === 'bus' ? pick(['#e8c24a', '#d9a64f', '#e8e2d2']) : (colors ? pick(colors) : pick(CAR_COLORS)),
       angle: 0, x: 0, y: 0,
       waiting: false, checked: false,
@@ -318,6 +319,14 @@
       }
       if (c) cars.push(c);
     }
+    if (cars.length && !cars.some(c => c.type === 'bus')) {
+      const c = cars[0];
+      c.type = 'bus';
+      c.color = '#e8c24a';
+      c.speed = 28;
+      c.stopPause = 0;
+      c.atStop = false;
+    }
 
     // тротуары
     for (let y = 0; y < scene.h; y++) {
@@ -359,7 +368,13 @@
       if (car.checked) {
         car.waiting = !axisGreen(car.edge.axis);
       }
-      if (!car.waiting && !blocked) {
+      if (car.type === 'bus') {
+        const bd = Math.hypot(car.x - (12 * TILE + 8), car.y - (45 * TILE + 8));
+        if (!car.atStop && bd < 60) { car.atStop = true; car.stopPause = 2.4; }
+        if (bd > 130) car.atStop = false;
+        if (car.stopPause > 0) car.stopPause -= dt;
+      }
+      if (!car.waiting && !blocked && !(car.stopPause > 0)) {
         car.t += car.speed * dt / car.edge.length;
       }
       if (car.t >= 1) {

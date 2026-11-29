@@ -20,16 +20,20 @@
   const GUARD = { skin: '#e8bb91', hair: '#241a18', build: 'stocky', hairStyle: 'buzz', coat: '#2f4a7a', hat: '#2f3a52', hatType: 'cap', pants: '#2a3442', beard: '#3a2a20', noStar: true };
   const JUDGE = { skin: '#dda87e', hair: '#6a6a6a', coat: '#3a2a3a', scarf: '#8a2a2a', hatType: 'none', pants: '#1e1a20', expression: 'angry', noStar: true };
 
-  let active = false, cb = null, type = 'court', t = 0, raf = 0, last = 0, sentence = 1, bail = 500, lastBang = -1;
+  let active = false, cb = null, type = 'court', t = 0, raf = 0, last = 0, sentence = 1, bail = 500, lastBang = -1, verdictBang = false, startedAt = 0;
 
   const STR = {
     ru: {
       courtK: 'СУД · УФА', courtT: 'Приговор', courtText: 'Срок: {n} дн. Залог: ${b}.',
+      judgeLines: ['Подсудимая, вам слово.', 'Суд рассмотрел все обстоятельства.', 'Приговор окончателен.'],
+      verdict: 'ПРИГОВОР',
       intakeK: 'ТЮРЬМА · ПРИЁМ', intakeT: 'Добро пожаловать', intakeText: 'Срок: {n} дн. Вещи сданы, камера назначена.',
       next: 'Дальше'
     },
     en: {
       courtK: 'COURT · UFA', courtT: 'Verdict', courtText: 'Sentence: {n} days. Bail: ${b}.',
+      judgeLines: ['The defendant may speak.', 'The court has reviewed everything.', 'The verdict is final.'],
+      verdict: 'VERDICT',
       intakeK: 'PRISON · INTAKE', intakeT: 'Welcome', intakeText: 'Sentence: {n} days. Belongings taken, cell assigned.',
       next: 'Next'
     }
@@ -50,7 +54,7 @@
     start();
   }
   function start() {
-    active = true; t = 0; lastBang = -1;
+    active = true; t = 0; lastBang = -1; verdictBang = false; startedAt = performance.now();
     screen.hidden = false;
     kickerEl.textContent = S(type === 'court' ? 'courtK' : 'intakeK');
     titleEl.textContent = S(type === 'court' ? 'courtT' : 'intakeT');
@@ -74,16 +78,21 @@
   function loop(now) {
     if (!active) return;
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
-    last = now; t += dt;
+    last = now;
+    t = Math.max(0, (now - startedAt) / 1000);
     if (type === 'court') {
       const cyc = Math.floor(t / 2.6);
       if (t % 2.6 >= 1.9 && cyc !== lastBang) {
         lastBang = cyc;
         if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('gavel');
       }
+      if (t >= 6.2 && !verdictBang) {
+        verdictBang = true;
+        if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('gavel');
+      }
     }
     if (t > 2.6) nextBtn.hidden = false;
-    draw(now / 1000);
+    draw(t);
     raf = requestAnimationFrame(loop);
   }
 
@@ -147,6 +156,25 @@
     R(236, 80, 8, 16, '#8a2a2a');
     R(238, 82, 4, 12, '#b03a3a');
     window.GAME_ART.drawPerson(c, 240, 124, JUDGE, 'down', 0, 1.9, { expression: 'angry' });
+    if (time < 6.4) {
+      const lines = S('judgeLines');
+      const line = Array.isArray(lines) ? lines[Math.floor(time / 2.2) % lines.length] : '';
+      if (line) {
+        c.font = '700 7px "Golos Text", sans-serif';
+        const bw = Math.min(150, c.measureText(line).width + 12);
+        const bx = Math.min(468 - bw, 292);
+        const by = 42 + Math.sin(time * 3) * 1.2;
+        R(c, bx, by, bw, 16, 'rgba(8,12,16,.9)');
+        R(c, bx, by, bw, 1, 'rgba(255,217,138,.6)');
+        R(c, bx + 6, by + 16, 4, 3, 'rgba(8,12,16,.9)');
+        c.fillStyle = '#ffe8b0';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(line, bx + bw / 2, by + 8);
+        c.textAlign = 'left';
+        c.textBaseline = 'alphabetic';
+      }
+    }
 
     // трибуна
     R(112, 194, 256, 11, '#4a3524');
@@ -226,6 +254,22 @@
     R(104, 206, 272, 1, '#b08a4a');
     for (const px of [108, 240, 372]) R(px, 206, 3, 16, '#5e4128');
 
+    // адвокат и прокурор
+    const LAW1 = { skin: '#e0b08a', hair: '#241a18', coat: '#2f3a4a', hatType: 'none', pants: '#1e2530', noStar: true };
+    const LAW2 = { skin: '#dda87e', hair: '#3b2a20', coat: '#4a2f35', hatType: 'none', pants: '#2a2028', noStar: true };
+    R(50, 206, 74, 6, '#5e4128');
+    R(54, 212, 3, 16, '#3a2818');
+    R(117, 212, 3, 16, '#3a2818');
+    R(56, 202, 20, 3, '#f4ead6');
+    R(58, 198, 16, 3, '#e8dcc4');
+    window.GAME_ART.drawPerson(c, 88, 206, LAW1, 'down', 0, 1.3);
+    R(356, 206, 74, 6, '#5e4128');
+    R(360, 212, 3, 16, '#3a2818');
+    R(423, 212, 3, 16, '#3a2818');
+    R(378, 202, 20, 3, '#f4ead6');
+    R(380, 198, 16, 3, '#e8dcc4');
+    window.GAME_ART.drawPerson(c, 405, 206, LAW2, 'down', 0, 1.3);
+
     // Элис и конвой
     window.GAME_ART.drawPerson(c, 240, 240, ALICE, 'down', 0, 1.45, { expression: 'sad' });
     window.GAME_ART.drawPerson(c, 203, 242, GUARD, 'right', 0, 1.35);
@@ -238,6 +282,27 @@
     vg.addColorStop(1, 'rgba(0,0,0,.38)');
     c.fillStyle = vg;
     c.fillRect(0, 0, 480, 270);
+    if (time > 6.2) {
+      const vp = Math.min(1, (time - 6.2) / 0.45);
+      c.globalAlpha = vp * 0.78;
+      R(0, 0, 480, 270, '#05070a');
+      c.globalAlpha = vp;
+      R(120, 84, 240, 92, 'rgba(12,14,18,.96)');
+      R(120, 84, 240, 2, '#c8a060');
+      R(120, 174, 240, 2, '#8a6242');
+      c.textAlign = 'center';
+      c.font = '700 20px "Pixelify Sans", "Golos Text", sans-serif';
+      c.fillStyle = '#ffe8b0';
+      c.fillText(S('verdict'), 240, 116);
+      c.font = '700 9px "Golos Text", sans-serif';
+      c.fillStyle = '#ffd9a8';
+      c.fillText(S('courtText', { n: sentence, b: bail }), 240, 140);
+      c.font = '600 7px "Golos Text", sans-serif';
+      c.fillStyle = 'rgba(232,180,90,.75)';
+      c.fillText(S('courtK'), 240, 160);
+      c.textAlign = 'left';
+      c.globalAlpha = 1;
+    }
     c.textAlign = 'center';
     c.font = '700 8px "Golos Text", sans-serif';
     c.fillStyle = 'rgba(255,232,176,.7)';

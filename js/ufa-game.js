@@ -25,6 +25,7 @@
     energyBar: $('energyBar'), hungerBar: $('hungerBar'), healthBar: $('healthBar'), goalBar: $('goalBar'),
     btnJournal: $('btnJournal'), btnMap: $('btnMap'), btnPhone: $('btnPhone'), btnLang: $('btnLang'), btnLangTitle: $('btnLangTitle'),
     btnSound: $('btnSound'), btnHelp: $('btnHelp'), soundIcon: $('soundIcon'),
+    btnPause: $('btnPause'),
     btnFull: $('btnFull'), fullIcon: $('fullIcon'),
     joystick: $('joystick'), joystickKnob: $('joystickKnob'),
     title: $('titleScreen'), btnContinue: $('btnContinue'), btnNew: $('btnNew'), btnHow: $('btnHow'),
@@ -89,6 +90,7 @@
   let dialog = { active: false, lines: [], i: 0, onDone: null, typing: false, full: '', timer: null, resolve: null };
   let particles = [];
   let lastSaveMin = -1;
+  let saveDotT = null;
   let cam = { x: 0, y: 0 };
   let waypoint = null;
   let courier = null;
@@ -127,6 +129,7 @@
   let clubTips = [], clubTipTimer = 1.2;
   let clubShout = null, clubShoutTimer = 5;
   let clubStaffTimer = 26;
+  let clubSwap = null;
   let pendingFurnitureRefresh = false;
   const ROBERT_SMS = ['robert.sms1', 'robert.sms2', 'robert.sms3', 'robert.sms4'];
   let resisting = false, resistCooldown = 0;
@@ -183,6 +186,12 @@
   function save() {
     if (!state.started) return;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+    const dot = document.getElementById('saveDot');
+    if (dot) {
+      dot.classList.add('on');
+      clearTimeout(saveDotT);
+      saveDotT = setTimeout(() => dot.classList.remove('on'), 800);
+    }
   }
   function load() {
     try {
@@ -2044,6 +2053,41 @@
     return (WORLD && WORLD.active && WORLD.selfLook) ? WORLD.selfLook() : PLAYER_LOOK;
   }
 
+  function drawEmoteIcon(x, y, kind, t) {
+    const bob = Math.sin(t * 6) * 1.5;
+    const bx = Math.round(x) - 8, by = Math.round(y) + bob - 8;
+    R(ctx, bx, by, 16, 14, 'rgba(8,14,21,.9)');
+    R(ctx, bx, by, 16, 1, 'rgba(159,216,255,.65)');
+    if (kind === 'wave') {
+      R(ctx, bx + 6, by + 3, 4, 6, '#f0cfb2');
+      R(ctx, bx + 5, by + 2, 1, 3, '#f0cfb2');
+      R(ctx, bx + 7, by + 1, 1, 4, '#f0cfb2');
+      R(ctx, bx + 9, by + 1, 1, 4, '#f0cfb2');
+      R(ctx, bx + 11, by + 3, 1, 3, '#f0cfb2');
+      R(ctx, bx + 5, by + 9, 6, 1, '#c9a06a');
+    } else if (kind === 'wait') {
+      ctx.strokeStyle = '#ffd98a';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(bx + 8, by + 7, 5, 0, Math.PI * 2);
+      ctx.stroke();
+      R(ctx, bx + 7, by + 4, 1, 4, '#ffd98a');
+      R(ctx, bx + 8, by + 7, 3, 1, '#ffd98a');
+    } else if (kind === 'sit') {
+      R(ctx, bx + 4, by + 6, 8, 2, '#8a5a32');
+      R(ctx, bx + 4, by + 2, 2, 6, '#8a5a32');
+      R(ctx, bx + 4, by + 8, 1, 3, '#5e4128');
+      R(ctx, bx + 11, by + 8, 1, 3, '#5e4128');
+    } else if (kind === 'hug') {
+      for (const ox of [4, 9]) {
+        R(ctx, bx + ox, by + 3, 1, 1, '#e05a7a');
+        R(ctx, bx + ox + 2, by + 3, 1, 1, '#e05a7a');
+        R(ctx, bx + ox, by + 4, 3, 1, '#e05a7a');
+        R(ctx, bx + ox + 1, by + 5, 1, 1, '#e05a7a');
+      }
+    }
+  }
+
   function render(t) {
     if (!scene) return;
     ctx.clearRect(0, 0, W, H);
@@ -2128,6 +2172,16 @@
     }
     if (WORLD && WORLD.active && WORLD.peer && WORLD.peer.loc === state.loc) {
       list.push({ kind: 'peer', ref: WORLD.peer, base: WORLD.peer.y });
+    }
+    if (state.loc === 'street' && window.GAME_TRAFFIC) {
+      let busStopCar = null;
+      for (const cc of window.GAME_TRAFFIC.cars) {
+        if (cc.type === 'bus' && cc.stopPause > 0 &&
+            Math.hypot(cc.x - (12 * TILE + 8), cc.y - (45 * TILE + 8)) < 110) { busStopCar = cc; break; }
+      }
+      for (let i = 0; i < 2; i++) {
+        list.push({ kind: 'busPassenger', ref: { i, bus: busStopCar }, base: 46 * TILE });
+      }
     }
     if (state.carActive) list.push({ kind: 'car', base: car.y });
     if (state.loc === 'street') {
@@ -2271,6 +2325,34 @@
           ctx.textAlign = 'left';
           ctx.textBaseline = 'alphabetic';
         }
+        if (WORLD.peerEmote) {
+          drawEmoteIcon(p.x, p.y - 60, WORLD.peerEmote.kind, t);
+          if (WORLD.peerEmote.kind === 'hug') {
+            for (let i = 0; i < 3; i++) {
+              const ph = (t * 1.4 + i * 0.5) % 1;
+              ctx.globalAlpha = 1 - ph;
+              R(ctx, p.x - 6 + i * 5, p.y - 44 - ph * 12, 2, 2, '#e05a7a');
+            }
+            ctx.globalAlpha = 1;
+          }
+        }
+      } else if (it.kind === 'busPassenger') {
+        const ref = it.ref;
+        const look = [
+          { skin: '#e8bb91', hair: '#3b2a20', coat: '#5b6b4a', pants: '#33414f', hatType: 'none', noStar: true },
+          { skin: '#dda87e', hair: '#241a18', coat: '#7a4a62', pants: '#2a3442', hatType: 'beanie', hat: '#e8b45a', noStar: true }
+        ][ref.i % 2];
+        let bx = 12 * TILE + 8 - 16 + ref.i * 24;
+        const by = 45 * TILE + 24 + Math.sin(t * 2 + ref.i) * 0.8;
+        let alpha = 1;
+        if (ref.bus) {
+          const p = 1 - Math.max(0, ref.bus.stopPause) / 2.4;
+          bx += (ref.bus.x - bx) * p * 0.9;
+          alpha = 1 - p * 0.9;
+        }
+        ctx.globalAlpha = alpha;
+        ART.drawPerson(ctx, bx, by, look, 'right', 0, 1);
+        ctx.globalAlpha = 1;
       } else if (it.kind === 'handcart') {
         ART.drawHandCart(ctx, it.ref.x, it.ref.y, player.dir, t);
       } else if (it.kind === 'garageCar') {
@@ -2345,6 +2427,7 @@
           ctx.textAlign = 'left';
           ctx.textBaseline = 'alphabetic';
         }
+        if (WORLD && WORLD.ownEmote) drawEmoteIcon(player.x, player.y - 46, WORLD.ownEmote.kind, t);
         if (attackKind === 'stomp' && attackAnim > 0) {
           const k = 1 - attackAnim / 0.34;
           const sy = player.y + (player.dir === 'up' ? -4 : 8);
@@ -2670,6 +2753,29 @@
     const [px, py] = toMap(hero.x, hero.y);
     ctx.fillStyle = '#f4ead6';
     ctx.fillRect(Math.round(px) - 1, Math.round(py) - 1, 3, 3);
+    if (WORLD && WORLD.active && WORLD.peer && WORLD.peer.loc === 'street') {
+      const [wx, wy] = toMap(WORLD.peer.x, WORLD.peer.y);
+      ctx.save();
+      ctx.setLineDash([2, 2]);
+      ctx.strokeStyle = 'rgba(159,216,255,.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(wx, wy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const pulse = 0.6 + 0.4 * Math.sin(t * 6);
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = '#9fd8ff';
+      ctx.beginPath();
+      ctx.arc(wx, wy, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.22;
+      ctx.beginPath();
+      ctx.arc(wx, wy, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     if (window.GAME_POLICE && window.GAME_POLICE.active) {
       const pulse = 0.55 + 0.45 * Math.sin(t * 8);
       for (const u of window.GAME_POLICE.units) {
@@ -3736,22 +3842,45 @@
     return look;
   }
   function updateClubStaff(dt) {
-    if (state.loc !== 'club' || mode !== 'play' || overlay || dialog.active) return;
+    if (state.loc !== 'club' || mode !== 'play' || overlay || dialog.active) { clubSwap = null; return; }
+    if (!scene) return;
+    if (clubSwap) {
+      const b = clubSwap.barman, d = clubSwap.dj;
+      let done = true;
+      const move = (n, tgt) => {
+        const dx = tgt.x - n.x, dy = tgt.y - n.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0.12) {
+          const step = Math.min(dist, 5.5 * dt);
+          n.x += dx / dist * step;
+          n.y += dy / dist * step;
+          done = false;
+        }
+      };
+      move(b, clubSwap.bt);
+      move(d, clubSwap.dt);
+      if (done) {
+        b.djing = !b.djing; b.bartending = !b.djing;
+        d.djing = !d.djing; d.bartending = !d.djing;
+        clubStaffTimer = 30;
+        clubSwap = null;
+        toast(T('club.staffSwap'), '', '🎧');
+        if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('select');
+      }
+      return;
+    }
     clubStaffTimer -= dt;
     if (clubStaffTimer > 0) return;
     clubStaffTimer = 30;
-    if (!scene) return;
     const barman = scene.npcs.find(n => n.role === 'бармен');
     const dj = scene.npcs.find(n => n.role === 'диджей');
     if (!barman || !dj) return;
-    if (!barman.djing) {
-      barman.x = 11; barman.y = 5; barman.djing = true; barman.bartending = false;
-      dj.x = 4; dj.y = 1; dj.bartending = true; dj.djing = false;
-    } else {
-      barman.x = 4; barman.y = 1; barman.bartending = true; barman.djing = false;
-      dj.x = 11; dj.y = 5; dj.djing = true; dj.bartending = false;
-    }
-    toast(T('club.staffSwap'), '', '🎧');
+    const bDjing = !!barman.djing;
+    clubSwap = {
+      barman, dj,
+      bt: bDjing ? { x: 4, y: 1 } : { x: 11, y: 5 },
+      dt: bDjing ? { x: 11, y: 5 } : { x: 4, y: 1 }
+    };
   }
   function spawnClubTips(x0, y0, x1, y1, n) {
     for (let i = 0; i < n; i++) {
@@ -5216,6 +5345,14 @@
   if (els.merchCancel) els.merchCancel.addEventListener('click', () => finishMerch(false));
 
   /* ------------------------------ sheets ------------------------------ */
+  function openPause() {
+    if (mode !== 'play' || overlay || dialog.active) return;
+    overlay = 'pause';
+    els.body.classList.add('modal-open');
+    const el = document.getElementById('pauseScreen');
+    if (el) el.hidden = false;
+    AUDIO.sfx('open');
+  }
   function openSheet(name) {
     overlay = name;
     els.body.classList.add('modal-open');
@@ -5241,7 +5378,7 @@
     if (overlay === 'slots' && window.GAME_SLOTS && window.GAME_SLOTS.active) window.GAME_SLOTS.abort();
     if (overlay === 'roach' && window.GAME_ROACH && window.GAME_ROACH.active) { window.GAME_ROACH.abort(); roachBusy = false; }
     if (overlay === 'transit' && window.GAME_TRANSIT && window.GAME_TRANSIT.active) window.GAME_TRANSIT.abort();
-    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen')].forEach(e => { if (e) e.hidden = true; });
+    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen'), document.getElementById('pauseScreen')].forEach(e => { if (e) e.hidden = true; });
     overlay = null; els.body.classList.remove('modal-open');
     AUDIO.sfx('close');
     updateHint();
@@ -5815,6 +5952,11 @@
     if (code === 'KeyR') { e.preventDefault(); cycleRadio(); return; }
     if (code === 'KeyY') { e.preventDefault(); if (WORLD && WORLD.active) WORLD.chat(); return; }
     if (code === 'KeyU') { e.preventDefault(); if (WORLD && WORLD.active) WORLD.leaveWorld(); return; }
+    if (WORLD && WORLD.active && /^Digit[1-4]$/.test(code)) {
+      e.preventDefault();
+      WORLD.emote(['wave', 'wait', 'sit', 'hug'][Number(code.slice(5)) - 1]);
+      return;
+    }
     if (code === 'KeyF') { e.preventDefault(); attack(); return; }
     if (code === 'KeyK') { e.preventDefault(); if (COMBAT) COMBAT.setBlock(true); return; }
     if (code === 'KeyC') { e.preventDefault(); tryDodge(); return; }
@@ -5863,6 +6005,13 @@
   els.btnNew.addEventListener('click', startNew);
   els.btnHow.addEventListener('click', () => openSheet('help'));
   els.btnHelp.addEventListener('click', () => { if (mode !== 'title') openSheet('help'); });
+  if (els.btnPause) els.btnPause.addEventListener('click', openPause);
+  const pauseResume = document.getElementById('pauseResume');
+  const pauseSave = document.getElementById('pauseSave');
+  const pauseHelp = document.getElementById('pauseHelp');
+  if (pauseResume) pauseResume.addEventListener('click', hideSheets);
+  if (pauseSave) pauseSave.addEventListener('click', () => { save(); toast(T('pause.saved'), 'ok', '💾'); });
+  if (pauseHelp) pauseHelp.addEventListener('click', () => { hideSheets(); openSheet('help'); });
   els.btnJournal.addEventListener('click', () => { if (mode !== 'title') openSheet('journal'); });
   els.btnMap.addEventListener('click', () => { if (mode !== 'title') openSheet('map'); });
   if (els.btnPhone) els.btnPhone.addEventListener('click', () => { if (mode !== 'title') openActivity('phone'); });
@@ -5928,7 +6077,75 @@
   if (volSfx) volSfx.addEventListener('input', () => { AUDIO.setSfxVolume(volSfx.value / 100); if (volSfx.value > 0) AUDIO.sfx('select'); });
   syncVolumes();
 
+  const joySizeEl = document.getElementById('joySize');
+  const joyOpacityEl = document.getElementById('joyOpacity');
+  const joyLeftBtn = document.getElementById('joyLeft');
+  const joyRightBtn = document.getElementById('joyRight');
+  let joyPrefs = { size: 104, opacity: 100, side: 'left' };
+  try {
+    const saved = JSON.parse(localStorage.getItem('alice-ufa-joy') || 'null');
+    if (saved) joyPrefs = Object.assign(joyPrefs, saved);
+  } catch (e) { /* ignore */ }
+  function saveJoyPrefs() {
+    try { localStorage.setItem('alice-ufa-joy', JSON.stringify(joyPrefs)); } catch (e) { /* ignore */ }
+  }
+  function applyJoyPrefs() {
+    document.documentElement.style.setProperty('--joy-size', joyPrefs.size + 'px');
+    document.documentElement.style.setProperty('--joy-alpha', String(joyPrefs.opacity / 100));
+    els.body.classList.toggle('joy-right', joyPrefs.side === 'right');
+    if (joySizeEl) joySizeEl.value = joyPrefs.size;
+    if (joyOpacityEl) joyOpacityEl.value = joyPrefs.opacity;
+    if (joyLeftBtn) joyLeftBtn.classList.toggle('active', joyPrefs.side !== 'right');
+    if (joyRightBtn) joyRightBtn.classList.toggle('active', joyPrefs.side === 'right');
+  }
+  if (joySizeEl) joySizeEl.addEventListener('input', () => { joyPrefs.size = Number(joySizeEl.value) || 104; applyJoyPrefs(); saveJoyPrefs(); });
+  if (joyOpacityEl) joyOpacityEl.addEventListener('input', () => { joyPrefs.opacity = Number(joyOpacityEl.value) || 100; applyJoyPrefs(); saveJoyPrefs(); });
+  if (joyLeftBtn) joyLeftBtn.addEventListener('click', () => { joyPrefs.side = 'left'; applyJoyPrefs(); saveJoyPrefs(); });
+  if (joyRightBtn) joyRightBtn.addEventListener('click', () => { joyPrefs.side = 'right'; applyJoyPrefs(); saveJoyPrefs(); });
+  applyJoyPrefs();
+
   const saveSlotsEl = document.getElementById('saveSlots');
+  const saveExportBtn = document.getElementById('saveExport');
+  const saveImportBtn = document.getElementById('saveImport');
+  const saveFileInput = document.getElementById('saveFile');
+  if (saveExportBtn) saveExportBtn.addEventListener('click', () => {
+    if (!state.started) return;
+    try {
+      const blob = new Blob([JSON.stringify(state)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'alice-in-ufa-save.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      toast(T('slots.exported'), 'ok', '💾');
+    } catch (e) { /* ignore */ }
+  });
+  if (saveImportBtn && saveFileInput) {
+    saveImportBtn.addEventListener('click', () => saveFileInput.click());
+    saveFileInput.addEventListener('change', () => {
+      const f = saveFileInput.files && saveFileInput.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const d = JSON.parse(String(reader.result || '{}'));
+          if (!d || !d.started) throw new Error('bad save');
+          applySave(d);
+          hideSheets();
+          build(state.loc);
+          updateHUD();
+          save();
+          toast(T('slots.imported'), 'ok', '💾');
+        } catch (e) {
+          toast(T('slots.badFile'), '', '!');
+        }
+        saveFileInput.value = '';
+      };
+      reader.readAsText(f);
+    });
+  }
   function renderSlots() {
     if (!saveSlotsEl) return;
     saveSlotsEl.innerHTML = '';
@@ -6013,7 +6230,7 @@
     get patrons() { return patrons; },
     get staff() { return staff; },
     get npcs() { return scene ? scene.npcs : []; },
-    debugClubStaffSwap: () => { clubStaffTimer = 0; updateClubStaff(0.1); },
+    debugClubStaffSwap: () => { clubStaffTimer = 0; for (let i = 0; i < 600; i++) updateClubStaff(0.05); },
     stepPatrons: (dt) => updatePatrons(dt),
     get combat() { return COMBAT; },
     get touchKeys() { return touchKeys; },

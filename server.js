@@ -271,6 +271,13 @@ wss.on('connection', ws => {
         for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_chat', role: player.role, name: player.name, text: String(m.text || '').slice(0, 90) });
         return;
       }
+      if (m.type === 'world_emote') {
+        const kind = String(m.emote || '');
+        if (['wave', 'wait', 'sit', 'hug'].indexOf(kind) !== -1) {
+          for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_emote', role: player.role, emote: kind });
+        }
+        return;
+      }
       if (m.type === 'leave') { removePlayer(ws); return; }
       return;
     }

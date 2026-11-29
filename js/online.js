@@ -95,7 +95,8 @@
       enterWorld: 'Войти в мир',
       worldReady: 'Партнёр в сети. Можно гулять по Уфе вместе.',
       worldWaiting: 'Открытый мир: ждём второго игрока.',
-      worldHint: 'Открытый мир работает на локальном сервере (npm start).'
+      worldHint: 'Открытый мир работает на локальном сервере (npm start).',
+      pagesBlocked: 'На GitHub Pages сервера нет. Запусти игру через npm start — онлайн заработает.'
     },
     en: {
       connecting: 'Connecting…',
@@ -155,7 +156,8 @@
       enterWorld: 'Enter the world',
       worldReady: 'Partner is online. Explore Ufa together.',
       worldWaiting: 'Open world: waiting for the second player.',
-      worldHint: 'Open world runs on the local server (npm start).'
+      worldHint: 'Open world runs on the local server (npm start).',
+      pagesBlocked: 'There is no server on GitHub Pages. Run the game with npm start to play online.'
     }
   };
   const L = () => STR[window.UFA_I18N && window.UFA_I18N.lang === 'en' ? 'en' : 'ru'];
@@ -166,6 +168,7 @@
 
   const base = () => location.protocol === 'file:' ? 'http://localhost:8790' : location.origin;
   const wsUrl = () => base().replace(/^http/, 'ws') + '/ws';
+  const staticHost = () => location.protocol === 'file:' || /(^|\.)github\.io$/i.test(location.hostname);
 
   function setStatus(text, bad) {
     statusEl.textContent = text;
@@ -211,6 +214,13 @@
     setStatus(L().connecting);
     lobbyEl.hidden = false; gameWrap.hidden = true; overEl.hidden = true;
     roomEl.hidden = true; startBtn.hidden = true; inviteBtn.hidden = true;
+    if (staticHost()) {
+      setStatus(L().pagesBlocked, true);
+      createBtn.disabled = true; joinBtn.disabled = true;
+      for (const b of modeBtns) b.disabled = true;
+      if (worldEnterBtn) worldEnterBtn.hidden = true;
+      return;
+    }
     connect();
   }
   function setMode(mode) {
@@ -218,6 +228,7 @@
     for (const b of modeBtns) b.classList.toggle('active', b.dataset.mode === lobbyMode);
   }
   function connect() {
+    if (staticHost()) { setStatus(L().pagesBlocked, true); return; }
     if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
     try { ws = new WebSocket(wsUrl()); } catch (e) { setStatus(L().serverDown, true); return; }
     ws.onopen = () => {
@@ -255,6 +266,10 @@
       }
       if (m.type === 'world_chat') {
         if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onChat(m);
+        return;
+      }
+      if (m.type === 'world_emote') {
+        if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onEmote(m);
         return;
       }
       if (m.type === 'started') {

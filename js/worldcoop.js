@@ -10,6 +10,7 @@
 
   let active = false, ws = null, ownRole = 'p1', room = null, peerName = '';
   let peer = null, ownChat = null, peerChat = null, chatIndex = 0;
+  let ownEmote = null, peerEmote = null;
   let sendTimer = null, lastSnap = null, joinedAt = 0;
 
   const T = (k, v) => window.UFA_I18N ? window.UFA_I18N.t(k, v) : k;
@@ -24,6 +25,7 @@
     joinedAt = Date.now();
     peer = null;
     ownChat = null; peerChat = null; chatIndex = 0;
+    ownEmote = null; peerEmote = null;
     lastSnap = null;
     sendTimer = setInterval(sendState, 120);
     window.dispatchEvent(new CustomEvent('worldcoop:enter', { detail: { room } }));
@@ -85,10 +87,25 @@
   function tick(dt) {
     if (ownChat) { ownChat.t -= dt; if (ownChat.t <= 0) ownChat = null; }
     if (peerChat) { peerChat.t -= dt; if (peerChat.t <= 0) peerChat = null; }
+    if (ownEmote) { ownEmote.t -= dt; if (ownEmote.t <= 0) ownEmote = null; }
+    if (peerEmote) { peerEmote.t -= dt; if (peerEmote.t <= 0) peerEmote = null; }
     if (peer) {
       peer.x += (peer.tx - peer.x) * Math.min(1, dt * 8);
       peer.y += (peer.ty - peer.y) * Math.min(1, dt * 8);
     }
+  }
+
+  const EMOTES = ['wave', 'wait', 'sit', 'hug'];
+  function emote(kind) {
+    if (!active || !ws || ws.readyState !== 1) return false;
+    if (EMOTES.indexOf(kind) === -1) return false;
+    ownEmote = { kind, t: 2.2 };
+    try { ws.send(JSON.stringify({ type: 'world_emote', emote: kind })); } catch (e) { /* ignore */ }
+    return true;
+  }
+  function onEmote(m) {
+    if (!active || !m || EMOTES.indexOf(m.emote) === -1) return;
+    peerEmote = { kind: m.emote, t: 2.4 };
   }
 
   function chat() {
@@ -105,12 +122,14 @@
   function peerLook() { return ownRole === 'p2' ? ALICE : ROBERT; }
 
   window.GAME_WORLDCOOP = {
-    attach, detach, leaveWorld, update, tick, chat, onState, onChat,
+    attach, detach, leaveWorld, update, tick, chat, emote, onState, onChat, onEmote,
     lookForPeer, peerLook, selfLook,
     get active() { return active; },
     get peer() { return peer; },
     get ownChat() { return ownChat; },
     get peerChat() { return peerChat; },
+    get ownEmote() { return ownEmote; },
+    get peerEmote() { return peerEmote; },
     get role() { return ownRole; },
     get room() { return room; },
     get onlineFor() { return Date.now() - joinedAt; }

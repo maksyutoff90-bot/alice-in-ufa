@@ -11,6 +11,9 @@
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b1018'/%3E%3Crect x='3' y='2' width='10' height='12' fill='%23f2e6cf'/%3E%3Crect x='5' y='5' width='6' height='2' fill='%23c23b34'/%3E%3Crect x='5' y='8' width='6' height='2' fill='%232f5d8a'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/fonts/fonts.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b1018">
+<link rel="apple-touch-icon" href="assets/icon.svg">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="is-title">
@@ -19,7 +22,7 @@
   <header id="hudBar" aria-label="Панель Элис">
     <div class="hud-city">
       <span class="hud-kicker" data-i18n="hud.nowIn">СЕЙЧАС В</span>
-      <span class="hud-cityline"><strong id="hudPlace">Квартира</strong><span class="hud-tag" id="hudTag">Дом, милый дом</span></span>
+      <span class="hud-cityline"><strong id="hudPlace">Квартира</strong><span class="hud-tag" id="hudTag">Дом, милый дом</span><span id="saveDot" class="save-dot" title="Автосохранение">●</span></span>
     </div>
     <div class="hud-meters">
       <div class="meter"><span class="meter-label" data-i18n="hud.energy">ЭНЕРГИЯ</span><span class="meter-val" id="hudEnergy">100</span><div class="meter-track"><i id="energyBar"></i></div></div>
@@ -35,6 +38,7 @@
       <button class="hbtn" type="button" id="btnPhone" aria-label="Телефон"><span class="hbtn-ico">P</span><span class="hbtn-txt" data-i18n="hud.phone">Телефон</span><span class="phone-badge" id="phoneBadge" hidden>0</span></button>
       <button class="hbtn hbtn-lang" type="button" id="btnLang" aria-label="Switch language">RU</button>
       <button class="hbtn hbtn-icon" type="button" id="btnFull" aria-label="Полный экран" data-i18n-aria="hud.fullscreen"><span id="fullIcon">⛶</span></button>
+      <button class="hbtn hbtn-icon" type="button" id="btnPause" aria-label="Пауза">❚❚</button>
       <button class="hbtn hbtn-icon" type="button" id="btnSound" aria-label="Звук"><span id="soundIcon">♪</span></button>
       <button class="hbtn hbtn-icon" type="button" id="btnHelp" aria-label="Как играть">?</button>
     </nav>
@@ -210,15 +214,31 @@
         <div class="help-card"><h3 data-i18n="settings.title">Звук</h3>
           <label class="vol-row"><span data-i18n="settings.music">Музыка</span><input type="range" id="volMusic" min="0" max="100" step="1" value="16"></label>
           <label class="vol-row"><span data-i18n="settings.sfx">Эффекты</span><input type="range" id="volSfx" min="0" max="100" step="1" value="50"></label>
+          <label class="vol-row"><span data-i18n="settings.joySize">Джойстик</span><input type="range" id="joySize" min="80" max="150" step="2" value="104"></label>
+          <label class="vol-row"><span data-i18n="settings.joyOpacity">Прозрачность</span><input type="range" id="joyOpacity" min="35" max="100" step="5" value="100"></label>
+          <div class="joy-side"><button class="btn small ghost" type="button" id="joyLeft" data-i18n="settings.joyLeft">Слева</button><button class="btn small ghost" type="button" id="joyRight" data-i18n="settings.joyRight">Справа</button></div>
           <p class="vol-hint" data-i18n="settings.hint">Настройки сохраняются автоматически.</p>
         </div>
         <div class="help-card"><h3 data-i18n="slots.title">Сохранения</h3>
           <div class="save-slots" id="saveSlots"></div>
+          <div class="save-io"><button class="btn small ghost" type="button" id="saveExport" data-i18n="slots.export">Экспорт</button><button class="btn small ghost" type="button" id="saveImport" data-i18n="slots.import">Импорт</button><input type="file" id="saveFile" accept="application/json,.json" hidden></div>
           <p class="vol-hint" data-i18n="slots.hint">Три независимых слота. Загрузка вернёт тебя в сохранённый день.</p>
         </div>
         <div class="help-card"><h3 data-i18n="help.controlsTitle">Управление</h3><ul class="keys"><li><kbd>WASD</kbd> / <kbd>↑←↓→</kbd><span data-i18n="help.keyWalk">идти</span></li><li><kbd>E</kbd> / <kbd data-i18n="help.keySpace">Пробел</kbd><span data-i18n="help.keyTalk">взаимодействовать</span></li><li><kbd>F</kbd> / <kbd>K</kbd> / <kbd>C</kbd><span data-i18n="help.keyCombat">удар · блок · уклон</span></li><li><kbd>R</kbd><span data-i18n="help.keyRadio">радио в машине</span></li><li><kbd>Y</kbd> / <kbd>U</kbd><span data-i18n="help.keyWorld">фраза · выйти из мира</span></li><li><kbd>J</kbd><span data-i18n="help.keyJournal">дневник</span> · <kbd>M</kbd><span data-i18n="help.keyMap">карта</span></li><li><kbd>Esc</kbd><span data-i18n="help.keyClose">закрыть окно</span></li></ul></div>
       </div>
       <footer class="sheet-foot"><span class="passport-hint" data-i18n="help.hint">На iPhone управление появляется автоматически; лучше играть в горизонтальном положении.</span><button class="btn small ghost" type="button" data-close data-i18n="help.close">Понятно</button></footer>
+    </section>
+  </div>
+
+  <!-- ПАУЗА -->
+  <div id="pauseScreen" class="overlay" hidden>
+    <section class="sheet pause-sheet" role="dialog" aria-modal="true">
+      <header class="sheet-head"><div><p class="eyebrow" data-i18n="pause.eyebrow">ПАУЗА</p><h2 data-i18n="pause.title">Передышка</h2></div><button class="xbtn" type="button" data-close>✕</button></header>
+      <div class="pause-body">
+        <button class="btn primary" type="button" id="pauseResume" data-i18n="pause.resume">Продолжить</button>
+        <button class="btn ghost" type="button" id="pauseSave" data-i18n="pause.save">Сохранить</button>
+        <button class="btn ghost" type="button" id="pauseHelp" data-i18n="pause.help">Как играть</button>
+      </div>
     </section>
   </div>
 
@@ -597,5 +617,12 @@
 <script src="js/wanted.js"></script>
 <script src="js/jobintro.js"></script>
 <script src="js/ufa-game.js"></script>
+<script>
+  if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+</script>
 </body>
 </html>

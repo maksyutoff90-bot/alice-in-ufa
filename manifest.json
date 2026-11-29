@@ -1,0 +1,20 @@
+{
+  "name": "Alice in Ufa — pixel life sim",
+  "short_name": "Alice Ufa",
+  "description": "Пиксельная life-sim об Элис в Уфе: работа, клубы, тюрьма, друзья и мечта.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1018",
+  "theme_color": "#0b1018",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
