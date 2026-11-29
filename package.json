@@ -5,11 +5,15 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node tests/smoke.js",
+    "build": "node scripts/build.js",
+    "build:check": "node scripts/build.js --check",
+    "perf": "node scripts/perf-budget.js",
+    "lighthouse": "node scripts/lighthouse.js",
+    "test": "node scripts/build.js --check && node scripts/perf-budget.js && node tests/smoke.js",
     "test:mobile": "node tests/mobile.js",
     "test:gameplay": "node tests/gameplay.js",
     "test:coop": "node tests/coop.js",
-    "test:all": "node tests/smoke.js && node tests/mobile.js && node tests/gameplay.js && node tests/coop.js"
+    "test:all": "node scripts/build.js --check && node scripts/perf-budget.js && node tests/smoke.js && node tests/mobile.js && node tests/gameplay.js && node tests/coop.js"
   },
   "keywords": [],
   "author": "",
@@ -20,6 +24,7 @@
     "ws": "^8.23.1"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "puppeteer-core": "^25.19.0"
   }
 }

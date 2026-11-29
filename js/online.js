@@ -254,10 +254,6 @@
   let account = null;
   try { account = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null'); } catch (e) { account = null; }
   let accountFriends = [];
-  if (account && account.code) {
-    profile.code = account.code;
-    profile.name = account.name || profile.name;
-  }
   function makePlayerCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let s = '';
@@ -269,6 +265,10 @@
   if (!profile || !profile.code) {
     profile = { code: makePlayerCode(), name: '' };
     try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) { /* ignore */ }
+  }
+  if (account && account.code) {
+    profile.code = account.code;
+    profile.name = account.name || profile.name;
   }
   let friends = [];
   try { friends = JSON.parse(localStorage.getItem(FRIENDS_KEY) || '[]') || []; } catch (e) { friends = []; }

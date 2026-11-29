@@ -7941,8 +7941,10 @@
   function loop(now) {
     const dt = Math.min(.05, lastTime ? (now - lastTime) / 1000 : .016);
     lastTime = now;
-    try { update(dt); render(now / 1000); }
-    catch (err) { console.error(err); }
+    if (mode !== 'title') {
+      try { update(dt); render(now / 1000); }
+      catch (err) { console.error(err); }
+    }
     requestAnimationFrame(loop);
   }
   I.onChange(() => {
@@ -7957,11 +7959,10 @@
     if (overlay === 'ending') showEnding();
   });
   function boot() {
+    state = fresh(); cities = D.getCities(I.lang);
     I.applyStatic();
     bindTouch();
     updateHUD(); updateTitle();
-    state = fresh(); cities = D.getCities(I.lang);
-    build('apartment');
     requestAnimationFrame(loop);
   }
   window.__UFA = {

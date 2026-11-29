@@ -10,6 +10,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const { WebSocketServer } = require('ws');
 const nodemailer = require('nodemailer');
 
@@ -302,6 +303,34 @@ const server = http.createServer(async (req, res) => {
         ? 'public, max-age=600'
         : 'no-cache';
     const range = req.headers.range;
+    const ext = path.extname(file).toLowerCase();
+    const compressible = /^\.(js|css|html|json|svg|txt|map)$/.test(ext);
+    if (!range && compressible && st.size < 8 * 1024 * 1024) {
+      fs.readFile(file, (readErr, buf) => {
+        if (readErr) { res.writeHead(500); res.end('Read error'); return; }
+        let body = buf, enc = 'identity';
+        const ae = String(req.headers['accept-encoding'] || '');
+        try {
+          if (/\bbr\b/.test(ae)) {
+            body = zlib.brotliCompressSync(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } });
+            enc = 'br';
+          } else if (/\bgzip\b/.test(ae)) {
+            body = zlib.gzipSync(buf, { level: 6 });
+            enc = 'gzip';
+          }
+        } catch (e) { body = buf; enc = 'identity'; }
+        const headers = {
+          'Content-Type': type,
+          'Content-Length': body.length,
+          'Cache-Control': cacheControl,
+          'Vary': 'Accept-Encoding'
+        };
+        if (enc !== 'identity') headers['Content-Encoding'] = enc;
+        res.writeHead(200, headers);
+        if (req.method === 'HEAD') res.end(); else res.end(body);
+      });
+      return;
+    }
     if (range) {
       const m = /^bytes=(\d*)-(\d*)$/.exec(range);
       if (m) {

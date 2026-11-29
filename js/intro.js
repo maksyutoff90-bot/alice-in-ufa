@@ -22,9 +22,8 @@
 
   // Инструментальная тема вступления: тот же мотив, без вокала.
   // offset — с какой секунды начинать трек (0: файл уже нарезан под сцену прилёта).
-  const INTRO_TRACK = 'assets/audio/intro-airport.mp3';
+  const INTRO_TRACK = 'assets/audio/intro-hongkong.mp3';
   const INTRO_TRACK_OFFSET = 0;
-  if (window.GAME_AUDIO && window.GAME_AUDIO.preloadIntroTrack) window.GAME_AUDIO.preloadIntroTrack(INTRO_TRACK);
 
   const MEI = {
     skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8',
@@ -53,7 +52,10 @@
   try {
     const savedLang = localStorage.getItem(LANG_KEY);
     if (savedLang === 'ru' || savedLang === 'en') introLang = savedLang;
-  } catch (e) { /* ignore */ }
+    else if (window.UFA_I18N && window.UFA_I18N.lang === 'ru') introLang = 'ru';
+  } catch (e) {
+    if (window.UFA_I18N && window.UFA_I18N.lang === 'ru') introLang = 'ru';
+  }
 
   function T(key) {
     if (window.UFA_I18N) return window.UFA_I18N.tIn(introLang, key);
@@ -64,8 +66,7 @@
     langBtn.textContent = introLang.toUpperCase();
     langBtn.title = introLang === 'en' ? 'Переключить на русский' : 'Switch to English';
   }
-  function setIntroLang(next) {
-    introLang = next === 'ru' ? 'ru' : 'en';
+  function applyIntroLang() {
     try { localStorage.setItem(LANG_KEY, introLang); } catch (e) { /* ignore */ }
     updateLangBtn();
     const span = skipBtn.querySelector('span');
@@ -78,6 +79,19 @@
     } else {
       drawCaptionScene(currentScene < 0 ? 0 : Math.min(3, currentScene));
     }
+  }
+  function setIntroLang(next) {
+    const target = next === 'ru' ? 'ru' : 'en';
+    if (window.UFA_I18N && window.UFA_I18N.ensureLang && !window.UFA_I18N.hasLang(target)) {
+      window.UFA_I18N.ensureLang(target).then(ok => {
+        if (!ok) return;
+        introLang = target;
+        applyIntroLang();
+      });
+      return;
+    }
+    introLang = target;
+    applyIntroLang();
   }
 
   function initParticles() {
@@ -533,6 +547,10 @@
 
   function start(onDone) {
     if (active) return;
+    if (window.UFA_I18N && window.UFA_I18N.ensureLang && !window.UFA_I18N.hasLang(introLang)) {
+      window.UFA_I18N.ensureLang(introLang).then(() => start(onDone));
+      return;
+    }
     active = true;
     cb = onDone;
     started = performance.now();

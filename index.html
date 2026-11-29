@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover">
 <title>Alice in Ufa — пиксельная жизнь</title>
 <meta name="description" content="Пиксельная RPG о жизни в Уфе: работа, макияж, друзья, ночные улицы и мечта о квартире в Таиланде.">
 <meta name="theme-color" content="#0b1018">
@@ -10,11 +10,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b1018'/%3E%3Crect x='3' y='2' width='10' height='12' fill='%23f2e6cf'/%3E%3Crect x='5' y='5' width='6' height='2' fill='%23c23b34'/%3E%3Crect x='5' y='8' width='6' height='2' fill='%232f5d8a'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/fonts/fonts.css">
+<link rel="stylesheet" href="assets/fonts/fonts.min.css">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b1018">
 <link rel="apple-touch-icon" href="assets/icon.svg">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.min.css">
 </head>
 <body class="is-title">
 <div id="app">
@@ -34,7 +34,7 @@
       <button class="hbtn" type="button" id="btnJournal" aria-label="Дневник"><span class="hbtn-ico">J</span><span class="hbtn-txt" data-i18n="hud.journal">Дневник</span></button>
       <button class="hbtn" type="button" id="btnMap" aria-label="Карта Уфы"><span class="hbtn-ico">M</span><span class="hbtn-txt" data-i18n="hud.map">Карта</span></button>
       <button class="hbtn" type="button" id="btnPhone" aria-label="Телефон"><span class="hbtn-ico">P</span><span class="hbtn-txt" data-i18n="hud.phone">Телефон</span><span class="phone-badge" id="phoneBadge" hidden>0</span></button>
-      <button class="hbtn hbtn-lang" type="button" id="btnLang" aria-label="Switch language">RU</button>
+      <button class="hbtn hbtn-lang" type="button" id="btnLang">RU</button>
       <button class="hbtn hbtn-icon" type="button" id="btnFull" aria-label="Полный экран" data-i18n-aria="hud.fullscreen"><span id="fullIcon">⛶</span></button>
       <button class="hbtn hbtn-icon" type="button" id="btnPause" aria-label="Пауза">❚❚</button>
       <button class="hbtn hbtn-icon" type="button" id="btnSound" aria-label="Звук"><span id="soundIcon">♪</span></button>
@@ -84,7 +84,7 @@
         </div>
       </section>
       <div id="touchPad" class="touch-pad" hidden>
-        <div class="joystick" id="joystick" data-i18n-aria="touch.joystick">
+        <div class="joystick" id="joystick" role="group" data-i18n-aria="touch.joystick">
           <div class="joystick-ring"></div>
           <div class="joystick-knob" id="joystickKnob"></div>
         </div>
@@ -658,40 +658,8 @@
   <div id="fade" class="fade"></div>
 </div>
 
-<script defer src="js/audio.js"></script>
-<script defer src="js/art.js"></script>
-<script defer src="js/ufa-data.js"></script>
-<script defer src="js/ufa-i18n.js"></script>
-<script defer src="js/intro.js"></script>
-<script defer src="js/makeup.js"></script>
-<script defer src="js/sidejob.js"></script>
-<script defer src="js/sleep.js"></script>
-<script defer src="js/traffic.js"></script>
-<script defer src="js/police.js"></script>
-<script defer src="js/store.js"></script>
-<script defer src="js/mine.js"></script>
-<script defer src="js/bakery.js"></script>
-<script defer src="js/post.js"></script>
-<script defer src="js/robbery.js"></script>
-<script defer src="js/beach.js"></script>
-<script defer src="js/prison.js"></script>
-<script defer src="js/justice.js"></script>
-<script defer src="js/finale.js"></script>
-<script defer src="js/slots.js"></script>
-<script defer src="js/transit.js"></script>
-<script defer src="js/roach.js"></script>
-<script defer src="js/combat.js"></script>
-<script defer src="js/resist.js"></script>
-<script defer src="js/ring.js"></script>
-<script defer src="js/faint.js"></script>
-<script defer src="js/pregnancy.js"></script>
-<script defer src="js/birth.js"></script>
-<script defer src="js/console.js"></script>
-<script defer src="js/online.js"></script>
-<script defer src="js/worldcoop.js"></script>
-<script defer src="js/wanted.js"></script>
-<script defer src="js/jobintro.js"></script>
-<script defer src="js/ufa-game.js"></script>
+<script src="js/i18n-boot.js"></script>
+<script defer src="js/bundle.min.js"></script>
 <script>
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     window.addEventListener('load', function () {

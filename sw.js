@@ -1,17 +1,14 @@
 /* Alice in Ufa — service worker: офлайн-режим для GitHub Pages */
 'use strict';
 
-const CACHE = 'alice-ufa-v6';
+const CACHE = 'alice-ufa-v8';
 const CORE = [
   './',
   './index.html',
-  './css/style.css',
-  './assets/fonts/fonts.css',
-  './js/ufa-game.js',
-  './js/ufa-data.js',
-  './js/ufa-i18n.js',
-  './js/art.js',
-  './js/audio.js'
+  './css/style.min.css',
+  './assets/fonts/fonts.min.css',
+  './js/i18n-boot.js',
+  './js/bundle.min.js'
 ];
 
 self.addEventListener('install', event => {
