@@ -78,6 +78,10 @@
       furniture: [], furnitureOrders: [],
       gun: null, ammo: { pistol: 0, smg: 0, rocket: 0 }, weapon: null, melee: null, arenaWeapon: 'fists', arenaBest: 0, arenaTop: [], scrap: 0, sold: false,
       businessKiosk: false, businessWash: false, rentDue: 0, escapePlan: 0, seasonSeen: 0, investValue: 0,
+      jointKiosk: false, jointWash: false, loan: 0, loanDue: 0, loanTakenDay: 0, collectors: 0,
+      ach: [], robberyCount: 0, bankRobbed: 0, rentPaidTotal: 0, beenPrison: false, taxiDone: 0,
+      hairStyle: 'long', clothes: [0, 1, 2, 'hair_long'],
+      married: false, weddingDay: 0,
       bank: 0, impound: [],
       visits: ['apartment'], finished: false, started: false
     };
@@ -293,7 +297,13 @@
     st.alignment = st.alignment === 'bad' ? 'bad' : 'neutral';
     st.badFinal = !!st.badFinal;
     st.coopUnlocked = !!st.coopUnlocked;
-    st.outfit = clamp(Number(st.outfit) || 0, 0, 2);
+    st.outfit = clamp(Number(st.outfit) || 0, 0, 7);
+    st.hairStyle = typeof st.hairStyle === 'string' ? st.hairStyle.slice(0, 12) : 'long';
+    st.clothes = Array.isArray(st.clothes)
+      ? st.clothes.map(n => typeof n === 'string' && n.indexOf('hair_') === 0 ? n.slice(0, 16) : clamp(Number(n) || 0, 0, 7))
+        .filter((n, i, a) => a.indexOf(n) === i)
+      : [0, 1, 2, 'hair_long'];
+    if (!st.clothes.length || st.clothes.indexOf(0) === -1) st.clothes = [0].concat(st.clothes.filter(n => n !== 0));
     st.mask = !!st.mask;
     st.lockpick = clamp(Number(st.lockpick) || 0, 0, 9);
     st.drill = clamp(Number(st.drill) || 0, 0, 9);
@@ -356,6 +366,20 @@
     st.arenaBest = clamp(Number(st.arenaBest) || 0, 0, 5);
     st.arenaTop = Array.isArray(st.arenaTop) ? st.arenaTop.filter(x => x && Number(x.n) > 0).slice(0, 3).map(x => ({ n: clamp(Number(x.n) || 0, 0, 5), day: clamp(Number(x.day) || 1, 1, 99999) })) : [];
     st.businessKiosk = !!st.businessKiosk;
+    st.jointKiosk = !!st.jointKiosk;
+    st.jointWash = !!st.jointWash;
+    st.loan = clamp(Number(st.loan) || 0, 0, 999999);
+    st.loanDue = clamp(Number(st.loanDue) || 0, 0, 99999);
+    st.loanTakenDay = clamp(Number(st.loanTakenDay) || 0, 0, 99999);
+    st.collectors = clamp(Number(st.collectors) || 0, 0, 99);
+    st.ach = Array.isArray(st.ach) ? st.ach.filter(x => typeof x === 'string').slice(0, 64) : [];
+    st.robberyCount = clamp(Number(st.robberyCount) || 0, 0, 9999);
+    st.bankRobbed = clamp(Number(st.bankRobbed) || 0, 0, 1);
+    st.rentPaidTotal = clamp(Number(st.rentPaidTotal) || 0, 0, 999999);
+    st.beenPrison = !!st.beenPrison;
+    st.taxiDone = clamp(Number(st.taxiDone) || 0, 0, 9999);
+    st.married = !!st.married;
+    st.weddingDay = clamp(Number(st.weddingDay) || 0, 0, 99999);
     st.businessWash = !!st.businessWash;
     st.rentDue = clamp(Number(st.rentDue) || 0, 0, 99999);
     st.escapePlan = clamp(Number(st.escapePlan) || 0, 0, 100);
@@ -2074,6 +2098,9 @@
       syncPeerClock();
     }
     updateSms(dt);
+    maybeCoopHome();
+    maybeStreetScene(dt);
+    checkAchievements();
     updateClubTips(dt);
     updateClubStaff(dt);
     if (state.furnitureOrders.length) deliverFurniture();
@@ -2111,6 +2138,12 @@
       if (income > 0) {
         state.money += income;
         toast(T('business.income', { n: income }), 'ok', '💼');
+        if (window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active) {
+          let partnerCut = 0;
+          if (state.jointKiosk) partnerCut += 60;
+          if (state.jointWash) partnerCut += 175;
+          if (partnerCut > 0) window.GAME_WORLDCOOP.share({ amount: partnerCut, reason: 'business' });
+        }
         updateHUD(); save();
       }
       if (state.investValue > 0) {
@@ -2141,7 +2174,32 @@
         const pay = Math.min(state.money, state.rentDue);
         state.money -= pay;
         state.rentDue -= pay;
+        state.rentPaidTotal = (state.rentPaidTotal || 0) + pay;
         toast(T('rent.paid', { n: pay }), 'ok', '🏠');
+        updateHUD(); save();
+      }
+      if (state.loan > 0) {
+        const interest = Math.max(1, Math.round(state.loan * 0.02));
+        state.loan += interest;
+        if (state.day > state.loanDue) {
+          state.collectors = (state.collectors || 0) + 1;
+          const seize = Math.min(Math.floor(state.money), Math.max(50, Math.round(state.money * 0.25)));
+          if (seize > 0) state.money -= seize;
+          state.health = Math.max(10, state.health - 8);
+          toast(T('loan.collectors', { n: seize }), '', '⚠');
+          if (state.collectors >= 3) {
+            const debt = Math.floor(state.loan);
+            state.loan = 0; state.loanDue = 0; state.collectors = 0;
+            toast(T('loan.court', { n: debt }), '', '⚖');
+            setTimeout(() => {
+              if (mode === 'play' && !overlay && !arrest && !dialog.active) {
+                playJustice('court', { sentence: 2, bail: 700 }, () => openCourt(700, 2));
+              }
+            }, 1200);
+          }
+        } else {
+          toast(T('loan.interest', { n: interest }), '', '🏦');
+        }
         updateHUD(); save();
       }
     }
@@ -2513,6 +2571,28 @@
     ctx.globalAlpha = 1;
   }
 
+  let streetSceneTimer = 55;
+  let coopHomeSeen = false;
+  function maybeCoopHome() {
+    const co = window.GAME_WORLDCOOP;
+    const together = co && co.active && co.peer && co.peer.loc === 'apartment' && state.loc === 'apartment';
+    if (together && !coopHomeSeen) {
+      coopHomeSeen = true;
+      toast(T('coop.homeTogether', { name: co.peer.name || 'Robert' }), 'ok', '🏠');
+    } else if (!together) coopHomeSeen = false;
+  }
+  function maybeStreetScene(dt) {
+    if (state.loc !== 'street' || mode !== 'play' || overlay || dialog.active || arrest || state.inPrison) return;
+    streetSceneTimer -= dt;
+    if (streetSceneTimer > 0) return;
+    streetSceneTimer = 45 + Math.random() * 55;
+    const i = 1 + Math.floor(Math.random() * 8);
+    toast(T('scene.' + i), '', '🏙');
+    if (i === 1) { state.money += 10; updateHUD(); save(); }
+    else if (i === 2) { state.energy = clamp(state.energy + 3, 0, 100); updateHUD(); }
+    else if (i === 4) { state.romance = clamp((state.romance || 0) + 1, 0, 100); save(); }
+    else if (i === 6) { state.energy = clamp(state.energy + 5, 0, 100); updateHUD(); }
+  }
   function drawHolidayLights(t) {
     const step = 56;
     const yBase = cam.y + 52;
@@ -3406,10 +3486,81 @@
   }
   const PLAYER_LOOK = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'none', pants: '#2f3d4d', pin: 'heart', noStar: true, backpack: false };
   const OUTFITS = [
-    { coat: '#e08aa8', scarf: '#fff0d8', pants: '#2f3d4d', hair: '#241a18' },
-    { coat: '#7fb8d8', scarf: '#f4ead6', pants: '#e8dcc8', hair: '#241a18' },
-    { coat: '#3a2f44', scarf: '#c8443b', pants: '#2a2530', hair: '#241a18' }
+    { coat: '#e08aa8', scarf: '#fff0d8', pants: '#2f3d4d', hair: '#241a18', price: 0 },
+    { coat: '#7fb8d8', scarf: '#f4ead6', pants: '#e8dcc8', hair: '#241a18', price: 0 },
+    { coat: '#3a2f44', scarf: '#c8443b', pants: '#2a2530', hair: '#241a18', price: 0 },
+    { coat: '#8fd8b8', scarf: '#f0fff4', pants: '#2f4d44', hair: '#3b2a20', price: 180 },
+    { coat: '#c8443b', scarf: '#1a1210', pants: '#2a2530', hair: '#1a1210', price: 240 },
+    { coat: '#e8b45a', scarf: '#fff4d8', pants: '#4a3a2a', hair: '#5a3a26', price: 320 },
+    { coat: '#2a2a32', scarf: '#c9c9c9', pants: '#1a1a20', hair: '#121012', price: 480 },
+    { coat: '#f0efe8', scarf: '#e08aa8', pants: '#c9c4b8', hair: '#8c5a33', price: 650 }
   ];
+  const HAIR_STYLES = ['long', 'short', 'ponytail', 'braids', 'bald', 'buzz', 'undercut', 'mohawk'];
+  const HAIR_PRICES = [0, 60, 90, 120, 220, 160, 200, 260];
+  const OUTFIT_KEYS = ['pink', 'blue', 'night', 'mint', 'red', 'gold', 'black', 'white'];
+  const ACH = [
+    ['start', s => !!s.started],
+    ['money100', s => s.money >= 100],
+    ['money1000', s => s.money >= 1000],
+    ['money5000', s => s.money >= 5000],
+    ['goal', s => savings() >= GOAL],
+    ['earned100', s => s.earned >= 100],
+    ['earned5000', s => s.earned >= 5000],
+    ['photo1', s => s.clients >= 1],
+    ['photo10', s => s.clients >= 10],
+    ['salon', s => s.salon === 'hired'],
+    ['skill10', s => s.skill >= 10],
+    ['skill25', s => s.skill >= 25],
+    ['kiosk', s => !!s.businessKiosk],
+    ['wash', s => !!s.businessWash],
+    ['invest', s => (s.investValue || 0) > 0],
+    ['bank1000', s => s.bank >= 1000],
+    ['bank10000', s => s.bank >= 10000],
+    ['rent', s => (s.rentPaidTotal || 0) >= 250],
+    ['day7', s => s.day >= 7],
+    ['day30', s => s.day >= 30],
+    ['day90', s => s.day >= 90],
+    ['romance50', s => s.romance >= 50],
+    ['romance100', s => s.romance >= 100],
+    ['date', s => (s.dateDay || 0) > 0],
+    ['pregnant', s => !!s.pregnancyKnown],
+    ['parent', s => !!s.baby],
+    ['gift', s => (s.childGifts || 0) >= 1],
+    ['birthday', s => (s.childBirthday || 0) >= 1],
+    ['arena1', s => (s.arenaBest || 0) >= 1],
+    ['arena5', s => (s.arenaBest || 0) >= 5],
+    ['robbery', s => (s.robberyCount || 0) >= 1],
+    ['bankRob', s => !!s.bankRobbed],
+    ['prison', s => !!s.beenPrison],
+    ['escape', s => !!s.prisonEscaped],
+    ['drunk', s => (s.drunk || 0) >= 60],
+    ['car', s => !!s.carActive],
+    ['coop', s => !!s.coopUnlocked],
+    ['joint', s => !!(s.jointKiosk || s.jointWash)],
+    ['taxi', s => (s.taxiDone || 0) >= 1],
+    ['wedding', s => !!s.married]
+  ];
+  let lastAchCheck = 0;
+  function checkAchievements(force) {
+    const now = Date.now();
+    if (!force && now - lastAchCheck < 1400) return;
+    lastAchCheck = now;
+    if (!Array.isArray(state.ach)) state.ach = [];
+    let unlocked = 0;
+    for (const [id, cond] of ACH) {
+      if (state.ach.indexOf(id) >= 0) continue;
+      let ok = false;
+      try { ok = !!cond(state); } catch (e) { ok = false; }
+      if (!ok) continue;
+      state.ach.push(id);
+      unlocked++;
+      toast(T('ach.unlocked', { name: T('ach.' + id) }), 'ok', '🏆');
+    }
+    if (unlocked) {
+      if (window.GAME_AUDIO) AUDIO.sfx('level');
+      updateHUD(); save();
+    }
+  }
   const PRISON_LOOK = { coat: '#d97a2a', scarf: '#b85f1e', pants: '#c46a1e' };
   const GUARD_LOOK = { coat: '#2f4a7a', scarf: '#24344c', pants: '#2a3442' };
   function applyOutfit() {
@@ -3421,13 +3572,42 @@
     }
     const o = OUTFITS[clamp(Number(state.outfit) || 0, 0, OUTFITS.length - 1)];
     PLAYER_LOOK.coat = o.coat; PLAYER_LOOK.scarf = o.scarf; PLAYER_LOOK.pants = o.pants; PLAYER_LOOK.hair = o.hair;
+    PLAYER_LOOK.hairStyle = HAIR_STYLES.indexOf(state.hairStyle) >= 0 ? state.hairStyle : 'long';
     PLAYER_LOOK.item = state.melee === 'bat' ? 'bat' : null;
   }
   function setOutfit(i) {
-    state.outfit = clamp(Number(i) || 0, 0, OUTFITS.length - 1);
+    const idx = clamp(Number(i) || 0, 0, OUTFITS.length - 1);
+    if (!state.clothes.includes(idx)) { toast(T('shop.locked'), '', '🔒'); return; }
+    state.outfit = idx;
     applyOutfit(); save(); updateHUD();
     toast(T('outfit.changed'), 'ok', '✦');
-    renderActivity('mirror');
+    openActivity('mirror');
+  }
+  function buyOutfit(i) {
+    const idx = clamp(Number(i) || 0, 0, OUTFITS.length - 1);
+    if (state.clothes.includes(idx)) { setOutfit(idx); return; }
+    const price = OUTFITS[idx].price || 200;
+    if (!spend(price)) return;
+    state.clothes.push(idx);
+    state.outfit = idx;
+    applyOutfit(); save(); updateHUD();
+    toast(T('shop.bought', { n: price }), 'ok', '🛍');
+    renderActivity('boutique');
+  }
+  function buyHair(i) {
+    const idx = clamp(Number(i) || 0, 0, HAIR_STYLES.length - 1);
+    const key = 'hair_' + HAIR_STYLES[idx];
+    const owned = state.clothes.indexOf('hair_' + HAIR_STYLES[idx]) >= 0;
+    if (!owned) {
+      const price = HAIR_PRICES[idx] || 100;
+      if (!spend(price)) return;
+      state.clothes.push(key);
+      toast(T('shop.bought', { n: price }), 'ok', '✂');
+    }
+    state.hairStyle = HAIR_STYLES[idx];
+    applyOutfit(); save(); updateHUD();
+    toast(T('outfit.changed'), 'ok', '✦');
+    renderActivity('boutique');
   }
 
   /* ------------------------------ dialogue ------------------------------ */
@@ -3948,7 +4128,7 @@
       }, state.scrap < 3, T('activity.craftNeed'));
     } else if (kind === 'sofa') {
       text = T('activity.sofaText');
-      add(T('activity.hug'), () => { addTime(15); state.energy = clamp(state.energy + 5, 0, 100); updateHUD(); save(); toast('Роберт обнял тебя. +5 энергии', 'ok', '♥'); hideSheets(); });
+      add(T('activity.hug'), () => { addTime(15); state.energy = clamp(state.energy + 5, 0, 100); updateHUD(); save(); toast(T('activity.hugText'), 'ok', '♥'); hideSheets(); });
       const co = window.GAME_WORLDCOOP;
       if (co && co.active && co.peer && co.peer.loc === 'apartment' && Math.hypot(co.peer.x - player.x, co.peer.y - player.y) < 180) {
         add(T('activity.together'), () => {
@@ -3960,6 +4140,37 @@
           toast(T('activity.togetherText', { name: co.peer.name || 'Robert' }), 'ok', '❤');
           hideSheets();
         });
+        const scenes = [
+          ['tea', 20, 6, 6, 5, '☕'],
+          ['dinner', 35, 18, 4, 7, '🍲'],
+          ['movie', 50, -4, 12, 9, '🎬'],
+          ['clean', 30, -6, -6, 4, '🧹']
+        ];
+        scenes.forEach(([id, mins, hunger, energy, rom, icon]) => {
+          add(T('activity.scene_' + id), () => {
+            addTime(mins);
+            state.hunger = clamp(state.hunger + hunger, 0, 100);
+            state.energy = clamp(state.energy + energy, 0, 100);
+            state.romance = clamp((state.romance || 0) + rom, 0, 100);
+            if (state.childMood != null) state.childMood = clamp(state.childMood + 3, 0, 100);
+            co.emote(id === 'clean' ? 'clap' : 'hug');
+            toast(T('activity.sceneText_' + id, { name: co.peer.name || 'Robert' }), 'ok', icon);
+            updateHUD(); save();
+            hideSheets();
+          });
+        });
+      }
+      if (!state.married && (state.romance || 0) >= 100 && !state.robertLeft) {
+        add(T('activity.wedding'), () => {
+          if (!spend(1000)) return;
+          state.married = true;
+          state.weddingDay = state.day;
+          state.romance = 100;
+          addTime(180);
+          updateHUD(); save();
+          toast(T('activity.weddingText'), 'ok', '💍');
+          hideSheets();
+        }, state.money < 1000, T('bank.noMoney'));
       }
     } else if (kind === 'mirror') {
       text = T('activity.mirrorText');
@@ -3967,6 +4178,22 @@
       add(T('outfit.pink'), () => setOutfit(0), state.outfit === 0, state.outfit === 0 ? T('outfit.current') : '');
       add(T('outfit.blue'), () => setOutfit(1), state.outfit === 1, state.outfit === 1 ? T('outfit.current') : '');
       add(T('outfit.night'), () => setOutfit(2), state.outfit === 2, state.outfit === 2 ? T('outfit.current') : '');
+      OUTFITS.forEach((o, i) => {
+        if (i < 3 || !state.clothes.includes(i)) return;
+        add(T('outfit.' + OUTFIT_KEYS[i]), () => setOutfit(i), state.outfit === i, state.outfit === i ? T('outfit.current') : '');
+      });
+      add(T('shop.open'), () => openActivity('boutique'));
+    } else if (kind === 'boutique') {
+      eyebrow = T('shop.title'); title = T('shop.title');
+      text = T('shop.text') + ' · ' + T('shop.wallet', { n: fmtMoney(state.money) });
+      OUTFITS.forEach((o, i) => {
+        const owned = state.clothes.includes(i);
+        add(T('outfit.' + OUTFIT_KEYS[i]) + (owned ? '' : ' — $' + o.price), () => buyOutfit(i), state.outfit === i || (!owned && state.money < o.price), state.outfit === i ? T('outfit.current') : owned ? '' : T('shop.buy'));
+      });
+      HAIR_STYLES.forEach((h, i) => {
+        const owned = state.clothes.indexOf('hair_' + h) >= 0;
+        add(T('hair.' + h) + (owned ? '' : ' — $' + HAIR_PRICES[i]), () => buyHair(i), state.hairStyle === h || (!owned && state.money < HAIR_PRICES[i]), state.hairStyle === h ? T('outfit.current') : owned ? '' : T('shop.buy'));
+      });
     } else if (kind === 'cashier') {
       const closed = (state.storeClosedUntil || 0) > state.day;
       eyebrow = T('activity.cashier'); title = T('activity.cashier');
@@ -4422,6 +4649,9 @@
       add(T('phone.taxi'), () => openActivity('taxiDest'), state.loc !== 'street' || driving || !!taxi || state.money < TAXI_FARE, state.loc !== 'street' ? T('taxi.needStreet') : state.money < TAXI_FARE ? T('taxi.noMoney') : '');
       add(T('phone.bank'), () => openActivity('bank'));
       add(T('phone.business'), () => openActivity('business'));
+      add(T('phone.clothes'), () => openActivity('boutique'));
+      add(T('phone.ach'), () => { hideSheets(); openSheet('journal'); });
+      add(T('phone.taxiJob'), () => { hideSheets(); startTaxiJob(); }, !state.carActive, T('taxiJob.needCar'));
       add(T('phone.photo'), takePhoto);
       add(T('phone.dealer'), () => openActivity('carDealer'));
       add(T('phone.event'), () => openActivity('cityEvent'), state.eventDay === state.day, state.eventDay === state.day ? T('event.done') : '');
@@ -4551,6 +4781,13 @@
         toast(T('business.bought', { name: T('business.washName') }), 'ok', '🚿');
         updateHUD(); save(); renderActivity('business');
       }, state.businessWash || state.money < 12000, state.businessWash ? T('business.owned') : T('bank.noMoney'));
+      const co = window.GAME_WORLDCOOP;
+      const peerMoney = co && co.active && co.peer ? Math.floor(Number(co.peer.money) || 0) : 0;
+      if (co && co.active && coopPartnerNear()) {
+        const kShare = 2500, wShare = 6000;
+        add(T('business.jointKiosk', { n: kShare }), () => jointBusiness('kiosk'), state.jointKiosk || state.businessKiosk || state.money < kShare || peerMoney < kShare, state.jointKiosk ? T('business.owned') : peerMoney < kShare ? T('coop.partnerNoMoney') : T('bank.noMoney'));
+        add(T('business.jointWash', { n: wShare }), () => jointBusiness('wash'), state.jointWash || state.businessWash || state.money < wShare || peerMoney < wShare, state.jointWash ? T('business.owned') : peerMoney < wShare ? T('coop.partnerNoMoney') : T('bank.noMoney'));
+      }
       if (state.investValue > 0) text += ' · ' + T('business.investValue', { n: state.investValue });
       add(T('business.investBuy', { n: 1000 }), () => {
         if (!spend(1000)) return;
@@ -4570,6 +4807,7 @@
       const closed = (state.bankClosedUntil || 0) > state.day;
       eyebrow = T('bank.title'); title = T('bank.title');
       text = T('bank.text') + ' · ' + T('bank.cash', { n: Math.floor(state.money) }) + ' · ' + T('bank.balance', { n: Math.floor(state.bank) }) + (closed ? ' · ' + T('robbery.closedBank') : '');
+      if (state.loan > 0) text += ' · ' + T('loan.status', { n: Math.floor(state.loan), day: state.loanDue });
       if (window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active && window.GAME_WORLDCOOP.bankQuest) {
         const q = window.GAME_WORLDCOOP.bankQuest;
         text += ' · ' + (q.stage >= q.steps.length ? T('world.bankDone') : T('world.bankQuest', { n: Math.floor(state.bank), next: q.steps[q.stage] }));
@@ -4581,6 +4819,13 @@
       add(T('bank.withdraw', { n: 100 }), () => bankMove(false, 100), closed || bal < 100, closed ? T('robbery.closedBank') : T('bank.noMoney'));
       add(T('bank.withdraw', { n: 500 }), () => bankMove(false, 500), closed || bal < 500, closed ? T('robbery.closedBank') : T('bank.noMoney'));
       add(T('bank.withdrawAll'), () => bankMove(false, bal), closed || bal <= 0, closed ? T('robbery.closedBank') : T('bank.noMoney'));
+      if (state.loan > 0) {
+        add(T('loan.repay', { n: 500 }), () => repayLoan(500), closed || cash < 500, closed ? T('robbery.closedBank') : T('bank.noMoney'));
+        add(T('loan.repayAll'), () => repayLoan(state.loan), closed || cash <= 0, closed ? T('robbery.closedBank') : T('bank.noMoney'));
+      } else {
+        add(T('loan.take', { n: 500 }), () => takeLoan(500), closed);
+        add(T('loan.take', { n: 2000 }), () => takeLoan(2000), closed);
+      }
       add(T('robbery.bank'), () => { hideSheets(); startRobbery('bank'); }, closed || !hasPistol(), closed ? T('robbery.closedBank') : T('robbery.needGun'));
       if (coopPartnerNear()) {
         add(T('coop.robberyBank'), () => { hideSheets(); startRobbery('bank', true); }, closed || !hasPistol(), closed ? T('robbery.closedBank') : T('robbery.needGun'));
@@ -5250,6 +5495,8 @@
         }
         if (res.loot > 0) {
           state.badPoints = Math.min(99, (state.badPoints || 0) + (kind === 'bank' ? 2 : 1));
+          state.robberyCount = (state.robberyCount || 0) + 1;
+          if (kind === 'bank') state.bankRobbed = 1;
           if (state.badPoints >= 3) state.alignment = 'bad';
           if (kind === 'bank') state.bankClosedUntil = state.day + 2;
           else state.storeClosedUntil = state.day + 1;
@@ -5362,6 +5609,44 @@
       updateHUD(); save(); updateHint();
     };
     window.GAME_POST.open({ onDone: done, onExit: done });
+  }
+  function jointBusiness(kind) {
+    const co = window.GAME_WORLDCOOP;
+    if (!co || !co.active || !co.peer) return;
+    const cost = kind === 'kiosk' ? 5000 : 12000;
+    const half = Math.round(cost / 2);
+    if (state.money < half) { toast(T('bank.noMoney'), '', '!'); return; }
+    if ((Number(co.peer.money) || 0) < half) { toast(T('coop.partnerNoMoney'), '', '!'); return; }
+    state.money -= half;
+    co.pay({ amount: half, reason: 'business' });
+    if (kind === 'kiosk') { state.businessKiosk = true; state.jointKiosk = true; }
+    else { state.businessWash = true; state.jointWash = true; }
+    toast(T('business.jointBought', { name: T(kind === 'kiosk' ? 'business.kioskName' : 'business.washName'), n: half }), 'ok', '🤝');
+    AUDIO.sfx('level');
+    updateHUD(); save(); renderActivity('business');
+  }
+  function takeLoan(amount) {
+    amount = Math.floor(Number(amount) || 0);
+    if (amount <= 0 || state.loan > 0) return;
+    state.loan = amount;
+    state.loanTakenDay = state.day;
+    state.loanDue = state.day + 7;
+    state.collectors = 0;
+    state.money += amount;
+    toast(T('loan.taken', { n: amount, day: state.loanDue }), 'ok', '🏦');
+    AUDIO.sfx('ok');
+    updateHUD(); save(); renderActivity('bank');
+  }
+  function repayLoan(amount) {
+    if (!state.loan) return;
+    const pay = Math.min(state.loan, Math.floor(Number(amount) || 0), Math.floor(state.money));
+    if (pay <= 0) { toast(T('bank.noMoney'), '', '!'); return; }
+    state.money -= pay;
+    state.loan -= pay;
+    if (state.loan <= 0) { state.loan = 0; state.loanDue = 0; state.collectors = 0; }
+    toast(T('loan.repaid', { n: pay }), 'ok', '$');
+    AUDIO.sfx('ok');
+    updateHUD(); save(); renderActivity('bank');
   }
   function bankMove(toBank, amount) {
     amount = Math.floor(Number(amount) || 0);
@@ -5673,6 +5958,7 @@
   }
   function enterPrison(days) {
     state.inPrison = true;
+    state.beenPrison = true;
     state.prisonDays = clamp(Number(days) || 1, 1, 30);
     state.prisonAlert = 0;
     save();
@@ -6447,6 +6733,37 @@
     AUDIO.sfx('open');
     save();
   }
+  function startTaxiJob() {
+    if (pregnancyLocked()) return;
+    if (!state.carActive) { toast(T('taxiJob.needCar'), '', '🚕'); return; }
+    if (state.loc !== 'street') { toast(T('courier.needCity'), '', '!'); return; }
+    if (courier) { toast(T('courier.already'), '', '!'); return; }
+    if (state.energy < 12) { toast(T('toast.needEnergy'), '', '⚡'); return; }
+    useEnergy(12);
+    addTime(60);
+    const pickups = D.COURIER_SPOTS.filter(s => s.kind === 'pickup');
+    const drops = D.COURIER_SPOTS.filter(s => s.kind === 'drop');
+    const names = [T('taxiJob.p1'), T('taxiJob.p2'), T('taxiJob.p3'), T('taxiJob.p4'), T('taxiJob.p5')];
+    const orders = [];
+    for (let i = 0; i < 3; i++) {
+      const pickup = pickups[Math.floor(Math.random() * pickups.length)];
+      let drop = null, guard = 0;
+      do { drop = drops[Math.floor(Math.random() * drops.length)]; guard++; } while (drop.id === pickup.id && guard < 30);
+      const dist = Math.hypot((pickup.x - drop.x) * TILE, (pickup.y - drop.y) * TILE);
+      const pay = Math.round((210 + dist * 0.26) / 10) * 10;
+      orders.push({ pickup, drop, pay, name: names[i % names.length] });
+    }
+    courier = { kind: 'taxi', orders, index: 0, phase: 'pickup', time: 95, total: 0, done: 0, failed: 0, lastKey: '', coop: false };
+    waypoint = null;
+    if (overlay) hideSheets();
+    if (locTimer) clearTimeout(locTimer);
+    els.locationCard.hidden = true;
+    els.courier.hidden = false;
+    updateCourierHud();
+    toast(T('taxiJob.started'), 'ok', '🚕');
+    AUDIO.sfx('open');
+    save();
+  }
   function courierInteract() {
     if (!courier) return;
     const o = courier.orders[courier.index];
@@ -6455,14 +6772,15 @@
       courier.phase = 'drop';
       courier.time = Math.min(120, courier.time + 40);
       AUDIO.sfx('ok');
-      toast(T('courier.picked', { name: locSpot(o.pickup, 'name') }), 'ok', '▣');
+      toast(courier.kind === 'taxi' ? T('taxiJob.picked', { name: o.name }) : T('courier.picked', { name: locSpot(o.pickup, 'name') }), 'ok', courier.kind === 'taxi' ? '🚕' : '▣');
       updateCourierHud();
     } else {
-      const tip = courier.time > 45 ? 60 : 0;
+      const tip = courier.time > 45 ? (courier.kind === 'taxi' ? 90 : 60) : 0;
       const pay = o.pay + tip;
       courier.total += pay;
       courier.done++;
-      earn(pay, T('job.courier'));
+      earn(pay, courier.kind === 'taxi' ? T('job.taxi') : T('job.courier'));
+      if (courier.kind === 'taxi') state.taxiDone = (state.taxiDone || 0) + 1;
       if (courier.coop && window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active) {
         const cut = Math.round(pay * 0.35);
         if (cut > 0) {
@@ -6471,13 +6789,13 @@
         }
       }
       AUDIO.sfx('level');
-      toast(T('courier.delivered', { n: pay, name: locSpot(o.drop, 'name') }), 'ok', '✓');
+      toast(courier.kind === 'taxi' ? T('taxiJob.dropped', { n: pay, name: o.name, place: locSpot(o.drop, 'name') }) : T('courier.delivered', { n: pay, name: locSpot(o.drop, 'name') }), 'ok', '✓');
       courier.index++;
       if (courier.index >= courier.orders.length) finishCourier();
       else {
         courier.phase = 'pickup';
-        courier.time = courier.coop ? 140 : 110;
-        toast(T('courier.next'), '', '▣');
+        courier.time = courier.coop ? 140 : courier.kind === 'taxi' ? 95 : 110;
+        toast(courier.kind === 'taxi' ? T('taxiJob.next') : T('courier.next'), '', '▣');
         updateCourierHud();
       }
     }
@@ -6500,18 +6818,19 @@
   function finishCourier() {
     if (!courier) return;
     const done = courier.done, failed = courier.failed, total = courier.total;
+    const wasTaxi = courier.kind === 'taxi';
     courier = null;
     els.courier.hidden = true;
     addTime(30);
     updateHUD();
     save();
     openDialog(
-      I.lang === 'en' ? 'Dispatcher' : 'Диспетчер',
-      I.lang === 'en' ? 'city courier service' : 'городская доставка',
+      wasTaxi ? T('taxiJob.dispatcher') : (I.lang === 'en' ? 'Dispatcher' : 'Диспетчер'),
+      wasTaxi ? T('taxiJob.role') : (I.lang === 'en' ? 'city courier service' : 'городская доставка'),
       { skin: '#e0b08a', hair: '#3b2a20', coat: '#2f5d8a', hat: '#e8b45a', hatType: 'cap', pants: '#33414f', item: 'bag' },
-      [T('courier.summary', { done, failed, total })],
+      [wasTaxi ? T('taxiJob.summary', { done, failed, total }) : T('courier.summary', { done, failed, total })],
       null,
-      T('courier.kicker')
+      wasTaxi ? T('taxiJob.kicker') : T('courier.kicker')
     );
   }
   function cancelCourier(silent) {
@@ -6531,8 +6850,8 @@
     if (key === courier.lastKey) return;
     courier.lastKey = key;
     els.courierTask.textContent = courier.phase === 'pickup'
-      ? T('courier.pickupTask', { name: locSpot(spot, 'name') })
-      : T('courier.dropTask', { name: locSpot(spot, 'name') });
+      ? (courier.kind === 'taxi' ? T('taxiJob.pickupTask', { name: o.name }) : T('courier.pickupTask', { name: locSpot(spot, 'name') }))
+      : (courier.kind === 'taxi' ? T('taxiJob.dropTask', { name: o.name }) : T('courier.dropTask', { name: locSpot(spot, 'name') }));
     els.courierAddress.textContent = locSpot(spot, 'address');
     els.courierProgress.textContent = T('courier.progress', { n: courier.index + 1, m: courier.orders.length });
     const sec = Math.max(0, Math.ceil(courier.time));
@@ -6831,6 +7150,13 @@
       row(T('journal.scrap'), state.scrap) +
       row(T('journal.corruption'), Math.round(state.corruption || 0) + '%') +
       row(T('journal.romance'), Math.round(state.romance || 0) + '%') +
+      '</div>' +
+      '<h3>' + T('journal.ach', { n: (state.ach || []).length, m: ACH.length }) + '</h3>' +
+      '<div class="jgrid">' +
+      ACH.map(([id]) => {
+        const got = (state.ach || []).indexOf(id) >= 0;
+        return '<div class="jrow"><span>' + (got ? '🏆 ' : '🔒 ') + T('ach.' + id) + '</span><strong>' + (got ? T('ach.done') : '') + '</strong></div>';
+      }).join('') +
       '</div>';
   }
 
@@ -7260,6 +7586,15 @@
     if (state.loc !== 'street') return;
     window.GAME_TRAFFIC.applyRemote(e.detail);
   });
+  window.addEventListener('worldcoop:pay', e => {
+    const d = e && e.detail;
+    const amount = Math.floor(Number(d && d.amount) || 0);
+    if (amount <= 0) return;
+    const paid = Math.min(Math.floor(state.money), amount);
+    state.money -= paid;
+    toast(T('coop.payIn', { n: paid }), '', '💸');
+    updateHUD(); save();
+  });
   window.addEventListener('worldcoop:share', e => {
     const d = e && e.detail;
     const amount = Math.floor(Number(d && d.amount) || 0);
@@ -7621,7 +7956,7 @@
     get player() { return player; },
     startNew, startContinue, earn, addTime, checkGoal,
     setPos: (x, y) => { player.x = x; player.y = y; findTarget(); },
-    openHub: (tab) => openHub(tab), startMakeup, startSideJob, startCourier,
+    openHub: (tab) => openHub(tab), startMakeup, startSideJob, startCourier, startTaxiJob,
     changeLocation: (id, spawn) => changeLocation(id, spawn),
     get car() { return car; }, get driving() { return driving; },
     get courier() { return courier; }, get waypoint() { return waypoint; },

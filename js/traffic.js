@@ -182,7 +182,7 @@
       windupTime: enemyType === 'knife' ? 0.32 : enemyType === 'heavy' ? 0.6 : 0.42,
       nightOwl: rand() < 0.35,
       visible: true,
-      line: 1 + Math.floor(rand() * 8),
+      line: 1 + Math.floor(rand() * 16),
       hp: enemyType === 'heavy' ? 4 : 2, money: 10 + Math.floor(rand() * 51),
       down: 0, flee: 0, hitCool: 0, dead: false, blood: false,
       angry: false, attack: 0, atkCool: 0, windup: 0, kvx: 0, kvy: 0,
