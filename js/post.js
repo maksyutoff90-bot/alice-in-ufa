@@ -434,7 +434,7 @@
     R(x - 18, y - 2, 36, 2, '#8a5a32');
     R(x - 12, y + 4, 10, 6, '#f4ead6');
     c.font = '700 4px "Golos Text", sans-serif';
-    c.fillStyle = '#2a201a'; c.textAlign = 'center'; c.fillText('УФА', x - 7, y + 8);
+    c.fillStyle = '#2a201a'; c.textAlign = 'center'; c.fillText(window.UFA_I18N && window.UFA_I18N.lang === 'en' ? 'UFA' : 'УФА', x - 7, y + 8);
   }
   function drawClient() {
     const t = performance.now() / 1000;

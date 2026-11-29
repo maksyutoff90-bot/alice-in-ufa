@@ -110,6 +110,8 @@
   let storeShoppers = [], storeSpawnT = 0, storeRestockT = 0, storeScanFx = 0;
   let patrons = [];
   let chaseThemeOn = false;
+  let radioStation = 0;
+  const RADIO_STATIONS = [null, 'street', 'cafe', 'bar', 'club'];
   let merchShift = null;
   let postShift = null;
   let navPulse = 0;
@@ -274,6 +276,7 @@
     const loc = cities.find(c => c.id === id) || cities[0];
     state.loc = id;
     if (COMBAT) COMBAT.reset();
+    radioStation = 0;
     chaseThemeOn = id === 'street' && state.wanted > 0;
     if (window.GAME_AUDIO && window.GAME_AUDIO.playLocationTheme) window.GAME_AUDIO.playLocationTheme(chaseThemeOn ? 'chase' : id);
     if (!state.visits.includes(id)) state.visits.push(id);
@@ -942,7 +945,7 @@
       ctx.font = '700 10px "Golos Text", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('М', x, y - 41);
+      ctx.fillText(I.lang === 'en' ? 'M' : 'М', x, y - 41);
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
     }
@@ -1875,7 +1878,7 @@
     }
     if (state.loc === 'street' && window.GAME_AUDIO) {
       const chasing = state.wanted > 0;
-      if (chasing !== chaseThemeOn) {
+      if (!radioStation && chasing !== chaseThemeOn) {
         chaseThemeOn = chasing;
         window.GAME_AUDIO.playLocationTheme(chasing ? 'chase' : 'street');
       }
@@ -2053,7 +2056,7 @@
         ctx.fillStyle = '#ffd9a8';
         ctx.font = '700 6px "Golos Text", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('мур', ca.x * TILE, ca.y * TILE - 5);
+        ctx.fillText(I.lang === 'en' ? 'purr' : 'мур', ca.x * TILE, ca.y * TILE - 5);
         ctx.textAlign = 'left';
         ctx.globalAlpha = 1;
       }
@@ -2495,50 +2498,50 @@
       const active = window.GAME_POLICE && window.GAME_POLICE.active;
       const info = active ? window.GAME_POLICE.closestUnit(player.x, player.y) : null;
       const district = info ? D.districtAt(info.unit.x, info.unit.y, I.lang) : '';
-      const h = active ? 54 : state.wanted >= 2 ? 36 : 26;
-      const x = W - 158, y = 64;
-      R(ctx, x - 2, y - 2, 156, h, 'rgba(8,14,21,.94)');
-      R(ctx, x - 2, y - 2, 156, 1, 'rgba(232,180,90,.55)');
+      const compactH = active ? 34 : state.wanted >= 2 ? 19 : 13;
+      const x = W - 108, y = 54;
+      R(ctx, x - 2, y - 2, 106, compactH + 4, 'rgba(8,14,21,.94)');
+      R(ctx, x - 2, y - 2, 106, 1, 'rgba(232,180,90,.55)');
       ctx.save();
-      ctx.font = '700 10px "Golos Text", sans-serif';
       ctx.textBaseline = 'middle';
+      ctx.font = '700 7px "Golos Text", sans-serif';
       ctx.fillStyle = '#ff9a8a';
-      ctx.fillText(I.lang === 'en' ? 'WANTED' : 'РОЗЫСК', x + 4, y + 9);
+      ctx.fillText(I.lang === 'en' ? 'WANTED' : 'РОЗЫСК', x + 3, y + 5);
       for (let i = 0; i < 5; i++) {
-        const sx = x + 78 + i * 10, sy = y + 9;
+        const sx = x + 55 + i * 8, sy = y + 5;
         const on = i < state.wanted;
         ctx.globalAlpha = on ? (0.75 + 0.25 * Math.sin(t * 4 + i)) : 0.24;
         ctx.fillStyle = on ? (i < 2 ? '#ff5a4a' : i < 4 ? '#ffb04a' : '#ff7a3a') : '#6a4a3a';
         ctx.beginPath();
         for (let k = 0; k < 10; k++) {
           const ang = -Math.PI / 2 + k * Math.PI / 5;
-          const r = k % 2 ? 2 : 4;
+          const r = k % 2 ? 1.5 : 3;
           const px = sx + Math.cos(ang) * r, py = sy + Math.sin(ang) * r;
           if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
         }
         ctx.closePath(); ctx.fill();
       }
       ctx.globalAlpha = 1;
-      ctx.font = '600 8px "Golos Text", sans-serif';
-      ctx.fillStyle = '#ffd9a8';
+      ctx.font = '600 6px "Golos Text", sans-serif';
       if (active) {
-        ctx.fillText((I.lang === 'en' ? 'DISTRICT: ' : 'РАЙОН: ') + district, x + 4, y + 22);
-        const wp = state.wanted >= 4 ? T('police.weapon45') : state.wanted === 3 ? T('police.weapon3') : state.wanted === 2 ? T('police.weapon2') : T('police.weapon1');
-        ctx.fillStyle = '#ffc0a0';
-        ctx.fillText(wp, x + 4, y + 32);
+        ctx.fillStyle = '#ffd9a8';
+        ctx.fillText(district, x + 3, y + 14);
         const esc = Math.round((window.GAME_POLICE.escape || 0) * 100);
         ctx.fillStyle = esc > 0 ? '#9fe0a8' : '#8a7a66';
         ctx.textAlign = 'right';
-        ctx.fillText(T('police.hideProgress', { n: esc }), x + 151, y + 32);
+        ctx.fillText(T('police.hideProgress', { n: esc }), x + 101, y + 14);
         ctx.textAlign = 'left';
-        R(ctx, x + 4, y + 40, 145, 3, 'rgba(80,60,50,.6)');
-        if (esc > 0) R(ctx, x + 4, y + 40, 145 * esc / 100, 3, '#7fe0a0');
-        R(ctx, x + 4, y + 46, 145, 3, 'rgba(80,60,50,.35)');
-        if (state.wanted >= 2) R(ctx, x + 4, y + 46, 145 * Math.max(0.12, state.wanted / 5), 3, '#ff6a4a');
+        const wp = state.wanted >= 4 ? T('police.weapon45') : state.wanted === 3 ? T('police.weapon3') : state.wanted === 2 ? T('police.weapon2') : T('police.weapon1');
+        ctx.fillStyle = '#ffc0a0';
+        ctx.fillText(wp, x + 3, y + 22);
+        R(ctx, x + 3, y + 27, 99, 2, 'rgba(80,60,50,.6)');
+        if (esc > 0) R(ctx, x + 3, y + 27, 99 * esc / 100, 2, '#7fe0a0');
+        R(ctx, x + 3, y + 31, 99, 2, 'rgba(80,60,50,.35)');
+        if (state.wanted >= 2) R(ctx, x + 3, y + 31, 99 * Math.max(0.12, state.wanted / 5), 2, '#ff6a4a');
       } else if (state.wanted >= 2) {
         const wp = state.wanted >= 4 ? T('police.weapon45') : state.wanted === 3 ? T('police.weapon3') : T('police.weapon2');
         ctx.fillStyle = '#ff9a8a';
-        ctx.fillText(wp, x + 4, y + 23);
+        ctx.fillText(wp, x + 3, y + 13);
       }
       ctx.restore();
     }
@@ -3928,6 +3931,39 @@
       ctx.globalAlpha = 1;
       return;
     }
+    if (n.role === 'воровка') {
+      const look = Math.sin(t * 0.9) > 0 ? 'left' : 'right';
+      ART.drawPerson(ctx, bx, by + idle, n.look, look, 0, 1);
+      const flip = Math.abs(Math.sin(t * 2.3));
+      const cy = by - 27 - flip * 9;
+      R(ctx, bx + 5, cy, 3, 3, '#ffd98a');
+      R(ctx, bx + 6, cy, 1, 1, '#fff3c0');
+      R(ctx, bx + 4, by - 17, 2, 5, n.look.skin || '#e8bb91');
+      return;
+    }
+    if (n.role === 'организатор бегов') {
+      ART.drawPerson(ctx, bx, by + 3, n.look, 'down', 0, 0.92);
+      const tick = Math.sin(t * 3) > 0;
+      R(ctx, bx + 5, by - 12, 5, 5, '#c8a060');
+      R(ctx, bx + 6, by - 11, 3, 3, '#2a201a');
+      R(ctx, bx + 6, by - 13, 3, 1, '#8a6242');
+      R(ctx, bx + 4, by - 7, 1, 4, n.look.skin || '#e8bb91');
+      if (tick) R(ctx, bx + 2, by - 1, 4, 2, '#2a1a12');
+      return;
+    }
+    if (n.role === 'авторитет') {
+      const sway = Math.sin(t * 0.7) * 1.4;
+      ART.drawPerson(ctx, bx + sway, by + idle, n.look, 'down', 0, 1);
+      R(ctx, bx - 6 + sway, by - 18, 13, 2, n.look.skin || '#e8bb91');
+      R(ctx, bx - 5 + sway, by - 16, 11, 2, n.look.skin || '#e8bb91');
+      if (Math.sin(t * 0.8) > 0.3) {
+        ctx.globalAlpha = 0.12;
+        ctx.fillStyle = '#dfe8ea';
+        ctx.beginPath(); ctx.ellipse(bx + 6 + sway, by - 28 - (t % 3), 4, 3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      return;
+    }
     if (n.name === 'Охранник') {
       const pace = Math.sin(t * 0.65) * 11;
       ART.drawPerson(ctx, bx + pace, by, n.look, pace > 0 ? 'right' : 'left', Math.floor(t * 5) % 2, 1);
@@ -4325,11 +4361,21 @@
   }
 
   /* ------------------------------ машина ------------------------------ */
+  function cycleRadio() {
+    if (!driving || state.loc !== 'street') return;
+    radioStation = (radioStation + 1) % RADIO_STATIONS.length;
+    const st = RADIO_STATIONS[radioStation];
+    const name = st ? T('radio.' + st) : T('radio.off');
+    if (window.GAME_AUDIO) window.GAME_AUDIO.playLocationTheme(st || (state.wanted > 0 ? 'chase' : 'street'));
+    toast(name, '', '📻');
+    if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('select');
+  }
   function enterCar() {
     if (!state.carActive || state.loc !== 'street' || driving) return;
     ensureCar();
     car.x = state.carX; car.y = state.carY; car.angle = state.carAngle || 0; car.speed = 0;
     driving = true;
+    radioStation = 0;
     player.moving = false;
     target = null;
     updateHint();
@@ -4352,6 +4398,9 @@
     }
     driving = false;
     car.speed = 0;
+    radioStation = 0;
+    if (window.GAME_AUDIO) window.GAME_AUDIO.playLocationTheme(state.wanted > 0 ? 'chase' : 'street');
+    chaseThemeOn = state.wanted > 0;
     player.x = spot.x; player.y = spot.y; player.dir = 'down';
     updateCamera(0.2);
     findTarget();
@@ -5741,6 +5790,7 @@
     if (code === 'KeyM') { openSheet('map'); return; }
     if (code === 'KeyL') { I.toggleLang(); return; }
     if (code === 'KeyP') { e.preventDefault(); if (mode !== 'title' && !overlay) openActivity('phone'); return; }
+    if (code === 'KeyR') { e.preventDefault(); cycleRadio(); return; }
     if (code === 'KeyF') { e.preventDefault(); attack(); return; }
     if (code === 'KeyK') { e.preventDefault(); if (COMBAT) COMBAT.setBlock(true); return; }
     if (code === 'KeyC') { e.preventDefault(); tryDodge(); return; }
@@ -5777,8 +5827,9 @@
   els.btnLang.addEventListener('click', () => I.toggleLang());
   els.btnLangTitle.addEventListener('click', () => I.toggleLang());
   els.btnSound.addEventListener('click', () => { AUDIO.toggleMute(); updateHUD(); });
+  function cinemaOn() { return document.body.classList.contains('cinema'); }
   function fullscreenActive() {
-    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    return !!(document.fullscreenElement || document.webkitFullscreenElement || cinemaOn());
   }
   function updateFullscreenBtn() {
     if (!els.btnFull) return;
@@ -5789,30 +5840,37 @@
     els.btnFull.title = label;
     els.btnFull.setAttribute('aria-label', label);
   }
+  let cinemaExitBtn = document.getElementById('cinemaExit');
+  function setCinema(on) {
+    document.body.classList.toggle('cinema', !!on);
+    if (cinemaExitBtn) cinemaExitBtn.hidden = !on;
+    updateFullscreenBtn();
+    if (on) toast(T('toast.cinemaOn'), '', '⛶');
+  }
   async function toggleFullscreen() {
     const doc = document;
     const el = document.documentElement;
-    try {
-      if (fullscreenActive()) {
+    if (cinemaOn()) { setCinema(false); return; }
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      try {
         if (doc.exitFullscreen) await doc.exitFullscreen();
         else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
-      } else if (doc.fullscreenEnabled === false && !el.webkitRequestFullscreen) {
-        toast(T('toast.fullscreenUnsupported'), '', '!');
-        return;
-      } else if (el.requestFullscreen) {
-        await el.requestFullscreen();
-      } else if (el.webkitRequestFullscreen) {
-        el.webkitRequestFullscreen();
-      } else {
-        toast(T('toast.fullscreenUnsupported'), '', '!');
-        return;
-      }
+      } catch (e) { /* ignore */ }
+      setTimeout(updateFullscreenBtn, 60);
+      return;
+    }
+    try {
+      if (el.requestFullscreen) await el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      else setCinema(true);
     } catch (e) {
-      toast(T('toast.fullscreenUnsupported'), '', '!');
+      // iOS/Safari: настоящий fullscreen недоступен — включаем кинорежим
+      setCinema(true);
     }
     setTimeout(updateFullscreenBtn, 60);
   }
   if (els.btnFull) els.btnFull.addEventListener('click', toggleFullscreen);
+  if (cinemaExitBtn) cinemaExitBtn.addEventListener('click', () => setCinema(false));
   document.addEventListener('fullscreenchange', updateFullscreenBtn);
   document.addEventListener('webkitfullscreenchange', updateFullscreenBtn);
   updateFullscreenBtn();
@@ -5918,7 +5976,7 @@
     damagePlayer, tryDodge,
     setAttackCooldown: v => { attackCool = Math.max(0, Number(v) || 0); },
     saveToSlot, loadSlotData, renderSlots,
-    openTransit,
+    openTransit, cycleRadio,
     get taxi() { return taxi; }, get ambulance() { return ambulance; }, get arrest() { return arrest; },
     giveWeapon: (k, n) => grantWeapon(k, n || 8), cycleWeapon, attack,
     get shots() { return playerShots; }, get weaponDrops() { return weaponDrops; },

@@ -1115,6 +1115,12 @@
         note(880, t + 0.1, 0.08, 'triangle', 0.14);
         note(1320, t + 0.17, 0.14, 'triangle', 0.12);
         break;
+      case 'gavel':
+        note(190, t, 0.06, 'triangle', 0.3);
+        note(120, t + 0.005, 0.1, 'sine', 0.34);
+        note(72, t + 0.02, 0.16, 'sine', 0.26);
+        note(980, t, 0.02, 'square', 0.05);
+        break;
       case 'level':
         [523, 659, 784, 1047].forEach((f, i) => note(f, t + i * 0.09, 0.22, 'triangle', 0.16));
         break;

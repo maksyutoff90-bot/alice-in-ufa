@@ -125,7 +125,7 @@
     c.font = '700 12px "Pixelify Sans", "Golos Text", sans-serif';
     c.textAlign = 'center';
     c.fillStyle = '#ff8aa0';
-    c.fillText('УФА', 308, 102);
+    c.fillText(window.UFA_I18N && window.UFA_I18N.lang === 'en' ? 'UFA' : 'УФА', 308, 102);
     c.fillStyle = '#8ad8e8';
     c.font = '700 7px "Golos Text", sans-serif';
     c.fillText('24 ЧАСА', 308, 111);
@@ -236,7 +236,7 @@
     R(28, 150, 62, 2, '#fff8ea');
     c.font = '700 8px "Golos Text", sans-serif';
     c.fillStyle = '#2a2a2a';
-    c.fillText('УФА', 34, 163);
+    c.fillText(window.UFA_I18N && window.UFA_I18N.lang === 'en' ? 'UFA' : 'УФА', 34, 163);
     c.fillStyle = '#c8443b';
     c.fillText('→', 74, 163);
     // машина
@@ -356,7 +356,7 @@
     c.font = '700 8px "Pixelify Sans", "Golos Text", sans-serif';
     c.textAlign = 'center';
     c.fillStyle = '#8a5a4a';
-    c.fillText('РОБЕРТ + ?', 63, 98);
+    c.fillText(window.UFA_I18N && window.UFA_I18N.lang === 'en' ? 'ROBERT + ?' : 'РОБЕРТ + ?', 63, 98);
     c.textAlign = 'left';
     c.restore();
     // блик на стекле

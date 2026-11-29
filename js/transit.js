@@ -324,7 +324,7 @@
     R(18, 24, 88, 16, '#1f5a7a');
     c.fillStyle = '#cfeaff';
     c.font = '700 9px "Golos Text", sans-serif';
-    c.fillText('М', 24, 36);
+    c.fillText(window.UFA_I18N && window.UFA_I18N.lang === 'en' ? 'M' : 'М', 24, 36);
     c.font = '700 6px "Golos Text", sans-serif';
     c.fillStyle = 'rgba(207,234,255,.7)';
     c.fillText(S('metroWord'), 38, 36);
