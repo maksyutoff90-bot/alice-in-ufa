@@ -27,6 +27,27 @@
   let themeNext = 0;
   let themeTimer = null;
   let engineOsc = null, engineGain = null, engineFilter = null, engineOn = false;
+  let liveName = '';
+  let liveTimer = null;
+  let liveStep = 0;
+  let liveNext = 0;
+  let liveStepDur = 0.125;
+  let reverb = null;
+  let reverbGain = null;
+  let noiseBuf = null;
+  const LIVE_THEMES = {
+    apartment: { bpm: 70, prog: [45, 41, 48, 43], minor: true, style: 'lofi', drums: 0.2, pad: 0.045, bass: 0.13, lead: 0.045, mel: [0, null, 2, null, 4, null, 3, null, 2, null, 4, null, 3, null, 2, null] },
+    street: { bpm: 104, prog: [50, 48, 45, 43], minor: false, style: 'city', drums: 0.55, pad: 0.035, bass: 0.14, lead: 0.055, mel: [0, null, 2, 4, null, 3, 2, null, 4, null, 5, 4, 2, null, 0, null] },
+    cafe: { bpm: 86, prog: [48, 53, 50, 55], minor: false, style: 'jazz', drums: 0.3, pad: 0.04, bass: 0.13, lead: 0.05, mel: [0, null, 2, null, 4, 3, null, 2, 4, null, 6, 4, 2, null, 0, null] },
+    bar: { bpm: 92, prog: [45, 45, 48, 43], minor: true, style: 'blues', drums: 0.4, pad: 0.035, bass: 0.15, lead: 0.05, mel: [0, null, 2, 3, null, 2, 0, null, 4, 3, null, 2, 3, null, 0, null] },
+    club: { bpm: 124, prog: [45, 48, 43, 50], minor: true, style: 'club', drums: 0.8, pad: 0.04, bass: 0.16, lead: 0.04, mel: [0, null, 2, 4, null, 3, null, 2, 4, null, 6, null, 4, 3, 2, null] },
+    store: { bpm: 96, prog: [48, 50, 45, 53], minor: false, style: 'soft', drums: 0.2, pad: 0.04, bass: 0.1, lead: 0.04, mel: [0, null, 2, 4, null, 2, 3, null, 4, null, 2, 0, null, 2, null, 4] },
+    salon: { bpm: 84, prog: [50, 48, 45, 53], minor: false, style: 'soft', drums: 0.15, pad: 0.045, bass: 0.1, lead: 0.04, mel: [0, 2, null, 4, 3, null, 2, 0, 4, null, 3, 2, null, 0, null, 2] },
+    bakery: { bpm: 106, prog: [48, 53, 50, 55], minor: false, style: 'soft', drums: 0.3, pad: 0.03, bass: 0.1, lead: 0.045, mel: [0, null, 2, 3, 4, null, 2, 0, 4, null, 5, 4, 2, 0, null, 2] },
+    prison: { bpm: 66, prog: [40, 40, 38, 36], minor: true, style: 'prison', drums: 0.15, pad: 0.03, bass: 0.12, lead: 0.035, mel: [0, null, null, 2, null, null, 4, null, 3, null, null, 2, null, null, 0, null] },
+    prisonShower: { bpm: 70, prog: [45, 43, 41, 40], minor: true, style: 'soft', drums: 0.08, pad: 0.045, bass: 0.08, lead: 0.03, mel: [0, null, 2, null, 3, null, 2, null, 0, null, 2, null, 4, null, 3, null] }
+  };
+
   const THEMES = {
     beach: {
       tempo: 0.42, leadType: 'triangle', bassType: 'sine', leadVol: 0.22, bassVol: 0.28,
@@ -117,6 +138,14 @@
     musicGain.gain.value = 0.16;
     musicGain.connect(master);
 
+    reverb = ctx.createConvolver();
+    reverb.buffer = makeImpulse();
+    reverbGain = ctx.createGain();
+    reverbGain.gain.value = 0.22;
+    reverb.connect(reverbGain);
+    reverbGain.connect(musicGain);
+    noiseBuf = makeNoise();
+
     sfxGain = ctx.createGain();
     sfxGain.gain.value = 0.5;
     sfxGain.connect(master);
@@ -137,6 +166,179 @@
     g.connect(dest || sfxGain);
     o.start(time);
     o.stop(time + dur + 0.02);
+  }
+
+  function makeImpulse() {
+    const len = Math.floor(ctx.sampleRate * 1.7);
+    const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+      }
+    }
+    return buf;
+  }
+  function makeNoise() {
+    const len = Math.floor(ctx.sampleRate * 2);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+  function liveNote(freq, time, dur, type, vol, attack, cut, send) {
+    if (!ctx) return;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    const f = ctx.createBiquadFilter();
+    o.type = type || 'triangle';
+    o.frequency.setValueAtTime(freq, time);
+    if (type === 'sawtooth' || type === 'square') o.detune.value = (Math.random() - 0.5) * 8;
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(cut || 2400, time);
+    f.Q.value = 0.7;
+    g.gain.setValueAtTime(0, time);
+    g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), time + (attack || 0.012));
+    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    o.connect(f); f.connect(g); g.connect(musicGain);
+    if (reverb && send) {
+      const s = ctx.createGain();
+      s.gain.value = send;
+      g.connect(s); s.connect(reverb);
+    }
+    o.start(time);
+    o.stop(time + dur + 0.06);
+  }
+  function noiseHit(time, dur, vol, type, freq, q, send) {
+    if (!ctx || !noiseBuf) return;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter();
+    f.type = type || 'highpass';
+    f.frequency.value = freq || 3000;
+    f.Q.value = q || 1;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, time);
+    g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), time + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    src.connect(f); f.connect(g); g.connect(musicGain);
+    if (reverb && send) {
+      const s = ctx.createGain();
+      s.gain.value = send;
+      g.connect(s); s.connect(reverb);
+    }
+    src.start(time);
+    src.stop(time + dur + 0.02);
+  }
+  function kickDrum(time, vol) {
+    if (!ctx) return;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(125, time);
+    o.frequency.exponentialRampToValueAtTime(44, time + 0.16);
+    g.gain.setValueAtTime(0, time);
+    g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), time + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.22);
+    o.connect(g); g.connect(musicGain);
+    o.start(time); o.stop(time + 0.24);
+  }
+  function padChord(root, minor, time, dur, vol) {
+    const ints = minor ? [0, 3, 7, 10] : [0, 4, 7, 11];
+    for (const i of ints) {
+      liveNote(midiToFreq(root + i), time, dur, 'triangle', vol * 0.55, 0.28, 850, 0.35);
+      liveNote(midiToFreq(root + i + 12), time, dur, 'sine', vol * 0.22, 0.35, 1200, 0.3);
+    }
+  }
+  function bassNote(root, time, dur, vol) {
+    const f = midiToFreq(root);
+    liveNote(f, time, dur, 'sine', vol, 0.012, 420, 0.12);
+    liveNote(f, time, dur * 0.9, 'triangle', vol * 0.32, 0.008, 300, 0.08);
+  }
+  function scheduleLiveStep(step, t) {
+    const th = LIVE_THEMES[liveName];
+    if (!th) return;
+    const barStep = step % 16;
+    const bar = Math.floor(step / 16);
+    const root = th.prog[bar % th.prog.length];
+    const scale = th.minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+    if (barStep === 0) padChord(root, th.minor, t, liveStepDur * 15.5, th.pad);
+    const bassAt = th.style === 'club' ? [0, 4, 8, 12]
+      : th.style === 'jazz' ? [0, 6, 8, 14]
+        : th.style === 'lofi' ? [0, 8, 11]
+          : th.style === 'blues' ? [0, 3, 6, 8, 12]
+            : th.style === 'prison' ? [0, 8] : [0, 8];
+    if (bassAt.includes(barStep)) {
+      const oct = th.style === 'club' ? -12 : -12;
+      bassNote(root + oct, t, liveStepDur * 3.2, th.bass);
+      if (th.style === 'club' && barStep === 14) bassNote(root, t, liveStepDur * 1.6, th.bass * 0.7);
+    }
+    if (th.style === 'club') {
+      if (barStep % 2 === 0) {
+        const arp = [0, 3, 7, 10, 12, 10, 7, 3];
+        const n = root + 24 + arp[Math.floor(barStep / 2) % arp.length];
+        liveNote(midiToFreq(n), t, liveStepDur * 1.35, 'square', th.lead * 0.8, 0.005, 3200, 0.4);
+      }
+    } else if (th.mel[barStep] != null) {
+      const deg = th.mel[barStep] % 7;
+      const n = root + 12 + scale[deg];
+      liveNote(midiToFreq(n), t, liveStepDur * 2.2, 'triangle', th.lead, 0.008, 1900, 0.35);
+    }
+    const d = th.drums;
+    if (th.style === 'club') {
+      if (barStep % 4 === 0) kickDrum(t, 0.15 * d);
+      if (barStep === 4 || barStep === 12) noiseHit(t, 0.12, 0.08 * d, 'bandpass', 1750, 1.2, 0.18);
+      if (barStep % 2 === 0) noiseHit(t, 0.04, 0.03 * d, 'highpass', 7000, 1, 0);
+    } else if (th.style === 'city' || th.style === 'soft') {
+      if (barStep === 0 || barStep === 8) kickDrum(t, 0.11 * d);
+      if (barStep === 4 || barStep === 12) noiseHit(t, 0.1, 0.05 * d, 'highpass', 2300, 1, 0.12);
+      if (barStep % 2 === 0) noiseHit(t, 0.03, 0.022 * d, 'highpass', 6500, 1, 0);
+    } else if (th.style === 'jazz') {
+      if (barStep === 0) kickDrum(t, 0.07 * d);
+      if (barStep === 4 || barStep === 12) noiseHit(t, 0.08, 0.035 * d, 'bandpass', 2500, 0.9, 0.15);
+      if ([2, 6, 10, 14].includes(barStep)) noiseHit(t, 0.05, 0.022 * d, 'highpass', 6000, 1, 0);
+    } else if (th.style === 'lofi') {
+      if (barStep === 0 || barStep === 10) kickDrum(t, 0.09 * d);
+      if (barStep === 8) noiseHit(t, 0.1, 0.04 * d, 'bandpass', 1800, 1, 0.15);
+      if ([2, 6, 10, 14].includes(barStep)) noiseHit(t, 0.03, 0.018 * d, 'highpass', 5000, 1, 0);
+    } else if (th.style === 'blues') {
+      if (barStep === 0 || barStep === 8) kickDrum(t, 0.09 * d);
+      if (barStep === 4 || barStep === 12) noiseHit(t, 0.09, 0.04 * d, 'bandpass', 2200, 1, 0.12);
+      if (barStep % 2 === 0) noiseHit(t, 0.03, 0.02 * d, 'highpass', 6000, 1, 0);
+    } else if (th.style === 'prison') {
+      if (barStep === 0) noiseHit(t, 0.2, 0.06, 'highpass', 1400, 2.5, 0.4);
+      if (barStep === 8) kickDrum(t, 0.05);
+    }
+  }
+  function stopLiveTheme() {
+    if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+    liveName = '';
+  }
+  function playLocationTheme(name) {
+    const th = LIVE_THEMES[name];
+    if (!th) return;
+    init();
+    if (!ctx) return;
+    if (liveName === name && liveTimer) return;
+    stopLiveTheme();
+    if (timer) { clearInterval(timer); timer = null; }
+    if (themeTimer) { clearInterval(themeTimer); themeTimer = null; }
+    if (introTimer) { clearInterval(introTimer); introTimer = null; }
+    introActive = false;
+    theme = null;
+    liveName = name;
+    liveStep = 0;
+    liveStepDur = 60 / th.bpm / 4;
+    liveNext = ctx.currentTime + 0.12;
+    liveTimer = setInterval(() => {
+      if (!ctx || !liveName) return;
+      if (liveNext < ctx.currentTime - 1) liveNext = ctx.currentTime + 0.05;
+      while (liveNext < ctx.currentTime + 0.4) {
+        scheduleLiveStep(liveStep, liveNext);
+        liveNext += liveStepDur;
+        liveStep = (liveStep + 1) % 64;
+      }
+    }, 90);
   }
 
   function scheduleStep(s, t) {
@@ -175,6 +377,7 @@
   function startIntroMusic() {
     init();
     if (!ctx) return;
+    stopLiveTheme();
     introActive = true;
     introStartedAt = ctx.currentTime;
     introStep = 0;
@@ -221,6 +424,7 @@
   function playTheme(name) {
     init();
     if (!ctx) return;
+    stopLiveTheme();
     const th = THEMES[name];
     if (!th) return;
     if (timer) { clearInterval(timer); timer = null; }
@@ -452,6 +656,8 @@
   window.GAME_AUDIO = {
     init, sfx, setCity, toggleMute, isMuted, applyMute,
     startIntroMusic, stopIntroMusic, playTheme, stopTheme,
+    playLocationTheme, stopLocationTheme: stopLiveTheme,
+    get locationTheme() { return liveName; },
     startEngine, updateEngine, stopEngine
   };
 })();

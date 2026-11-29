@@ -192,6 +192,13 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible{
   border:6px solid transparent;
   border-top-color:rgba(232,180,90,.7);
 }
+body.drunk #hudBar{animation:drunkSway 3.2s ease-in-out infinite}
+body.very-drunk #hudBar{animation:drunkSway 1.7s ease-in-out infinite}
+@keyframes drunkSway{
+  0%,100%{transform:translateY(0) rotate(0deg)}
+  25%{transform:translateY(-1px) rotate(-.12deg)}
+  75%{transform:translateY(1px) rotate(.12deg)}
+}
 @keyframes badgePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
 
 /* ---------- STAGE ---------- */

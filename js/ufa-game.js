@@ -247,6 +247,7 @@
   function build(id, spawn) {
     const loc = cities.find(c => c.id === id) || cities[0];
     state.loc = id;
+    if (window.GAME_AUDIO && window.GAME_AUDIO.playLocationTheme) window.GAME_AUDIO.playLocationTheme(id);
     if (!state.visits.includes(id)) state.visits.push(id);
     const mw = loc.map[0].length, mh = loc.map.length;
     deliverFurniture();
@@ -675,6 +676,10 @@
     els.btnSound.classList.toggle('muted', muted);
     els.soundIcon.textContent = '♪';
     els.btnSound.title = muted ? T('hud.soundOn') : T('hud.soundOff');
+    if (els.body) {
+      els.body.classList.toggle('drunk', (state.drunk || 0) >= 25);
+      els.body.classList.toggle('very-drunk', (state.drunk || 0) >= 70);
+    }
     updateSmsBadge();
   }
   function showCard() {
@@ -1611,8 +1616,8 @@
     if (!scene) return;
     ctx.clearRect(0, 0, W, H);
     ctx.save();
-    const swayX = state.drunk > 0 ? Math.sin(t * 2.1) * state.drunk * 0.045 : 0;
-    const swayY = state.drunk > 0 ? Math.cos(t * 2.7) * state.drunk * 0.03 : 0;
+    const swayX = state.drunk > 0 ? Math.sin(t * 2.1) * state.drunk * 0.09 + Math.sin(t * 9.3) * state.drunk * 0.03 : 0;
+    const swayY = state.drunk > 0 ? Math.cos(t * 2.7) * state.drunk * 0.06 + Math.cos(t * 8.1) * state.drunk * 0.02 : 0;
     ctx.translate(-Math.round(cam.x) + swayX, -Math.round(cam.y) + swayY);
     ctx.drawImage(scene.ground, 0, 0);
     drawParking(t);
@@ -1907,15 +1912,7 @@
     else if (ph === 'morning') { ctx.fillStyle = 'rgba(255,190,160,.07)'; ctx.fillRect(0, 0, W, H); }
     if (scene.loc.ambient === 'steam') drawSteam(t); else ART.drawWeather(ctx, particles, scene.loc.ambient === 'leaves' ? 'leaves' : scene.loc.ambient, t);
     ART.drawTint(ctx, scene.loc.id);
-    if (state.drunk > 0) {
-      ctx.fillStyle = 'rgba(255,160,70,' + Math.min(0.16, state.drunk * 0.0015).toFixed(3) + ')';
-      ctx.fillRect(0, 0, W, H);
-      ctx.save();
-      ctx.font = '700 9px "Golos Text", sans-serif';
-      ctx.fillStyle = 'rgba(255,232,176,.8)';
-      ctx.fillText('🍺 ' + Math.round(state.drunk) + '%', 10, H - 10);
-      ctx.restore();
-    }
+    if (state.drunk > 0) drawDrunkFX(t);
     if (damageFlash > 0) {
       ctx.fillStyle = 'rgba(190,30,30,' + (damageFlash * 0.45).toFixed(3) + ')';
       ctx.fillRect(0, 0, W, H);
@@ -1926,6 +1923,49 @@
     if (arrest) drawArrest(t);
   }
 
+  function drawDrunkFX(t) {
+    const d = clamp((state.drunk || 0) / 100, 0, 1);
+    if (d <= 0) return;
+    const hue = (t * 37) % 360;
+    ctx.save();
+    ctx.fillStyle = 'hsla(' + hue.toFixed(0) + ',72%,55%,' + (0.035 + 0.075 * d).toFixed(3) + ')';
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 9; i++) {
+      const y = (i / 9) * H + Math.sin(t * 2.4 + i * 1.3) * 12 * d;
+      ctx.globalAlpha = 0.03 + 0.035 * d;
+      ctx.fillStyle = i % 2 ? '#ffd8a0' : '#c8a0ff';
+      R(ctx, 0, y, W, 2 + 3 * d);
+    }
+    ctx.globalAlpha = 1;
+    if (!driving && d > 0.12) {
+      const gx = player.x - cam.x + Math.sin(t * 3.4) * (6 + 18 * d);
+      const gy = player.y - cam.y + Math.cos(t * 2.6) * (3 + 10 * d);
+      ctx.globalAlpha = 0.08 + 0.18 * d;
+      ART.drawPerson(ctx, gx, gy, PLAYER_LOOK, player.dir, player.frame, 1);
+      ctx.globalAlpha = 1;
+    }
+    const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.14, W / 2, H / 2, H * 0.78);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(10,4,18,' + (0.22 + 0.42 * d).toFixed(3) + ')');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    if (d > 0.45) {
+      for (let i = 0; i < 3; i++) {
+        const rr = (t * 18 + i * 36) % 90;
+        ctx.globalAlpha = 0.05 + 0.05 * d;
+        ctx.strokeStyle = i % 2 ? '#ffd8a0' : '#a0d8ff';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(W / 2 + Math.sin(t * 1.7 + i) * 28, H / 2, 20 + rr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.font = '700 10px "Golos Text", sans-serif';
+    ctx.fillStyle = 'rgba(255,232,176,.9)';
+    ctx.fillText('🍺 ' + Math.round(state.drunk) + '%', 10, H - 10);
+    ctx.restore();
+  }
   function drawSteam(t) {
     for (const p of particles) {
       const r = 5 + p.s * 4;
