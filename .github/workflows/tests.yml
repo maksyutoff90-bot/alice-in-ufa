@@ -1,0 +1,1 @@
+Get-Content E:\AliceLife\.github\workflows\tests.yml | Set-Clipboard
