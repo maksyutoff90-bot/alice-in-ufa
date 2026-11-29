@@ -297,6 +297,62 @@
     R(c, px + 11, py + 8, 2, 4, '#4a3524');
     R(c, px + 2, py + 2, 12, 1, '#d1a978');
   }
+  function drawMetroPlatform(c, px, py, w, h) {
+    const W = w * 16, H = h * 16;
+    R(c, px, py, W, H, '#4a525c');
+    for (let x = 0; x < W; x += 16) R(c, px + x, py, 1, H, 'rgba(0,0,0,.18)');
+    R(c, px, py, W, 2, '#68717c');
+    R(c, px, py + H - 3, W, 3, '#2a3036');
+    for (let x = 0; x < W; x += 12) R(c, px + x, py + H - 7, 6, 2, '#d8c24e');
+    R(c, px, py + H - 10, W, 1, 'rgba(0,0,0,.25)');
+  }
+  function drawMetroTrain(c, px, py, w, h, time) {
+    const W = w * 16;
+    c.globalAlpha = 0.25;
+    ellipsePx(c, px + W / 2, py + 48, W / 2, 5, '#000');
+    c.globalAlpha = 1;
+    R(c, px, py + 8, W, 40, '#2f6a8a');
+    R(c, px, py + 8, W, 2, '#5aa8c8');
+    R(c, px, py + 46, W, 2, '#1a3a4a');
+    R(c, px, py + 30, W, 3, '#1f4a63');
+    const open = (time % 9) < 2.2;
+    for (let x = 18; x < W - 20; x += 34) {
+      R(c, px + x, py + 14, 24, 14, '#9fd8f0');
+      R(c, px + x + 2, py + 16, 20, 8, '#dff2ff');
+      R(c, px + x + 2, py + 16, 20, 2, 'rgba(255,255,255,.6)');
+    }
+    for (let x = 6; x < W - 20; x += 96) {
+      R(c, px + x, py + 20, 16, 26, open ? '#10242e' : '#3d86ad');
+      R(c, px + x + 1, py + 21, 14, 24, open ? '#08141a' : '#5aa8c8');
+      R(c, px + x + 7, py + 27, 2, 10, '#c8d8e0');
+    }
+    c.font = '700 6px "Golos Text", sans-serif';
+    c.fillStyle = '#dff2ff';
+    c.textAlign = 'center';
+    c.fillText('UFA METRO', px + W / 2, py + 5);
+    c.textAlign = 'left';
+    R(c, px + W - 10, py + 24, 4, 4, '#ffe08a');
+  }
+  function drawMetroSign(c, px, py, w, h) {
+    const W = w * 16;
+    R(c, px + 2, py + 2, W - 4, 12, '#1f4a63');
+    R(c, px + 2, py + 2, W - 4, 1, '#5ad8ff');
+    c.font = '700 8px "Golos Text", sans-serif';
+    c.fillStyle = '#dff6ff';
+    c.textAlign = 'center';
+    c.fillText(window.UFA_I18N && UFA_I18N.lang === 'en' ? 'METRO' : 'МЕТРО', px + W / 2, py + 11);
+    c.textAlign = 'left';
+  }
+  function drawMetroGate(c, px, py, w, h) {
+    for (let i = 0; i < w; i++) {
+      const gx = px + i * 16;
+      R(c, gx + 2, py + 2, 3, 14, '#8a939c');
+      R(c, gx + 11, py + 2, 3, 14, '#8a939c');
+      R(c, gx + 5, py + 5, 6, 8, 'rgba(159,216,255,.35)');
+      R(c, gx + 6, py + 6, 4, 1, '#9fe0a8');
+    }
+    R(c, px + 2, py, w * 16 - 4, 2, '#c8d0d8');
+  }
 
   function drawCrate(c, px, py) {
     R(c, px + 2, py + 4, 12, 10, '#8a6242');
@@ -3595,6 +3651,10 @@
       case 'keyCabinet': drawKeyCabinet(c, x, y); break;
       case 'workbench': drawWorkbench(c, x, y); break;
       case 'bench': drawBench(c, x, y); drawBench(c, x + 16, y); break;
+      case 'metroPlatform': drawMetroPlatform(c, x, y, prop.w, prop.h); break;
+      case 'metroTrain': drawMetroTrain(c, x, y, prop.w, prop.h, time); break;
+      case 'metroSign': drawMetroSign(c, x, y, prop.w, prop.h); break;
+      case 'metroGate': drawMetroGate(c, x, y, prop.w, prop.h); break;
       case 'building': drawBuilding(c, x, y, prop.w * 16, prop.h * 16, prop, time); break;
       case 'terminal': drawTerminal(c, x, y, prop.w * 16, prop.h * 16, time, prop); break;
       case 'taxiStand': drawTaxiStand(c, x, y, time); break;

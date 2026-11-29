@@ -335,6 +335,13 @@ wss.on('connection', ws => {
         }
         return;
       }
+      if (m.type === 'world_gift') {
+        const amount = Math.max(1, Math.min(500, Math.round(Number(m.amount) || 0)));
+        if (amount > 0) {
+          for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_gift', role: player.role, name: player.name, amount });
+        }
+        return;
+      }
       if (m.type === 'leave') { removePlayer(ws); return; }
       return;
     }

@@ -913,23 +913,33 @@
     return { x: player.x, y: player.y };
   }
   function transitArrive(p) {
+    addTime(12);
+    if (state.loc !== 'street') {
+      const tx = clamp(p.x, 2, 118);
+      const ty = clamp(p.y + 2, 2, 78);
+      toast(T('transit.arrived', { name: p.name }), 'ok', '➤');
+      if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('travel');
+      setTimeout(() => changeLocation('street', [tx, ty]), 150);
+      return;
+    }
     const spot = safeSpotNear(p.x * TILE + 8, p.y * TILE + 16);
     player.x = spot.x; player.y = spot.y; player.dir = 'down';
     player.moving = false; player.frame = 0;
     cam.x = clamp(player.x - W / 2, 0, Math.max(0, scene.w * TILE - W));
     cam.y = clamp(player.y - H / 2, 0, Math.max(0, scene.h * TILE - H));
-    addTime(12);
     updateHUD(); findTarget(); save();
     toast(T('transit.arrived', { name: p.name }), 'ok', '➤');
     if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('travel');
   }
   function openTransit(mode) {
-    if (!window.GAME_TRANSIT || state.loc !== 'street' || driving) return;
+    if (!window.GAME_TRANSIT || driving) return;
+    if (state.loc !== 'street' && state.loc !== 'metro') return;
+    const mm = state.loc === 'metro' ? 'metro' : (mode === 'metro' ? 'metro' : 'bus');
     hideSheets();
     overlay = 'transit';
     els.body.classList.add('modal-open');
     window.GAME_TRANSIT.open({
-      mode: mode === 'metro' ? 'metro' : 'bus',
+      mode: mm,
       getMoney: () => state.money,
       points: { bus: transitDestList(BUS_DESTS), metro: transitDestList(METRO_DESTS) },
       onPay: fare => spend(fare),
@@ -3029,7 +3039,11 @@
     if (state.loc === 'street') {
       if (stoppedBusNear()) { openTransit('bus'); return; }
       const tp = transitPointNear();
-      if (tp) { openTransit(tp.mode); return; }
+      if (tp) {
+        if (tp.mode === 'metro') changeLocation('metro', [11, 12]);
+        else openTransit(tp.mode);
+        return;
+      }
     }
     if (!target) return;
     if (target.kind === 'car') { enterCar(); return; }
@@ -3103,6 +3117,7 @@
     if (p.action === 'photo') { openPhoto(); return; }
     if (p.action === 'computer' || p.action === 'hub') { openHub(); return; }
     if (p.action === 'slotMachine') { openSlots(); return; }
+    if (p.action === 'transitMetro') { openTransit('metro'); return; }
     if (p.action === 'activity') { openActivity(p.activity, p); return; }
     if (['prisonKitchen', 'prisonFight', 'roachRace', 'prisonSleep', 'prisonUniform', 'prisonKeys', 'prisonTunnel', 'prisonEscapeMenu'].includes(p.action)) {
       openActivity(p.action, p); return;
@@ -6118,6 +6133,15 @@
     if (code === 'KeyR') { e.preventDefault(); cycleRadio(); return; }
     if (code === 'KeyY') { e.preventDefault(); if (WORLD && WORLD.active) WORLD.chat(); return; }
     if (code === 'KeyU') { e.preventDefault(); if (WORLD && WORLD.active) WORLD.leaveWorld(); return; }
+    if (code === 'KeyG' && WORLD && WORLD.active) {
+      e.preventDefault();
+      if (state.money >= 25) {
+        state.money -= 25;
+        updateHUD(); save();
+        WORLD.gift(25);
+      } else toast(T('toast.noMoney'), '', '$');
+      return;
+    }
     if (WORLD && WORLD.active && /^Digit[1-4]$/.test(code)) {
       e.preventDefault();
       WORLD.emote(['wave', 'wait', 'sit', 'hug'][Number(code.slice(5)) - 1]);
@@ -6152,6 +6176,18 @@
   });
   window.addEventListener('worldcoop:leave', () => {
     toast(T('world.left', { name: WORLD && WORLD.role === 'p1' ? 'Robert' : 'Alice' }), '', '●');
+  });
+  window.addEventListener('worldcoop:giftSent', e => {
+    const n = e && e.detail ? e.detail.amount : 25;
+    toast(T('world.giftSent', { n }), 'ok', '💸');
+  });
+  window.addEventListener('worldcoop:gift', e => {
+    if (!e || !e.detail) return;
+    const n = e.detail.amount || 25;
+    const name = e.detail.name || 'Robert';
+    state.money += n;
+    updateHUD(); save();
+    toast(T('world.giftGot', { name, n }), 'ok', '💸');
   });
   setInterval(() => {
     if (WORLD && WORLD.active) {

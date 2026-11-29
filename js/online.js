@@ -360,6 +360,10 @@
         if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onEmote(m);
         return;
       }
+      if (m.type === 'world_gift') {
+        if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onGift(m);
+        return;
+      }
       if (m.type === 'started') {
         started = true; state = m.state; keys = {};
         lobbyEl.hidden = true; gameWrap.hidden = false; overEl.hidden = true;

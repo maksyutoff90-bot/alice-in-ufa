@@ -42,6 +42,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     y: Math.round(__UFA.player.y / 16)
   }));
 
+  // metro interior + boarding
+  await page.evaluate(() => __UFA.changeLocation('metro', [10, 12]));
+  await sleep(700);
+  await page.evaluate(() => __UFA.setPos(10 * 16 + 8, 12 * 16 + 14));
+  await sleep(200);
+  await page.keyboard.press('KeyE');
+  await sleep(500);
+  results.metro = await page.evaluate(() => ({
+    loc: __UFA.state.loc,
+    open: !document.getElementById('transitScreen').hidden,
+    mode: window.GAME_TRANSIT && window.GAME_TRANSIT.mode
+  }));
+  if (results.metro.loc !== 'metro' || !results.metro.open || results.metro.mode !== 'metro') {
+    throw new Error('metro interior/transit failed: ' + JSON.stringify(results.metro));
+  }
+  await page.evaluate(() => document.getElementById('transitClose').click());
+  await sleep(200);
+  await page.evaluate(() => __UFA.changeLocation('street', [70, 50]));
+  await sleep(700);
+
   // combat
   results.combat = await page.evaluate(() => {
     const C = __UFA.combat;

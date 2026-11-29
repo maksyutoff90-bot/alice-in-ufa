@@ -978,6 +978,64 @@
     ]
   };
 
+  const METRO = {
+    ground: '#3a4048', ground2: '#343a42', ground3: '#454c55',
+    path: '#59616b', path2: '#4a525c', path3: '#68717c',
+    wall: '#242a30', wall2: '#1b2025', roof: '#121619',
+    water: '#3b7397', water2: '#2e5f7f', foliage: '#4f6b4a',
+    accent: '#5ad8ff', snow: '#eef4f2'
+  };
+
+  const METRO_ROOM = {
+    id: 'metro',
+    name: 'Метро «Центр»',
+    nameEn: 'Centre Metro',
+    tag: 'Мрамор, поезда и спешка',
+    tagEn: 'Marble, trains and rush',
+    welcome: 'Внизу прохладно и пахнет поездом. Объявление просит не задерживаться у края.',
+    welcomeEn: 'It is cool down here and smells of trains. The announcement asks you not to stand near the edge.',
+    ambient: 'none',
+    outdoor: false,
+    theme: METRO,
+    map: [
+      'wwwwwwwwwwwwwwwwwwwwwwww',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'wwwwwwwwwwwwwwwwwwwwwwww'
+    ],
+    spawn: [11, 12],
+    npc: {
+      name: 'Кассир', nameEn: 'Ticket clerk', role: 'кассир метро', roleEn: 'metro clerk', x: 5, y: 7,
+      look: { skin: '#e8bb91', hair: '#241a18', coat: '#2f4a7a', hat: '#2f3a52', hatType: 'cap', pants: '#2a3442', noStar: true },
+      greeting: [
+        'Жетоны больше не нужны — прикладывай карту. Куда едем?',
+        'Поезда ходят каждые пару минут. Не стой у края платформы.'
+      ],
+      after: ['Счастливого пути.']
+    },
+    props: [
+      { type: 'metroTrain', x: 2, y: 1, w: 20, h: 3 },
+      { type: 'metroPlatform', x: 1, y: 4, w: 22, h: 2, passable: true },
+      { type: 'metroSign', x: 9, y: 0, w: 6, h: 1 },
+      { type: 'bench', x: 3, y: 9, w: 4, h: 1 },
+      { type: 'bench', x: 17, y: 9, w: 4, h: 1 },
+      { type: 'metroGate', x: 10, y: 12, w: 4, h: 1, action: 'transitMetro', title: 'Турникеты и поезда', titleEn: 'Gates & trains' },
+      { type: 'plant', x: 21, y: 7, w: 1, h: 1 },
+      { type: 'door', x: 11, y: 13, w: 2, h: 1, action: 'door', to: 'street', spawn: [54, 31], title: 'На улицу', titleEn: 'To the street' }
+    ]
+  };
+
   const PRISON = {
     ground: '#3a3f42', ground2: '#32373a', ground3: '#444a4e',
     path: '#596066', path2: '#4a5156', path3: '#687077',
@@ -1154,7 +1212,7 @@
     ]
   };
 
-  const CITIES = [APARTMENT, STREET, SALON_ROOM, CAFE_ROOM, STORE_ROOM, BAKERY_ROOM, BAR_ROOM, CLUB_ROOM, PRISON_ROOM, PRISON_SHOWER];
+  const CITIES = [APARTMENT, STREET, SALON_ROOM, CAFE_ROOM, STORE_ROOM, BAKERY_ROOM, BAR_ROOM, CLUB_ROOM, METRO_ROOM, PRISON_ROOM, PRISON_SHOWER];
 
   const MAP_POINTS = {
     street: [50, 50],

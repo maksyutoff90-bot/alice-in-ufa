@@ -112,6 +112,19 @@
     if (!active || !m || EMOTES.indexOf(m.emote) === -1) return;
     peerEmote = { kind: m.emote, t: 2.4 };
   }
+  function gift(amount) {
+    if (!active || !ws || ws.readyState !== 1) return false;
+    const n = Math.max(1, Math.min(500, Math.round(Number(amount) || 0)));
+    if (!n) return false;
+    try { ws.send(JSON.stringify({ type: 'world_gift', amount: n })); } catch (e) { return false; }
+    window.dispatchEvent(new CustomEvent('worldcoop:giftSent', { detail: { amount: n } }));
+    return true;
+  }
+  function onGift(m) {
+    if (!active || !m) return;
+    const amount = Math.max(1, Math.min(500, Math.round(Number(m.amount) || 0)));
+    if (amount) window.dispatchEvent(new CustomEvent('worldcoop:gift', { detail: { amount, name: m.name || peerName } }));
+  }
 
   function chat() {
     if (!active || !ws || ws.readyState !== 1) return false;
@@ -127,7 +140,7 @@
   function peerLook() { return ownRole === 'p2' ? ALICE : ROBERT; }
 
   window.GAME_WORLDCOOP = {
-    attach, detach, leaveWorld, update, tick, chat, emote, onState, onChat, onEmote,
+    attach, detach, leaveWorld, update, tick, chat, emote, gift, onState, onChat, onEmote, onGift,
     lookForPeer, peerLook, selfLook,
     get active() { return active; },
     get peer() { return peer; },
