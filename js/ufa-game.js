@@ -109,6 +109,9 @@
   let arrest = null;
   let invuln = 0, damageFlash = 0, dying = false, fainting = false, starveWarned = false;
   let lastTrafficSent = 0;
+  let snowPrints = [];
+  let lastBankDay = 0;
+  let tutorialShown = false;
   let attackCool = 0, attackAnim = 0;
   let cashDrops = [];
   let cashPop = null;
@@ -363,6 +366,7 @@
   function build(id, spawn) {
     const loc = cities.find(c => c.id === id) || cities[0];
     state.loc = id;
+    snowPrints = [];
     if (COMBAT) COMBAT.reset();
     radioStation = 0;
     chaseThemeOn = id === 'street' && state.wanted > 0;
@@ -2061,6 +2065,26 @@
     updateRobert(dt);
     updateNpcRoutines(dt);
     if (state.loc === 'street') ensureDealer();
+    if (state.day !== lastBankDay) {
+      lastBankDay = state.day;
+      if (state.bank > 0) {
+        const interest = Math.max(1, Math.floor(state.bank * 0.01));
+        state.bank = Math.min(999999, state.bank + interest);
+        toast(T('bank.interest', { n: interest }), 'ok', '🏦');
+        updateHUD(); save();
+      }
+    }
+    if (state.loc === 'street' && state.weather === 'snow' && player.moving) {
+      const last = snowPrints[snowPrints.length - 1];
+      if (!last || Math.hypot(last.x - player.x, last.y - player.y) > 9) {
+        snowPrints.push({ x: player.x, y: player.y, age: 0 });
+        if (snowPrints.length > 80) snowPrints.shift();
+      }
+    }
+    for (let i = snowPrints.length - 1; i >= 0; i--) {
+      snowPrints[i].age += dt;
+      if (snowPrints[i].age > 14) snowPrints.splice(i, 1);
+    }
     if (state.loc === 'street' && window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active && window.GAME_WORLDCOOP.role === 'p1') {
       const now = Date.now();
       if (now - lastTrafficSent > 650) { lastTrafficSent = now; sendTrafficSnapshot(); }
@@ -2077,6 +2101,12 @@
         els.touchBlock.classList.remove('pressed');
         if (COMBAT) COMBAT.setBlock(false);
       }
+    }
+    if (!tutorialShown && isTouch && mode === 'play' && state.started && !overlay && !dialog.active && !sleeping) {
+      tutorialShown = true;
+      let done = false;
+      try { done = !!localStorage.getItem('alice-ufa-tutorial-v1'); } catch (e) { /* ignore */ }
+      if (!done) showTouchTutorial();
     }
     updateCat(dt);
     updateTaxi(dt);
@@ -2411,6 +2441,38 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawWeatherGround(t) {
+    if (!scene || scene.loc.id !== 'street') return;
+    if (state.weather === 'rain') {
+      for (let i = 0; i < 14; i++) {
+        const x = player.x + ((i * 71) % 380) - 190;
+        const y = player.y + ((i * 53) % 260) - 130;
+        const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+        if (tx < 0 || ty < 0 || tx >= scene.w || ty >= scene.h) continue;
+        if (scene.solids && scene.solids[ty * scene.w + tx]) continue;
+        const rr = 11 + (i % 3) * 4;
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = '#5f87a8';
+        ctx.beginPath(); ctx.ellipse(x, y, rr, 4 + (i % 2), 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 0.5;
+        ctx.strokeStyle = '#a8d4f0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(x, y, rr - 5 + Math.sin(t * 3 + i) * 2, 2.4, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (state.weather === 'snow') {
+      for (const p of snowPrints) {
+        ctx.globalAlpha = Math.max(0, 1 - p.age / 14) * 0.55;
+        ctx.fillStyle = '#2f3d4c';
+        ctx.beginPath(); ctx.ellipse(p.x - 2, p.y, 3, 2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(p.x + 2, p.y, 3, 2, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
   function render(t) {
     if (!scene) return;
     ctx.clearRect(0, 0, W, H);
@@ -2419,6 +2481,7 @@
     const swayY = state.drunk > 0 ? Math.cos(t * 2.7) * state.drunk * 0.06 + Math.cos(t * 8.1) * state.drunk * 0.02 : 0;
     ctx.translate(-Math.round(cam.x) + swayX, -Math.round(cam.y) + swayY);
     ctx.drawImage(scene.ground, 0, 0);
+    drawWeatherGround(t);
     drawParking(t);
     ART.drawWaterAnim(ctx, scene.loc, t, { x: cam.x, y: cam.y, w: W, h: H });
     if (scene.loc.bunting) for (const line of scene.loc.bunting) ART.drawBunting(ctx, line, scene.loc.theme, t);
@@ -6240,7 +6303,7 @@
     if (overlay === 'slots' && window.GAME_SLOTS && window.GAME_SLOTS.active) window.GAME_SLOTS.abort();
     if (overlay === 'roach' && window.GAME_ROACH && window.GAME_ROACH.active) { window.GAME_ROACH.abort(); roachBusy = false; }
     if (overlay === 'transit' && window.GAME_TRANSIT && window.GAME_TRANSIT.active) window.GAME_TRANSIT.abort();
-    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('faintScreen'), document.getElementById('pregnancyScreen'), document.getElementById('birthScreen'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen'), document.getElementById('pauseScreen')].forEach(e => { if (e) e.hidden = true; });
+    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('faintScreen'), document.getElementById('pregnancyScreen'), document.getElementById('birthScreen'), document.getElementById('touchTutorial'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen'), document.getElementById('pauseScreen')].forEach(e => { if (e) e.hidden = true; });
     overlay = null; els.body.classList.remove('modal-open');
     AUDIO.sfx('close');
     updateHint();
@@ -7074,6 +7137,39 @@
   if (joyRightBtn) joyRightBtn.addEventListener('click', () => { joyPrefs.side = 'right'; applyJoyPrefs(); saveJoyPrefs(); });
   applyJoyPrefs();
 
+  const uiLargeBtn = document.getElementById('uiLargeBtn');
+  let uiLarge = false;
+  try { uiLarge = localStorage.getItem('alice-ufa-ui-large') === '1'; } catch (e) { /* ignore */ }
+  function applyUiLarge() {
+    els.body.classList.toggle('ui-large', uiLarge);
+    if (uiLargeBtn) uiLargeBtn.textContent = T(uiLarge ? 'settings.uiNormal' : 'settings.uiLarge');
+  }
+  applyUiLarge();
+  if (uiLargeBtn) uiLargeBtn.addEventListener('click', () => {
+    uiLarge = !uiLarge;
+    try { localStorage.setItem('alice-ufa-ui-large', uiLarge ? '1' : '0'); } catch (e) { /* ignore */ }
+    applyUiLarge();
+  });
+  if (window.UFA_I18N && UFA_I18N.onChange) UFA_I18N.onChange(applyUiLarge);
+
+  function showTouchTutorial() {
+    const el = document.getElementById('touchTutorial');
+    if (!el || overlay) return;
+    overlay = 'tutorial';
+    els.body.classList.add('modal-open');
+    el.hidden = false;
+  }
+  function closeTouchTutorial() {
+    const el = document.getElementById('touchTutorial');
+    if (el) el.hidden = true;
+    if (overlay === 'tutorial') overlay = null;
+    els.body.classList.remove('modal-open');
+    try { localStorage.setItem('alice-ufa-tutorial-v1', '1'); } catch (e) { /* ignore */ }
+    updateHint();
+  }
+  const tutorialDoneBtn = document.getElementById('tutorialDone');
+  if (tutorialDoneBtn) tutorialDoneBtn.addEventListener('click', closeTouchTutorial);
+
   const saveSlotsEl = document.getElementById('saveSlots');
   const saveExportBtn = document.getElementById('saveExport');
   const saveImportBtn = document.getElementById('saveImport');
@@ -7229,7 +7325,9 @@
     giveWeapon: (k, n) => grantWeapon(k, n || 8), cycleWeapon, attack,
     get shots() { return playerShots; }, get weaponDrops() { return weaponDrops; },
     get smsNagTimer() { return smsNagTimer; }, get smsTimer() { return smsTimer; },
-    get clubShout() { return clubShout; }, get clubShoutTimer() { return clubShoutTimer; }
+    get clubShout() { return clubShout; }, get clubShoutTimer() { return clubShoutTimer; },
+    get snowPrints() { return snowPrints; },
+    showTutorial: showTouchTutorial
   };
   boot();
 })();

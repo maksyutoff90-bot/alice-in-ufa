@@ -2401,3 +2401,20 @@ body.using-touch.in-combat .dodge-btn{display:inline-block;animation:combatBtnIn
 
 .acc-cloud{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line-soft)}
 .acc-cloud .acc-row .btn{flex:1 1 0}
+
+/* mobile tutorial + large UI */
+.tutorial-overlay{z-index:97;background:rgba(2,4,8,.88);backdrop-filter:blur(4px)}
+.tutorial-card{width:min(420px,100%);background:linear-gradient(180deg,#1a2431,#0b1119);border:2px solid var(--gold-dark);box-shadow:0 0 0 3px #05080c,0 24px 60px rgba(0,0,0,.75);padding:18px 20px 20px}
+.tutorial-card h2{margin:0 0 8px;font-family:var(--font-pixel);font-size:26px;color:var(--cream)}
+.tutorial-list{margin:0 0 16px;padding-left:18px;color:var(--cream-dim);font:500 14px/1.65 var(--font-ui)}
+.tutorial-card .btn{width:100%}
+body.ui-large .meter-label{font-size:11px}
+body.ui-large .meter-val{font-size:17px}
+body.ui-large .hud-city strong{font-size:20px}
+body.ui-large .hint{font-size:15px;padding:8px 16px}
+body.ui-large .action-btn{width:54px;height:54px;font-size:17px}
+body.ui-large .attack-btn{width:60px;height:60px;font-size:18px}
+body.ui-large .dlg-text{font-size:18px}
+body.ui-large .sheet-head h2{font-size:28px}
+body.ui-large .hub-info strong{font-size:15px}
+body.ui-large .hub-info p{font-size:12.5px}

@@ -214,6 +214,7 @@
           <label class="vol-row"><span data-i18n="settings.joySize">Джойстик</span><input type="range" id="joySize" min="80" max="150" step="2" value="104"></label>
           <label class="vol-row"><span data-i18n="settings.joyOpacity">Прозрачность</span><input type="range" id="joyOpacity" min="35" max="100" step="5" value="100"></label>
           <div class="joy-side"><button class="btn small ghost" type="button" id="joyLeft" data-i18n="settings.joyLeft">Слева</button><button class="btn small ghost" type="button" id="joyRight" data-i18n="settings.joyRight">Справа</button></div>
+          <div class="joy-side"><button class="btn small ghost" type="button" id="uiLargeBtn" data-i18n="settings.uiLarge">Крупный интерфейс</button></div>
           <p class="vol-hint" data-i18n="settings.hint">Настройки сохраняются автоматически.</p>
         </div>
         <div class="help-card"><h3 data-i18n="slots.title">Сохранения</h3>
@@ -236,6 +237,20 @@
         <button class="btn ghost" type="button" id="pauseSave" data-i18n="pause.save">Сохранить</button>
         <button class="btn ghost" type="button" id="pauseHelp" data-i18n="pause.help">Как играть</button>
       </div>
+    </section>
+  </div>
+
+  <!-- ОБУЧЕНИЕ НА ТЕЛЕФОНЕ -->
+  <div id="touchTutorial" class="overlay tutorial-overlay" hidden>
+    <section class="tutorial-card" role="dialog" aria-modal="true">
+      <p class="eyebrow" data-i18n="tutorial.kicker">УПРАВЛЕНИЕ</p>
+      <h2 data-i18n="tutorial.title">На телефоне</h2>
+      <ul class="tutorial-list">
+        <li data-i18n="tutorial.joy">Джойстик слева — идти.</li>
+        <li data-i18n="tutorial.attack">F — удар, A — действие.</li>
+        <li data-i18n="tutorial.combat">K и C появятся в бою.</li>
+      </ul>
+      <button class="btn primary" type="button" id="tutorialDone" data-i18n="tutorial.done">Понятно</button>
     </section>
   </div>
 
