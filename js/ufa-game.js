@@ -107,6 +107,7 @@
   let ambulanceTimer = -1;
   let arrest = null;
   let invuln = 0, damageFlash = 0, dying = false, fainting = false, starveWarned = false;
+  let lastTrafficSent = 0;
   let attackCool = 0, attackAnim = 0;
   let cashDrops = [];
   let cashPop = null;
@@ -2025,6 +2026,23 @@
     updateRobert(dt);
     updateNpcRoutines(dt);
     if (state.loc === 'street') ensureDealer();
+    if (state.loc === 'street' && window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active && window.GAME_WORLDCOOP.role === 'p1') {
+      const now = Date.now();
+      if (now - lastTrafficSent > 650) { lastTrafficSent = now; sendTrafficSnapshot(); }
+    }
+    if (isTouch) {
+      let danger = state.wanted > 0;
+      if (!danger && window.GAME_TRAFFIC && state.loc === 'street') {
+        danger = window.GAME_TRAFFIC.walkers.some(w => w.visible && !w.dead &&
+          (w.angry || w.robber || w.windup > 0 || w.attack > 0) &&
+          Math.hypot(w.x - player.x, w.y - player.y) < 140);
+      }
+      els.body.classList.toggle('in-combat', danger);
+      if (!danger && els.touchBlock && els.touchBlock.classList.contains('pressed')) {
+        els.touchBlock.classList.remove('pressed');
+        if (COMBAT) COMBAT.setBlock(false);
+      }
+    }
     updateCat(dt);
     updateTaxi(dt);
     updateAmbulance(dt);
@@ -5653,6 +5671,11 @@
 
   function attack() {
     if (!canInput() || driving || sleeping || dying) return;
+    if (state.ammo && (!state.weapon || (state.ammo[state.weapon] || 0) <= 0)) {
+      for (const k of ['rocket', 'smg', 'pistol']) {
+        if ((state.ammo[k] || 0) > 0) { state.weapon = k; break; }
+      }
+    }
     if (attackCool > 0) return;
     if (state.loc === 'street' && window.GAME_TRAFFIC) {
       let downed = null;
@@ -6632,12 +6655,13 @@
       setTimeout(() => els.touchWeapon.classList.remove('pressed'), 120);
     });
     if (els.touchBlock) {
-      const down = e => { e.preventDefault(); if (COMBAT) COMBAT.setBlock(true); els.touchBlock.classList.add('pressed'); };
-      const up = e => { if (e) e.preventDefault(); if (COMBAT) COMBAT.setBlock(false); els.touchBlock.classList.remove('pressed'); };
-      els.touchBlock.addEventListener('pointerdown', down);
-      els.touchBlock.addEventListener('pointerup', up);
-      els.touchBlock.addEventListener('pointercancel', up);
-      els.touchBlock.addEventListener('pointerleave', up);
+      let touchBlocking = false;
+      els.touchBlock.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        touchBlocking = !touchBlocking;
+        if (COMBAT) COMBAT.setBlock(touchBlocking);
+        els.touchBlock.classList.toggle('pressed', touchBlocking);
+      });
     }
     if (els.touchDodge) els.touchDodge.addEventListener('pointerdown', e => {
       e.preventDefault();
@@ -6678,8 +6702,6 @@
     if (code === 'KeyG' && WORLD && WORLD.active) {
       e.preventDefault();
       if (state.money >= 25) {
-        state.money -= 25;
-        updateHUD(); save();
         WORLD.gift(25);
       } else toast(T('toast.noMoney'), '', '$');
       return;
@@ -6736,8 +6758,32 @@
     updateHUD(); save();
     toast(T('world.questReward', { n: reward }), 'ok', '🎯');
   });
+  function sendTrafficSnapshot() {
+    const T = window.GAME_TRAFFIC;
+    if (!T || !window.GAME_WORLDCOOP || !window.GAME_WORLDCOOP.active || window.GAME_WORLDCOOP.role !== 'p1') return;
+    if (state.loc !== 'street') return;
+    const walkers = T.walkers.filter(w => w.visible && !w.dead).slice(0, 40).map(w => ({
+      x: Math.round(w.x), y: Math.round(w.y), dir: w.dir,
+      frame: w.frame ? 1 : 0, down: w.down > 0 ? 1 : 0, look: w.look
+    }));
+    const cars = T.cars.slice(0, 16).map(c => ({
+      x: Math.round(c.x), y: Math.round(c.y),
+      angle: Math.round((c.angle || 0) * 100) / 100,
+      color: c.color, type: c.type
+    }));
+    window.GAME_WORLDCOOP.traffic({ walkers, cars });
+  }
+  window.addEventListener('worldcoop:traffic', e => {
+    if (!e || !e.detail || !window.GAME_TRAFFIC) return;
+    if (!window.GAME_WORLDCOOP || window.GAME_WORLDCOOP.role !== 'p2') return;
+    if (state.loc !== 'street') return;
+    window.GAME_TRAFFIC.applyRemote(e.detail);
+  });
   window.addEventListener('worldcoop:enter', () => {
     if (scene) scene.npcs = scene.npcs.filter(n => n.name !== 'Роберт' && n.name !== 'Robert');
+    if (window.GAME_TRAFFIC && window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.role === 'p2' && state.loc === 'street') {
+      window.GAME_TRAFFIC.setRemote(true);
+    }
     if (!window.GAME_WORLDCOOP || window.GAME_WORLDCOOP.role !== 'p2') return;
     const nx = player.x + 26;
     if (canStand(nx, player.y)) player.x = nx;
@@ -6745,6 +6791,10 @@
     else if (canStand(player.x - 26, player.y)) player.x -= 26;
   });
   window.addEventListener('worldcoop:leave', () => {
+    if (window.GAME_TRAFFIC) {
+      window.GAME_TRAFFIC.setRemote(false);
+      if (state.loc === 'street' && scene) window.GAME_TRAFFIC.build(scene);
+    }
     if (state.loc === 'apartment') build('apartment', [Math.floor(player.x / TILE), Math.floor(player.y / TILE)]);
   });
   window.addEventListener('worldcoop:wallet', e => {

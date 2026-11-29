@@ -2385,3 +2385,16 @@ body.cinema #touchPad{z-index:60}
   .hud-meters{gap:10px}
 }
 .online-foot-actions{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* mobile controls: fewer buttons */
+body.using-touch .block-btn,
+body.using-touch .dodge-btn{display:none}
+body.using-touch.in-combat .block-btn,
+body.using-touch.in-combat .dodge-btn{display:inline-block;animation:combatBtnIn .16s ease both}
+@keyframes combatBtnIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+@media (max-width:520px){
+  body.using-touch .action-btn{width:48px;height:48px;font-size:16px}
+  body.using-touch .attack-btn{width:54px;height:54px;font-size:17px}
+  body.using-touch .block-btn,
+  body.using-touch .dodge-btn{width:36px;height:36px;font-size:12px}
+}

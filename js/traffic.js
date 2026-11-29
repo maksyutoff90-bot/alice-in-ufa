@@ -19,6 +19,7 @@
   let walkableTiles = [];
   let lightTime = 0;
   let crime = null;
+  let remote = false;
   let crimeTimer = 45;
   const CAR_TYPES = (window.GAME_DATA && window.GAME_DATA.CAR_TYPES) || {};
 
@@ -317,6 +318,7 @@
     scene = sc || null;
     cars = []; walkers = []; nodes = []; edges = []; walkableTiles = [];
     lightTime = 0; crime = null; crimeTimer = 45;
+    remote = false;
     API.cars = cars; API.walkers = walkers;
     if (!scene || !scene.loc || scene.loc.id !== 'street') return;
     buildGraph();
@@ -369,6 +371,7 @@
     if (!scene || scene.loc.id !== 'street') return;
     ctx = ctx || {};
     lightTime = (lightTime + dt) % 18;
+    if (remote) return;
 
     for (const car of cars) {
       const blocked = carBlocked(car, ctx);
@@ -567,8 +570,30 @@
     c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   }
 
+  function setRemote(v) { remote = !!v; }
+  function applyRemote(data) {
+    if (!data) return;
+    remote = true;
+    const fallback = { skin: '#e3b48d', hair: '#3b2a20', coat: '#3d6c99', pants: '#33414f', hatType: 'none' };
+    const wl = Array.isArray(data.walkers) ? data.walkers.slice(0, 50) : [];
+    const cl = Array.isArray(data.cars) ? data.cars.slice(0, 16) : [];
+    walkers = wl.map(w => ({
+      remote: true, visible: true, down: w.down ? 1 : 0, dead: false,
+      x: Number(w.x) || 0, y: Number(w.y) || 0, dir: w.dir || 'down',
+      frame: w.frame ? 1 : 0, look: w.look || fallback,
+      windup: 0, hp: 1, hitCool: 0, atkCool: 0, kvx: 0, kvy: 0
+    }));
+    cars = cl.map(c => ({
+      remote: true, x: Number(c.x) || 0, y: Number(c.y) || 0,
+      angle: Number(c.angle) || 0, color: c.color || '#c9a06a',
+      type: c.type || 'soviet', stopPause: 0
+    }));
+    API.cars = cars; API.walkers = walkers;
+  }
+
   const API = {
     build, clear, update, drawLights, carNear, hitWalker, finishWalker, lootWalker, resolveCrime,
+    setRemote, applyRemote,
     cars, walkers,
     get crime() { return crime; },
     get lightTime() { return lightTime; },

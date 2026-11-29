@@ -593,6 +593,10 @@
         if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onBankDone(m);
         return;
       }
+      if (m.type === 'world_traffic') {
+        if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onTraffic(m);
+        return;
+      }
       if (m.type === 'started') {
         started = true; state = m.state; keys = {};
         lobbyEl.hidden = true; gameWrap.hidden = false; overEl.hidden = true;

@@ -298,7 +298,7 @@ function newPlayer(x, y) { return { x, y, vy: 0, onGround: true, dir: 'right', f
 function makeRoom(kind) {
   return {
     code: code(), kind: kind === 'world' ? 'world' : 'game', players: [], started: false, tick: null,
-    state: null, world: {}, worldQuest: { stage: 0, walk: 0 }, questTick: 0, worldMoney: null, worldBank: null, bankQuest: { stage: 0 },
+    state: null, world: {}, worldQuest: { stage: 0, walk: 0 }, questTick: 0, worldMoney: null, worldBank: null, bankQuest: { stage: 0 }, worldTraffic: null,
     inputs: { p1: { left: false, right: false }, p2: { left: false, right: false } },
     createdAt: Date.now()
   };
@@ -422,6 +422,7 @@ wss.on('connection', ws => {
       if (room.kind === 'world') send(ws, questPayload(room));
       if (room.kind === 'world' && room.worldMoney != null) send(ws, { type: 'world_wallet', money: room.worldMoney });
       if (room.kind === 'world' && room.worldBank != null) send(ws, bankPayload(room));
+      if (room.kind === 'world' && room.worldTraffic) send(ws, { type: 'world_traffic', traffic: room.worldTraffic });
       return;
     }
     if (m.type === 'rejoin') {
@@ -444,6 +445,7 @@ wss.on('connection', ws => {
         send(ws, questPayload(room));
         if (room.worldMoney != null) send(ws, { type: 'world_wallet', money: room.worldMoney });
         if (room.worldBank != null) send(ws, bankPayload(room));
+        if (room.worldTraffic) send(ws, { type: 'world_traffic', traffic: room.worldTraffic });
       }
       return;
     }
@@ -522,6 +524,10 @@ wss.on('connection', ws => {
       if (m.type === 'world_gift') {
         const amount = Math.max(1, Math.min(500, Math.round(Number(m.amount) || 0)));
         if (amount > 0) {
+          if (room.worldMoney != null) {
+            room.worldMoney = Math.max(0, room.worldMoney - amount);
+            broadcast(room, { type: 'world_wallet', money: room.worldMoney });
+          }
           for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_gift', role: player.role, name: player.name, amount });
         }
         return;
@@ -543,6 +549,14 @@ wss.on('connection', ws => {
           broadcast(room, { type: 'world_bank_done', stage: room.bankQuest.stage, reward, bank: room.worldBank });
         }
         broadcast(room, bankPayload(room));
+        return;
+      }
+      if (m.type === 'world_traffic') {
+        if (!m.traffic || typeof m.traffic !== 'object') return;
+        const walkers = Array.isArray(m.traffic.walkers) ? m.traffic.walkers.slice(0, 50) : [];
+        const cars = Array.isArray(m.traffic.cars) ? m.traffic.cars.slice(0, 16) : [];
+        room.worldTraffic = { walkers, cars };
+        for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_traffic', traffic: room.worldTraffic });
         return;
       }
       if (m.type === 'leave') { removePlayer(ws); return; }
