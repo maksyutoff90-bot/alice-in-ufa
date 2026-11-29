@@ -7,5 +7,6 @@ tests/*.png
 .DS_Store
 Thumbs.db
 accounts.json
+saves.json
 
 .github/

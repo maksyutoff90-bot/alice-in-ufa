@@ -28,6 +28,16 @@
   let introTimer = null;
   let introStartedAt = 0;
 
+  // Готовая инструментальная тема вступления (файл в assets/audio).
+  // Играет через musicGain, поэтому громкость и mute работают как у остальной музыки.
+  let introTrackEl = null;
+  let introTrackNode = null;
+  let introTrackGain = null;
+  let introTrackDirect = false;
+  let introTrackOn = false;
+  let introTrackToken = 0;
+  const INTRO_TRACK_BOOST = 2.8;
+
   let theme = null;
   let themeStep = 0;
   let themeNext = 0;
@@ -939,7 +949,7 @@
   }
 
   function scheduleStep(s, t) {
-    if (introActive) return;
+    if (introActive || introTrackOn) return;
     const m = MELODY[s];
     const b = BASS[s];
     if (m) {
@@ -997,6 +1007,115 @@
     introActive = false;
     if (introTimer) { clearInterval(introTimer); introTimer = null; }
     nextNote = ctx ? ctx.currentTime + 0.2 : 0;
+  }
+
+  function introTrackError() {
+    if (!introTrackOn) return;
+    introTrackOn = false;
+    startIntroMusic();
+  }
+
+  function ensureIntroTrack(url) {
+    if (!introTrackEl) {
+      introTrackEl = new Audio();
+      introTrackEl.preload = 'auto';
+      introTrackEl.loop = true;
+      introTrackEl.addEventListener('error', introTrackError);
+    }
+    const abs = new URL(url, location.href).href;
+    if (introTrackEl.src !== abs) {
+      introTrackEl.src = abs;
+      introTrackEl.load();
+    }
+    return introTrackEl;
+  }
+
+  function preloadIntroTrack(url) {
+    if (!url) return;
+    ensureIntroTrack(url);
+  }
+
+  function playIntroTrack(url, offset) {
+    if (!url) return false;
+    introTrackOn = true;
+    init();
+    if (!ctx) { introTrackOn = false; return false; }
+
+    ensureIntroTrack(url);
+    if (introTrackEl.error) { introTrackOn = false; return false; }
+
+    if (!introTrackNode && !introTrackDirect) {
+      try {
+        introTrackNode = ctx.createMediaElementSource(introTrackEl);
+        introTrackGain = ctx.createGain();
+        introTrackGain.gain.value = 0.0001;
+        introTrackNode.connect(introTrackGain);
+        introTrackGain.connect(musicGain);
+      } catch (e) {
+        introTrackDirect = true;
+        introTrackNode = null;
+        introTrackGain = null;
+      }
+    }
+
+    const startAt = Math.max(0, Number(offset) || 0);
+    const token = ++introTrackToken;
+
+    const begin = () => {
+      if (token !== introTrackToken) return;
+      try { introTrackEl.currentTime = startAt; } catch (e) { /* ignore */ }
+      if (introTrackGain) {
+        const t = ctx.currentTime;
+        introTrackGain.gain.cancelScheduledValues(t);
+        introTrackGain.gain.setValueAtTime(0.0001, t);
+        introTrackGain.gain.linearRampToValueAtTime(INTRO_TRACK_BOOST, t + 2.2);
+      } else if (introTrackEl) {
+        introTrackEl.muted = muted;
+        introTrackEl.volume = Math.min(1, musicVol * INTRO_TRACK_BOOST);
+      }
+
+      const p = introTrackEl.play();
+      if (p && p.catch) {
+        p.catch(() => {
+          if (token !== introTrackToken) return;
+          const retry = () => {
+            if (token !== introTrackToken) return;
+            const again = introTrackEl.play();
+            if (again && again.catch) again.catch(() => {});
+          };
+          window.addEventListener('pointerdown', retry, { once: true });
+        });
+      }
+    };
+
+    if (startAt >= 0.02 && introTrackEl.readyState < 1) {
+      introTrackEl.addEventListener('loadedmetadata', begin, { once: true });
+    } else {
+      begin();
+    }
+    return true;
+  }
+
+  function stopIntroTrack(fade) {
+    if (!introTrackEl || !introTrackOn) return;
+    const token = ++introTrackToken;
+    const el = introTrackEl;
+    const dur = fade == null ? 1.2 : Math.max(0, Number(fade) || 0);
+    const pause = () => {
+      if (token !== introTrackToken) return;
+      introTrackOn = false;
+      try { el.pause(); } catch (e) { /* ignore */ }
+    };
+    if (introTrackGain && ctx && dur > 0) {
+      const t = ctx.currentTime;
+      const g = introTrackGain.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(Math.max(0.0001, g.value), t);
+      g.linearRampToValueAtTime(0.0001, t + dur);
+      setTimeout(pause, dur * 1000 + 40);
+    } else {
+      pause();
+    }
   }
 
   function scheduleThemeStep(s, t) {
@@ -1239,6 +1358,7 @@
     if (!ctx) return;
     master.gain.cancelScheduledValues(ctx.currentTime);
     master.gain.setTargetAtTime(muted ? 0 : 0.85, ctx.currentTime, 0.05);
+    if (introTrackEl && introTrackDirect) introTrackEl.muted = muted;
     try { localStorage.setItem('russia-rpg-muted', muted ? '1' : '0'); } catch (e) { /* ignore */ }
   }
 
@@ -1257,6 +1377,7 @@
   function setMusicVolume(v) {
     musicVol = Math.max(0, Math.min(1, Number(v) || 0));
     if (ctx && musicGain) musicGain.gain.setTargetAtTime(musicVol, ctx.currentTime, 0.05);
+    if (introTrackEl && introTrackDirect) introTrackEl.volume = Math.min(1, musicVol * INTRO_TRACK_BOOST);
     saveAudioSettings();
   }
   function setSfxVolume(v) {
@@ -1275,8 +1396,11 @@
     setMusicVolume, setSfxVolume,
     get volumes() { return { music: musicVol, sfx: sfxVol }; },
     startIntroMusic, stopIntroMusic, playTheme, stopTheme,
+    playIntroTrack, stopIntroTrack, preloadIntroTrack,
     playLocationTheme, stopLocationTheme: stopLiveTheme,
     get locationTheme() { return liveName; },
+    get introTrackPlaying() { return !!(introTrackOn && introTrackEl && !introTrackEl.paused); },
+    get introTrackTime() { return introTrackEl ? introTrackEl.currentTime : 0; },
     startEngine, updateEngine, stopEngine
   };
 })();

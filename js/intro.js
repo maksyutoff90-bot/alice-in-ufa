@@ -20,6 +20,12 @@
   const cardSub = document.getElementById('introCardSub');
   const startBtn = document.getElementById('introStart');
 
+  // Инструментальная тема вступления: тот же мотив, без вокала.
+  // offset — с какой секунды начинать трек (0: файл уже нарезан под сцену прилёта).
+  const INTRO_TRACK = 'assets/audio/intro-indie.mp3';
+  const INTRO_TRACK_OFFSET = 0;
+  if (window.GAME_AUDIO && window.GAME_AUDIO.preloadIntroTrack) window.GAME_AUDIO.preloadIntroTrack(INTRO_TRACK);
+
   const MEI = {
     skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8',
     coat: '#e08aa8', scarf: '#fff0d8', hat: '#e8b45a', hatType: 'none',
@@ -538,7 +544,10 @@
     if (skipSpan) skipSpan.textContent = T('intro.skip');
     screen.hidden = false;
     initParticles();
-    if (window.GAME_AUDIO) window.GAME_AUDIO.startIntroMusic();
+    if (window.GAME_AUDIO) {
+      const track = window.GAME_AUDIO.playIntroTrack(INTRO_TRACK, INTRO_TRACK_OFFSET);
+      if (!track) window.GAME_AUDIO.startIntroMusic();
+    }
     raf = requestAnimationFrame(frame);
     setTimeout(() => { if (active) drawCaptionScene(0); }, 350);
   }
@@ -547,7 +556,10 @@
     if (!active) return;
     active = false;
     cancelAnimationFrame(raf);
-    if (window.GAME_AUDIO) window.GAME_AUDIO.stopIntroMusic();
+    if (window.GAME_AUDIO) {
+      window.GAME_AUDIO.stopIntroTrack(1.1);
+      window.GAME_AUDIO.stopIntroMusic();
+    }
     screen.hidden = true;
     card.hidden = true;
     caption.classList.remove('show');

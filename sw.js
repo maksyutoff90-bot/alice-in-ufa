@@ -1,7 +1,7 @@
 /* Alice in Ufa — service worker: офлайн-режим для GitHub Pages */
 'use strict';
 
-const CACHE = 'alice-ufa-v3';
+const CACHE = 'alice-ufa-v4';
 const CORE = [
   './',
   './index.html',
@@ -35,11 +35,14 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // Range-запросы (перемотка аудио/видео) не кэшируем: браузеру нужен 206.
+  if (req.headers.get('range')) return;
+
   const networkFirst = req.mode === 'navigate' || req.destination === 'script' || req.destination === 'style';
   if (networkFirst) {
     event.respondWith(
       fetch(req).then(res => {
-        if (res && res.ok) caches.open(CACHE).then(c => c.put(req, res.clone())).catch(() => {});
+        if (res && res.ok && res.status === 200) caches.open(CACHE).then(c => c.put(req, res.clone())).catch(() => {});
         return res;
       }).catch(() => caches.match(req).then(hit => hit || caches.match('./index.html')))
     );
@@ -47,7 +50,7 @@ self.addEventListener('fetch', event => {
   }
   event.respondWith(
     caches.match(req).then(hit => hit || fetch(req).then(res => {
-      if (res && res.ok) caches.open(CACHE).then(c => c.put(req, res.clone())).catch(() => {});
+      if (res && res.ok && res.status === 200) caches.open(CACHE).then(c => c.put(req, res.clone())).catch(() => {});
       return res;
     }).catch(() => hit))
   );
