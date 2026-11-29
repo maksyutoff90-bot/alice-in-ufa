@@ -535,6 +535,17 @@
     /* belt */
     R(c, cx, -9 + bob, cw, 2, L.belt || '#3a2a20');
     R(c, -1, -9 + bob, 2, 2, '#e8b45a');
+    /* живот */
+    if (L.pregnant) {
+      const bx = dir === 'left' ? cx - 2 : cx + cw - 3;
+      const bump = dir === 'up' ? 0 : 3;
+      if (bump) {
+        R(c, bx, -13 + bob, 4, 8, coat);
+        R(c, bx, -13 + bob, 4, 1, shade(coat, 0.14));
+        R(c, dir === 'left' ? bx : bx + 3, -11 + bob, 1, 5, coatDark);
+        R(c, bx - (dir === 'left' ? 1 : 0), -8 + bob, 5, 3, shade(coat, 0.04));
+      }
+    }
     /* buttons */
     if (dir !== 'up') {
       P(c, 0, -14 + bob, '#e8b45a');
@@ -2076,6 +2087,61 @@
     R(c, x + 1, y + 4, 62, 1, '#a07c50');
     R(c, x + 2, y + 27, 4, 4, '#3a2a20');
     R(c, x + 58, y + 27, 4, 4, '#3a2a20');
+  }
+
+  function drawCrib(c, x, y, prop, time) {
+    const stage = (prop && prop.stage) || 'baby';
+    if (stage === 'baby') {
+      R(c, x + 2, y + 30, 28, 2, 'rgba(0,0,0,.2)');
+      R(c, x + 2, y + 12, 2, 18, '#8a6242');
+      R(c, x + 28, y + 12, 2, 18, '#8a6242');
+      R(c, x + 2, y + 10, 28, 12, '#a87a4a');
+      R(c, x + 4, y + 12, 24, 7, '#f4ead6');
+      R(c, x + 4, y + 12, 24, 1, '#fff8ea');
+      R(c, x + 4, y + 17, 24, 2, '#b6cfe0');
+      for (let i = 0; i < 5; i++) R(c, x + 5 + i * 5, y + 5, 2, 6, '#c89a64');
+      R(c, x + 2, y + 4, 28, 2, '#c89a64');
+      // ребёнок
+      R(c, x + 12, y + 13, 8, 6, '#f0cfb2');
+      R(c, x + 12, y + 13, 8, 1, '#f8dcc4');
+      P(c, x + 14, y + 15, '#241a18');
+      P(c, x + 17, y + 15, '#241a18');
+      R(c, x + 15, y + 17, 2, 1, '#c85a6a');
+      R(c, x + 11, y + 12, 10, 2, '#f4b6c0');
+      // мобиль
+      R(c, x + 16, y - 6, 1, 10, '#8a6242');
+      R(c, x + 11, y - 5, 11, 1, '#c89a64');
+      const tw = 0.5 + 0.5 * Math.sin((time || 0) * 3);
+      P(c, x + 11, y - 3, tw > 0.5 ? '#ffd98a' : '#e8b45a');
+      P(c, x + 21, y - 3, tw > 0.5 ? '#9fd8ff' : '#7fb8d8');
+      return;
+    }
+    // подросток / взрослый: кровать и стол
+    R(c, x + 1, y + 30, 30, 2, 'rgba(0,0,0,.2)');
+    R(c, x + 1, y + 14, 18, 16, '#5b4128');
+    R(c, x + 2, y + 15, 16, 12, '#f4ead6');
+    R(c, x + 2, y + 15, 16, 2, '#fff8ea');
+    R(c, x + 2, y + 22, 16, 5, stage === 'adult' ? '#5b7a9c' : '#7a9a6a');
+    R(c, x + 2, y + 22, 16, 1, stage === 'adult' ? '#7c9cb8' : '#96b884');
+    R(c, x + 1, y + 10, 18, 5, '#7c5a3c');
+    R(c, x + 1, y + 10, 18, 1, '#a07c50');
+    R(c, x + 2, y + 28, 3, 3, '#3a2a20');
+    R(c, x + 15, y + 28, 3, 3, '#3a2a20');
+    // стол
+    R(c, x + 21, y + 18, 10, 2, '#8a6242');
+    R(c, x + 21, y + 20, 2, 9, '#8a6242');
+    R(c, x + 29, y + 20, 2, 9, '#8a6242');
+    if (stage === 'adult') {
+      R(c, x + 22, y + 13, 8, 5, '#2a3442');
+      R(c, x + 23, y + 14, 6, 3, '#9fd8ff');
+      R(c, x + 21, y + 10, 10, 2, '#e8b45a');
+    } else {
+      R(c, x + 23, y + 14, 6, 4, '#f4ead6');
+      R(c, x + 23, y + 14, 6, 1, '#c8443b');
+    }
+    // постер
+    R(c, x + 23, y + 1, 7, 8, stage === 'adult' ? '#7fb8d8' : '#e8b45a');
+    R(c, x + 24, y + 2, 5, 3, stage === 'adult' ? '#e8f4fb' : '#c8443b');
   }
 
   function drawMirror(c, x, y, time) {
@@ -3656,6 +3722,7 @@
       case 'grate': drawGrate(c, x, y); break;
       case 'laundry': drawLaundry(c, x, y); break;
       case 'keyCabinet': drawKeyCabinet(c, x, y); break;
+      case 'crib': drawCrib(c, x, y, prop, time); break;
       case 'workbench': drawWorkbench(c, x, y); break;
       case 'bench': drawBench(c, x, y); drawBench(c, x + 16, y); break;
       case 'metroPlatform': drawMetroPlatform(c, x, y, prop.w, prop.h); break;

@@ -28,6 +28,7 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   let active = false, cb = null, t = 0, timer = 30, over = false, raf = 0, last = 0;
+  let round = 1, rounds = 1, wins = 0, result = false;
   let labelsOverride = null;
   let looksOverride = null;
   let p1 = null, p2 = null;
@@ -46,17 +47,28 @@
     enemyEl.textContent = L().enemy;
     punchBtn.textContent = L().punch;
     blockBtn.textContent = L().blockBtn;
+    syncRoundTitle();
   }
 
   function makeFighters() {
     p1 = { x: 180, hp: 100, blocking: false, punch: 0, cool: 0, dir: 'right', kb: 0, angle: 0, hurt: 0 };
-    p2 = { x: 300, hp: 100, punch: 0, cool: 0, atk: 0.9, dir: 'left', kb: 0, angle: 0, down: 0, downMax: 1.5, fallDir: 1, hurt: 0 };
+    makeEnemy();
+  }
+  function makeEnemy() {
+    const diff = Math.max(0, round - 1);
+    p2 = { x: 300, hp: 100 + diff * 35, hpMax: 100 + diff * 35, punch: 0, cool: 0, atk: 0.9 + diff * 0.25, dir: 'left', kb: 0, angle: 0, down: 0, downMax: 1.5, fallDir: 1, hurt: 0 };
+  }
+  function syncRoundTitle() {
+    const base = labelsOverride && labelsOverride.title ? labelsOverride.title : L().title;
+    titleEl.textContent = rounds > 1 ? base + ' · ' + round + '/' + rounds : base;
   }
 
   function open(onDone, opts) {
     active = true; cb = onDone || null; t = 0; timer = 30; over = false; keys = {};
     labelsOverride = (opts && opts.labels) || null;
     looksOverride = (opts && opts.looks) || null;
+    rounds = Math.max(1, Math.min(5, Number(opts && opts.rounds) || 1));
+    round = 1; wins = 0; result = false;
     makeFighters();
     hitstop = 0; shake = 0; flash = 0; popups = []; sparks = []; announcement = 0;
     screen.hidden = false;
@@ -73,7 +85,7 @@
     if (raf) cancelAnimationFrame(raf);
     screen.hidden = true;
     const f = cb; cb = null;
-    if (f) f({ win: p2.hp <= 0 || (timer <= 0 && p1.hp > p2.hp), p1: p1.hp, p2: p2.hp });
+    if (f) f({ win: result, p1: p1.hp, p2: p2.hp, wins, rounds });
   }
   function abort() {
     active = false;
@@ -81,8 +93,9 @@
     screen.hidden = true; cb = null;
   }
   function updateBars() {
-    p1Bar.style.width = Math.max(0, p1.hp) + '%';
-    p2Bar.style.width = Math.max(0, p2.hp) + '%';
+    p1Bar.style.width = Math.max(0, Math.min(100, p1.hp)) + '%';
+    const p2max = p2.hpMax || 100;
+    p2Bar.style.width = Math.max(0, Math.min(100, p2.hp / p2max * 100)) + '%';
     timerEl.textContent = String(Math.max(0, Math.ceil(timer)));
   }
 
@@ -262,11 +275,29 @@
 
       if (p1.hp <= 0 || p2.hp <= 0 || timer <= 0) {
         over = true;
+        const won = p2.hp <= 0 || (timer <= 0 && p1.hp > p2.hp);
+        if (won) wins++;
+        result = won;
         if (p1.hp <= 0) p1.angle = -1.2;
         if (p2.hp <= 0) { p2.down = p2.downMax; p2.angle = 1.38 * p2.fallDir; }
         announcement = 2;
-        if (window.GAME_AUDIO) window.GAME_AUDIO.sfx(p2.hp <= 0 ? 'level' : 'err');
-        setTimeout(() => { if (active) close(); }, 1600);
+        if (window.GAME_AUDIO) window.GAME_AUDIO.sfx(won ? 'level' : 'err');
+        const lastRound = !won || round >= rounds;
+        const nextRound = round + 1;
+        setTimeout(() => {
+          if (!active) return;
+          if (lastRound) { close(); return; }
+          round = nextRound;
+          timer = 30; over = false; t = 0;
+          makeEnemy();
+          p1.hp = Math.min(100, p1.hp + 22);
+          p1.angle = 0; p1.kb = 0; p1.punch = 0; p1.cool = 0; p1.x = 180;
+          p1.dir = 'right';
+          popups = []; sparks = []; announcement = 0;
+          syncRoundTitle();
+          updateBars();
+          if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('ring');
+        }, 1500);
       }
       updateBars();
     }
@@ -373,13 +404,7 @@
     }
     c.globalAlpha = 1;
 
-    // здоровье над рингом
-    c.fillStyle = 'rgba(8,14,21,.72)';
-    R(26, 10, 158, 20, 'rgba(8,14,21,.72)');
-    R(296, 10, 158, 20, 'rgba(8,14,21,.72)');
-    c.font = '700 9px "Golos Text", sans-serif';
-    c.fillStyle = '#9fe0a8'; c.fillText(L().alice + ' ' + p1.hp, 105, 24);
-    c.fillStyle = '#ff9a8a'; c.fillText(L().enemy + ' ' + p2.hp, 375, 24);
+    // здоровье и имена уже показаны в HTML-HUD под ареной
 
     if (flash > 0) {
       c.globalAlpha = flash * 3.2;
@@ -393,9 +418,11 @@
       c.font = '700 26px "Pixelify Sans", "Golos Text", sans-serif';
       c.fillStyle = win ? '#ffd98a' : '#ff6a5a';
       c.fillText(win ? L().win : L().lose, 240, 124);
-      c.font = '700 11px "Golos Text", sans-serif';
-      c.fillStyle = '#fff4d8';
-      c.fillText(win ? '+$200' : '—', 240, 148);
+      if (rounds > 1) {
+        c.font = '700 11px "Golos Text", sans-serif';
+        c.fillStyle = '#fff4d8';
+        c.fillText(round + ' / ' + rounds, 240, 148);
+      }
     }
     c.textAlign = 'left';
     c.restore();

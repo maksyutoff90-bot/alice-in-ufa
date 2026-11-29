@@ -71,6 +71,8 @@
       sms: [], smsSent: 0,
       corruption: 0, robertLeft: false, robertLetter: false, clubTipTotal: 0, clubShowTips: 0,
       romance: 0, dateDay: 0, nightDay: 0,
+      pregnant: false, pregnantDay: 0, pregnancyKnown: false, baby: false, babyDay: 0,
+      childSex: '', childName: '', childCare: 100, childCareDay: 0, childStageSeen: 0, childChoice: '',
       furniture: [], furnitureOrders: [],
       gun: null, ammo: { pistol: 0, smg: 0, rocket: 0 }, weapon: null, melee: null, scrap: 0, sold: false,
       bank: 0, impound: [],
@@ -103,7 +105,7 @@
   let ambulanceQueue = [];
   let ambulanceTimer = -1;
   let arrest = null;
-  let invuln = 0, damageFlash = 0, dying = false;
+  let invuln = 0, damageFlash = 0, dying = false, fainting = false, starveWarned = false;
   let attackCool = 0, attackAnim = 0;
   let cashDrops = [];
   let cashPop = null;
@@ -253,6 +255,17 @@
     st.clubTipTotal = clamp(Number(st.clubTipTotal) || 0, 0, 999999);
     st.clubShowTips = clamp(Number(st.clubShowTips) || 0, 0, 999999);
     st.romance = clamp(Number(st.romance) || 0, 0, 100);
+    st.pregnant = !!st.pregnant;
+    st.pregnantDay = clamp(Number(st.pregnantDay) || 0, 0, 99999);
+    st.pregnancyKnown = !!st.pregnant && !!st.pregnancyKnown;
+    st.baby = !!st.baby;
+    st.babyDay = clamp(Number(st.babyDay) || 0, 0, 99999);
+    st.childSex = st.childSex === 'boy' ? 'boy' : st.childSex === 'girl' ? 'girl' : '';
+    st.childName = String(st.childName || '').slice(0, 18);
+    st.childCare = clamp(Number(st.childCare) || 100, 0, 100);
+    st.childCareDay = clamp(Number(st.childCareDay) || 0, 0, 99999);
+    st.childStageSeen = clamp(Number(st.childStageSeen) || 0, 0, 2);
+    st.childChoice = st.childChoice === 'stay' ? 'stay' : st.childChoice === 'moscow' ? 'moscow' : '';
     st.dateDay = clamp(Number(st.dateDay) || 0, 0, 99999);
     st.nightDay = clamp(Number(st.nightDay) || 0, 0, 99999);
     st.furniture = Array.isArray(st.furniture) ? st.furniture.filter(id => typeof id === 'string').slice(0, 30) : [];
@@ -303,6 +316,14 @@
         }
       }
     }
+    if (loc.id === 'apartment' && state.baby && state.childChoice !== 'moscow') {
+      const st = childStage();
+      baseProps.push({
+        type: 'crib', x: 19, y: 10, w: 2, h: 2, action: 'child', stage: st, sex: state.childSex,
+        title: T(st === 'baby' ? 'child.crib' : st === 'teen' ? 'child.roomTeen' : 'child.roomAdult'),
+        titleEn: 'Child room'
+      });
+    }
     const solids = new Uint8Array(mw * mh);
     const solidChars = '~#DHKtpPlbxmgfw';
     for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
@@ -317,6 +338,14 @@
     let npcs = [loc.npc].concat(loc.visitors || []).map((n, i) => Object.assign({}, n, { idx: i }));
     if (loc.id === 'apartment' && state.robertLeft) {
       npcs = npcs.filter(n => n.name !== 'Роберт' && n.name !== 'Robert');
+    }
+    if (loc.id === 'apartment' && state.baby && state.childChoice !== 'moscow' && childStage() !== 'baby') {
+      npcs.push({
+        name: state.childName, role: T('child.role'), roleEn: 'your child',
+        x: 18.2, y: 10.6, look: childLook(),
+        greeting: [T('child.greet', { name: state.childName })],
+        questions: [], after: [T('child.after')], idx: npcs.length
+      });
     }
     scene = {
       loc, w: mw, h: mh, ground: ART.buildGround(loc), entities: ART.mapEntities(loc),
@@ -1968,10 +1997,17 @@
       state.time = (state.time + dt * timeSpeed) % 1440;
       state.hunger = clamp(state.hunger - dt * 0.05, 0, 100);
       if (state.hunger <= 0) {
-        state.health = clamp(state.health - dt * 0.12, 0, 100);
+        state.health = clamp(state.health - dt * 0.16, 0, 100);
         state.energy = clamp(state.energy - dt * 0.05, 0, 100);
-      }
+        if (!starveWarned) {
+          starveWarned = true;
+          toast(T('hunger.starving'), '', '🍽');
+          if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('err');
+        }
+      } else if (state.hunger > 10) starveWarned = false;
       if (state.health <= 0 && !dying) die();
+      if (!fainting && state.energy <= 0 && !dying && !driving) startFaint();
+      if (!fainting && !dying) { checkPregnancy(); checkChild(); }
       const mm = Math.floor(state.time);
       if (mm !== lastSaveMin) { lastSaveMin = mm; updateHUD(); if (mm % 60 === 0) save(); }
       if (courier) {
@@ -2064,6 +2100,7 @@
       const len = Math.hypot(dx, dy);
       let speed = (keys.ShiftLeft || keys.ShiftRight) ? 128 : 78;
       if (merchShift) speed *= 0.8;
+      if (state.pregnancyKnown) speed *= 0.72;
       if (COMBAT) speed *= COMBAT.speedFactor();
       if (state.drunk > 0) speed *= 1 - Math.min(0.22, state.drunk / 400);
       dx /= len; dy /= len;
@@ -2072,6 +2109,7 @@
       if (canStand(nx, player.y)) player.x = nx;
       const ny = player.y + dy * speed * dt;
       if (canStand(player.x, ny)) player.y = ny;
+      if (state.pregnancyKnown) state.energy = clamp(state.energy - dt * 0.55, 0, 100);
       player.moving = true;
       player.anim += dt * 8;
       player.frame = Math.floor(player.anim) % 2;
@@ -2121,6 +2159,64 @@
     c.fillStyle = col;
     c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   }
+  function drawHeartIcon(x, y, t) {
+    const low = state.health < 30;
+    const col = low ? (Math.sin(t * 9) > 0 ? '#ff4a4a' : '#b8242e') : '#ff6262';
+    const px = (cx, cy, c2) => R(ctx, x + cx * 2, y + cy * 2, 2, 2, c2);
+    px(1, 0, col); px(2, 0, col);
+    for (let i = 0; i < 4; i++) px(i, 1, col);
+    px(0, 2, col); px(3, 2, col);
+    px(1, 2, col); px(2, 2, col);
+    px(1, 3, col); px(2, 3, col);
+    px(1, 1, '#ffb8b8');
+  }
+  function drawBoltIcon(x, y, t) {
+    const low = state.energy < 25;
+    const col = low ? (Math.sin(t * 9) > 0 ? '#ffc04a' : '#c0701a') : '#ffa53a';
+    const px = (cx, cy, c2) => R(ctx, x + cx * 2, y + cy * 2, 2, 2, c2);
+    px(2, 0, col); px(3, 0, col);
+    px(1, 1, col); px(2, 1, col);
+    px(0, 2, col); px(1, 2, col); px(2, 2, col);
+    px(2, 3, col); px(3, 3, col);
+    px(2, 0, '#ffe6b0');
+  }
+  function drawFoodIcon(x, y, t) {
+    const low = state.hunger < 12;
+    const col = low ? (Math.sin(t * 8) > 0 ? '#d9583f' : '#8a2a20') : '#b5713c';
+    const px = (cx, cy, c2) => R(ctx, x + cx * 2, y + cy * 2, 2, 2, c2);
+    px(0, 0, col); px(1, 0, col); px(2, 0, col);
+    for (let i = 0; i < 3; i++) { px(i, 1, col); px(i, 2, col); }
+    px(1, 1, '#d99a60');
+    px(3, 2, '#f4ead6'); px(3, 3, '#d9cfba');
+  }
+  function drawBar(x, y, w, h, ratio, fill, border) {
+    R(ctx, x - 1, y - 1, w + 2, h + 2, 'rgba(6,10,16,.8)');
+    R(ctx, x, y, w, h, 'rgba(255,255,255,.08)');
+    const ww = Math.max(0, Math.round(w * clamp(ratio, 0, 1)));
+    if (ww > 0) R(ctx, x, y, ww, h, fill);
+    R(ctx, x, y, w, 1, 'rgba(255,255,255,.18)');
+    R(ctx, x - 1, y - 1, w + 2, 1, border);
+  }
+  function drawPlayerStatus(t) {
+    if (!state.started || !scene || mode !== 'play' || sleeping || dying || overlay || dialog.active) return;
+    const low = state.health < 30 || state.energy < 25;
+    const full = state.health >= 100 && state.energy >= 100 && state.hunger >= 35;
+    ctx.save();
+    ctx.globalAlpha = low ? 1 : (full ? 0.6 : 0.9);
+    const left = Math.round(player.x) - 18;
+    const base = Math.round(player.y) - 46;
+    const hunger = state.hunger < 35;
+    R(ctx, left - 2, base - 2, hunger ? 42 : 34, 17, 'rgba(8,12,18,.55)');
+    R(ctx, left - 2, base - 2, hunger ? 42 : 34, 1, 'rgba(255,255,255,.12)');
+    drawHeartIcon(left, base, t);
+    drawBar(left + 10, base + 2, 19, 3, state.health / 100, state.health < 30 ? '#ff4a4a' : '#ff7070', 'rgba(255,120,120,.4)');
+    drawBoltIcon(left, base + 8, t);
+    drawBar(left + 10, base + 10, 19, 3, state.energy / 100, state.energy < 25 ? '#ffb84a' : '#ffa53a', 'rgba(255,180,70,.45)');
+    if (hunger) drawFoodIcon(left + 31, base + 4, t);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
   function drawWorldLabel(text, x, y, color) {
     if (!text) return;
     ctx.save();
@@ -2584,6 +2680,7 @@
       } else {
         const punchP = attackAnim > 0 && attackKind === 'punch' ? 1 - attackAnim / 0.25 : 0;
         ART.drawPerson(ctx, player.x, player.y, currentLook(), player.dir, player.frame, 1, { punch: punchP });
+        drawPlayerStatus(t);
         if (COMBAT) COMBAT.drawWorld(ctx, player, t);
         if (attackKind === 'kick' && attackAnim > 0) {
           const k = 1 - attackAnim / 0.38;
@@ -3057,6 +3154,7 @@
   const PRISON_LOOK = { coat: '#d97a2a', scarf: '#b85f1e', pants: '#c46a1e' };
   const GUARD_LOOK = { coat: '#2f4a7a', scarf: '#24344c', pants: '#2a3442' };
   function applyOutfit() {
+    PLAYER_LOOK.pregnant = !!state.pregnancyKnown;
     if (state.loc === 'prison') {
       const p = state.prisonUniform ? GUARD_LOOK : PRISON_LOOK;
       PLAYER_LOOK.coat = p.coat; PLAYER_LOOK.scarf = p.scarf; PLAYER_LOOK.pants = p.pants;
@@ -3369,6 +3467,7 @@
   }
 
   function startMineShift() {
+    if (pregnancyLocked()) return;
     if (state.energy < 35) { toast(T('toast.needEnergy'), '', '⚡'); return; }
     if (overlay) hideSheets();
     useEnergy(35);
@@ -3452,6 +3551,11 @@
             state.health = clamp(state.health + 5, 0, 100);
             state.romance = clamp((state.romance || 0) + 12, 0, 100);
             reduceCorruption(15);
+            if (!state.pregnant && !state.baby && state.romance >= 30 && Math.random() < 0.4) {
+              state.pregnant = true;
+              state.pregnantDay = state.day;
+              state.pregnancyKnown = false;
+            }
             toast(T('date.nightText'), 'ok', '❤');
           });
         }, state.nightDay === state.day, T('date.nightDone'));
@@ -3477,26 +3581,29 @@
           els.body.classList.remove('modal-open');
           updateHint();
           if (res && res.win) {
-            earn(120, T('gym.arena'));
+            const won = Math.max(1, res.wins || 1);
+            const pay = 80 + won * 40;
+            earn(pay, T('gym.arena'));
             if (!state.melee) {
               state.melee = 'bat';
               applyOutfit();
               toast(T('gym.bat'), 'ok', '🏏');
             }
-            toast(T('gym.arenaWin'), 'ok', '🥊');
+            toast(T('gym.arenaWin', { n: won, pay }), 'ok', '🥊');
           } else {
             state.health = Math.max(10, state.health - 10);
             toast(T('gym.arenaLose'), '', '!');
           }
           updateHUD(); save();
         }, {
+          rounds: 3,
           labels: { kicker: T('gym.arenaKicker'), title: T('gym.arenaTitle') },
           looks: {
             alice: Object.assign({}, PLAYER_LOOK),
             enemy: { skin: '#c98f5e', hair: '#241a18', build: 'stocky', coat: '#2a3442', pants: '#1e2530', hatType: 'none', noStar: true }
           }
         });
-      }, state.energy < 10, T('toast.needEnergy'));
+      }, state.pregnancyKnown || state.energy < 10, state.pregnancyKnown ? T('preg.easyOnly') : T('toast.needEnergy'));
     } else if (kind === 'salon') {
       text = T('activity.salonText');
       if (state.salon === 'hired') add(T('activity.salonWork'), () => { hideSheets(); startMakeup('shift'); });
@@ -3696,7 +3803,7 @@
         hideSheets();
         startSideJob({
           mode: 'timing', intro: false, title: T('club.work'), text: T('club.workText'),
-          rounds: 3, payPerHit: 180, energy: 20, time: 90, label: T('club.work'),
+          rounds: 3, payPerHit: 180, energy: 20, time: 90, label: T('club.work'), hard: true,
           onDone: (out) => {
             const add = 12 + (out.hits || 0) * 5;
             state.corruption = clamp((state.corruption || 0) + add, 0, 100);
@@ -3757,6 +3864,63 @@
             hideSheets(); save();
           });
           if (t) text += ' · ' + (I.lang === 'en' ? (t.labelEn || t.label) : t.label);
+        }
+      }
+    } else if (kind === 'child') {
+      const stage = childStage();
+      const name = state.childName || '—';
+      eyebrow = T('activity.child');
+      title = stage === 'baby' ? T('child.cribTitle', { name }) : T('child.roomTitle', { name });
+      text = T('child.status', { n: Math.round(state.childCare), stage: T('child.stage_' + stage), name });
+      const care = (n, time, label, okText) => add(label, () => {
+        state.childCare = clamp(state.childCare + n, 0, 100);
+        addTime(time); updateHUD(); save();
+        toast(okText, 'ok', '❤'); renderActivity('child');
+      });
+      if (stage === 'baby') {
+        add(T('child.feed'), () => {
+          if (!spend(20)) return;
+          state.childCare = clamp(state.childCare + 15, 0, 100);
+          addTime(20); updateHUD(); save();
+          toast(T('child.fed', { name }), 'ok', '🍼'); renderActivity('child');
+        }, state.money < 20, T('toast.noMoney'));
+        care(12, 10, T('child.change'), T('child.changed', { name }));
+        add(T('child.walk'), () => {
+          if (!useEnergy(6)) return;
+          state.childCare = clamp(state.childCare + 20, 0, 100);
+          addTime(30); updateHUD(); save();
+          toast(T('child.walked', { name }), 'ok', '🌳'); renderActivity('child');
+        }, state.energy < 6, T('toast.needEnergy'));
+        care(8, 20, T('child.sleep'), T('child.slept', { name }));
+      } else if (stage === 'teen') {
+        care(12, 20, T('child.talk'), T('child.talked', { name }));
+        add(T('child.homework'), () => {
+          if (!useEnergy(5)) return;
+          state.childCare = clamp(state.childCare + 15, 0, 100);
+          addTime(30); updateHUD(); save();
+          toast(T('child.homeworkDone', { name }), 'ok', '📚'); renderActivity('child');
+        }, state.energy < 5, T('toast.needEnergy'));
+        add(T('child.walkTeen'), () => {
+          if (!useEnergy(8)) return;
+          state.childCare = clamp(state.childCare + 18, 0, 100);
+          addTime(45); updateHUD(); save();
+          toast(T('child.walkedTeen', { name }), 'ok', '🌳'); renderActivity('child');
+        }, state.energy < 8, T('toast.needEnergy'));
+      } else if (stage === 'adult') {
+        care(10, 20, T('child.talk'), T('child.talked', { name }));
+        if (!state.childChoice) {
+          add(T('child.stay'), () => {
+            state.childChoice = 'stay';
+            toast(T('child.stayed', { name }), 'ok', '🏠');
+            hideSheets(); save(); refreshApartment();
+          });
+          add(T('child.moscow'), () => {
+            state.childChoice = 'moscow';
+            toast(T('child.left', { name }), 'ok', '🎓');
+            hideSheets(); save(); refreshApartment();
+          });
+        } else {
+          text += ' · ' + T(state.childChoice === 'stay' ? 'child.choiceStay' : 'child.choiceMoscow', { name });
         }
       }
     } else if (kind === 'sms') {
@@ -4542,6 +4706,7 @@
     else pendingLetter = true;
   }
   function startRobbery(kind) {
+    if (pregnancyLocked()) return;
     if (!hasPistol()) { toast(T('robbery.needGun'), '', '!'); return; }
     if (!window.GAME_ROBBERY) return;
     if (overlay) hideSheets();
@@ -5501,33 +5666,161 @@
     updateHUD(); save();
     if (state.health <= 0) die();
   }
+  function startFaint() {
+    if (fainting || !window.GAME_FAINT || !state.started) return;
+    fainting = true;
+    const lost = state.money <= 0 ? 0 : Math.min(state.money, Math.max(20, Math.round(state.money * 0.15)));
+    overlay = 'faint';
+    els.body.classList.add('modal-open');
+    window.GAME_FAINT.open({
+      look: currentLook(),
+      amount: lost,
+      onDone: () => {
+        fainting = false;
+        overlay = null;
+        els.body.classList.remove('modal-open');
+        state.money = Math.max(0, state.money - lost);
+        state.energy = 30;
+        state.health = Math.max(10, state.health - 8);
+        addTime(120);
+        updateHUD(); save(); updateHint();
+        toast(lost > 0 ? T('faint.toast', { n: lost }) : T('faint.toastZero'), '', '💸');
+      }
+    });
+  }
+  function pregnancyLocked() {
+    if (!state.pregnancyKnown) return false;
+    toast(T('preg.easyOnly'), '', '🤰');
+    return true;
+  }
+  function childStage() {
+    if (!state.baby) return 'none';
+    const d = state.day - state.babyDay;
+    if (d >= 14) return 'adult';
+    if (d >= 7) return 'teen';
+    return 'baby';
+  }
+  function childLook() {
+    return state.childSex === 'girl'
+      ? { skin: '#f0cfb2', hair: '#3a2418', hairStyle: 'long', coat: '#d98aa8', scarf: '#fff0d8', pants: '#33414f', hatType: 'none', build: 'slim', noStar: true }
+      : { skin: '#eec39a', hair: '#241a18', hairStyle: 'short', coat: '#4a6fa5', scarf: '#d9c9a3', pants: '#2f3d4d', hatType: 'none', build: 'slim', noStar: true };
+  }
+  function refreshApartment() {
+    if (state.loc === 'apartment') build('apartment', [Math.floor(player.x / TILE), Math.floor(player.y / TILE)]);
+  }
+  function checkChild() {
+    if (!state.baby) return;
+    const stage = childStage();
+    const seen = stage === 'baby' ? 0 : stage === 'teen' ? 1 : 2;
+    if (seen > state.childStageSeen) {
+      state.childStageSeen = seen;
+      if (stage === 'teen') toast(T('child.grewTeen', { name: state.childName }), 'ok', '🧒');
+      else if (stage === 'adult') toast(T('child.grewAdult', { name: state.childName }), 'ok', '🎓');
+      refreshApartment();
+    }
+    if (state.day > state.childCareDay) {
+      const days = Math.min(7, state.day - state.childCareDay);
+      state.childCareDay = state.day;
+      state.childCare = clamp(state.childCare - 12 * days, 0, 100);
+      if (state.childCare <= 0) toast(T('child.cry', { name: state.childName }), '', '😢');
+      else if (state.childCare < 30) toast(T('child.sad', { name: state.childName, n: Math.round(state.childCare) }), '', '😕');
+    }
+  }
+  function startPregnancyTest() {
+    if (overlay || !window.GAME_PREGNANCY) return;
+    overlay = 'pregnancy';
+    els.body.classList.add('modal-open');
+    window.GAME_PREGNANCY.open({
+      look: currentLook(),
+      onDone: () => {
+        overlay = null;
+        els.body.classList.remove('modal-open');
+        state.pregnancyKnown = true;
+        applyOutfit();
+        updateHUD(); save(); updateHint();
+        toast(T('preg.found'), 'ok', '🤰');
+      }
+    });
+  }
+  function startBirth() {
+    if (overlay || !window.GAME_BIRTH) return;
+    overlay = 'birth';
+    els.body.classList.add('modal-open');
+    window.GAME_BIRTH.open({
+      look: currentLook(),
+      onDone: () => {
+        overlay = null;
+        els.body.classList.remove('modal-open');
+        state.pregnant = false;
+        state.pregnancyKnown = false;
+        state.pregnantDay = 0;
+        state.baby = true;
+        state.babyDay = state.day;
+        state.childSex = Math.random() < 0.5 ? 'boy' : 'girl';
+        state.childName = state.childSex === 'boy'
+          ? ['Тимур', 'Рустам', 'Марат', 'Артём'][Math.floor(Math.random() * 4)]
+          : ['Айгуль', 'Гульназ', 'Алиса', 'Лейла'][Math.floor(Math.random() * 4)];
+        state.childCare = 100;
+        state.childCareDay = state.day;
+        state.childStageSeen = 0;
+        state.childChoice = '';
+        state.romance = clamp((state.romance || 0) + 20, 0, 100);
+        state.health = clamp(state.health + 10, 0, 100);
+        state.energy = Math.max(50, state.energy);
+        applyOutfit();
+        if (state.loc === 'apartment') build('apartment', [Math.floor(player.x / TILE), Math.floor(player.y / TILE)]);
+        updateHUD(); save(); updateHint();
+        toast(T('preg.born'), 'ok', '👶');
+      }
+    });
+  }
+  function checkPregnancy() {
+    if (!state.pregnant || state.inPrison) return;
+    if (!state.pregnancyKnown) {
+      if (state.day >= state.pregnantDay + 2) startPregnancyTest();
+      return;
+    }
+    if (!state.baby && state.day >= state.pregnantDay + 7) startBirth();
+  }
   function die() {
     if (dying) return;
     dying = true;
-    const lost = Math.floor(state.money / 3);
-    state.money -= lost;
-    state.health = 50;
-    state.energy = Math.max(40, state.energy);
-    state.hunger = Math.max(35, state.hunger);
-    state.wanted = 0;
-    if (window.GAME_POLICE) window.GAME_POLICE.clear();
     if (driving) {
       state.carX = car.x; state.carY = car.y; state.carAngle = car.angle;
       driving = false;
       car.speed = 0;
     }
-    updateHUD(); save();
-    toast(T('death.lost', { n: lost }), '', '!');
+    if (dialog.active) closeDialog();
+    hideSheets();
+    els.body.classList.remove('modal-open');
+    overlay = null;
+    const d = load();
+    const good = d && d.started && Number(d.health) > 0;
+    toast(T('death.reload'), '', '☠');
+    AUDIO.sfx('err');
     els.fade.classList.add('on');
     setTimeout(() => {
-      changeLocation('apartment', [11, 10]);
+      if (good) {
+        applySave(d);
+        build(state.loc);
+      } else {
+        state.health = 50;
+        state.energy = Math.max(40, state.energy);
+        state.hunger = Math.max(35, state.hunger);
+        state.wanted = 0;
+        if (window.GAME_POLICE) window.GAME_POLICE.clear();
+        changeLocation('apartment', [11, 10]);
+      }
       dying = false;
+      els.fade.classList.remove('on');
+      updateHUD(); updateHint();
       toast(T('death.wake'), '', '☾');
-    }, 500);
+    }, 900);
   }
 
   /* ------------------------------ доставка ------------------------------ */
   function startCourier(introDone) {
+    if (pregnancyLocked()) return;
     if (state.loc !== 'street') { toast(T('courier.needCity'), '', '!'); return; }
     if (courier) { toast(T('courier.already'), '', '!'); return; }
     if (state.energy < 15) { toast(T('toast.needEnergy'), '', '⚡'); return; }
@@ -5682,11 +5975,14 @@
     if (overlay === 'console' && window.GAME_CONSOLE && window.GAME_CONSOLE.active) window.GAME_CONSOLE.abort();
     if (overlay === 'online' && window.GAME_ONLINE && window.GAME_ONLINE.active) window.GAME_ONLINE.abort();
     if (overlay === 'resist' && window.GAME_RESIST && window.GAME_RESIST.active) window.GAME_RESIST.abort();
+    if (overlay === 'faint' && window.GAME_FAINT && window.GAME_FAINT.active) window.GAME_FAINT.finish();
+    if (overlay === 'pregnancy' && window.GAME_PREGNANCY && window.GAME_PREGNANCY.active) window.GAME_PREGNANCY.finish();
+    if (overlay === 'birth' && window.GAME_BIRTH && window.GAME_BIRTH.active) window.GAME_BIRTH.finish();
     if (overlay === 'ring' && window.GAME_RING && window.GAME_RING.active) window.GAME_RING.abort();
     if (overlay === 'slots' && window.GAME_SLOTS && window.GAME_SLOTS.active) window.GAME_SLOTS.abort();
     if (overlay === 'roach' && window.GAME_ROACH && window.GAME_ROACH.active) { window.GAME_ROACH.abort(); roachBusy = false; }
     if (overlay === 'transit' && window.GAME_TRANSIT && window.GAME_TRANSIT.active) window.GAME_TRANSIT.abort();
-    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen'), document.getElementById('pauseScreen')].forEach(e => { if (e) e.hidden = true; });
+    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('faintScreen'), document.getElementById('pregnancyScreen'), document.getElementById('birthScreen'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen'), document.getElementById('pauseScreen')].forEach(e => { if (e) e.hidden = true; });
     overlay = null; els.body.classList.remove('modal-open');
     AUDIO.sfx('close');
     updateHint();
@@ -5723,8 +6019,8 @@
       add(T('hub.salon'), T('hub.salonDesc'), state.salon === 'hired' ? T('hub.salonShift') : T('hub.salonTrial'), () => { hideSheets(); startMakeup(state.salon === 'hired' ? 'shift' : 'trial'); }, state.energy < (state.salon === 'hired' ? 30 : 15), T('hub.jobEnergy', { n: state.salon === 'hired' ? 30 : 15 }));
       add(T('hub.freelance'), T('hub.freelanceDesc'), T('hub.buy'), () => { hideSheets(); startMakeup('freelance'); }, state.energy < 12, T('hub.jobEnergy', { n: 12 }));
       add(T('hub.photo'), T('hub.photoDesc'), T('hub.start'), () => { hideSheets(); startMakeup('photo'); }, state.clients < 3 || state.energy < 18, state.clients < 3 ? T('hub.photoLocked') : T('hub.jobEnergy', { n: 18 }));
-      add(T('hub.hacker'), T('hub.hackerDesc'), T('sidejob.start'), () => { hideSheets(); startSideJob({ mode: 'sequence', intro: 'hacker', title: T('hub.hacker'), text: T('hub.hackerDesc'), rounds: 1, payPerHit: 900, energy: 20, time: 120, label: T('job.hacker') }); }, state.energy < 20, T('hub.jobEnergy', { n: 20 }));
-      add(T('hub.courier'), T('hub.courierDesc'), T('courier.start'), () => { hideSheets(); startCourier(); }, state.energy < 15 || state.loc !== 'street', state.loc !== 'street' ? T('courier.needCity') : T('hub.jobEnergy', { n: 15 }));
+      add(T('hub.hacker'), T('hub.hackerDesc'), T('sidejob.start'), () => { hideSheets(); startSideJob({ mode: 'sequence', intro: 'hacker', title: T('hub.hacker'), text: T('hub.hackerDesc'), rounds: 1, payPerHit: 900, energy: 20, time: 120, label: T('job.hacker'), hard: true }); }, state.pregnancyKnown || state.energy < 20, state.pregnancyKnown ? T('preg.easyOnly') : T('hub.jobEnergy', { n: 20 }));
+      add(T('hub.courier'), T('hub.courierDesc'), T('courier.start'), () => { hideSheets(); startCourier(); }, state.pregnancyKnown || state.energy < 15 || state.loc !== 'street', state.pregnancyKnown ? T('preg.easyOnly') : state.loc !== 'street' ? T('courier.needCity') : T('hub.jobEnergy', { n: 15 }));
       add(T('hub.cashier'), T('hub.cashierDesc'), state.loc === 'store' ? T('store.cashier') : T('map.guide'), () => {
         hideSheets();
         if (state.loc === 'store') startStoreShift('cashier');
@@ -5734,10 +6030,10 @@
         }
       }, state.energy < 20, state.loc !== 'store' ? T('store.goTo') : T('hub.jobEnergy', { n: 20 }));
       add(T('hub.bar'), T('hub.barDesc'), T('sidejob.start'), () => { hideSheets(); startSideJob({ mode: 'timing', intro: 'bar', title: T('hub.bar'), text: T('hub.barDesc'), rounds: 3, payPerHit: 130, energy: 20, time: 90, label: T('job.bar') }); }, state.energy < 20, T('hub.jobEnergy', { n: 20 }));
-      add(T('hub.mine'), T('hub.mineDesc'), T('activity.startShift'), () => { hideSheets(); startMineShift(); }, state.energy < 35, T('hub.jobEnergy', { n: 35 }));
-      add(T('hub.taxi'), T('hub.taxiDesc'), T('sidejob.start'), () => { hideSheets(); startSideJob({ mode: 'timing', intro: 'taxi', title: T('hub.taxi'), text: T('hub.taxiDesc'), rounds: 3, payPerHit: 160, energy: 20, time: 90, label: T('job.taxi') }); }, !state.driver || state.energy < 20, !state.driver ? T('toast.drivingLocked') : T('hub.jobEnergy', { n: 20 }));
+      add(T('hub.mine'), T('hub.mineDesc'), T('activity.startShift'), () => { hideSheets(); startMineShift(); }, state.pregnancyKnown || state.energy < 35, state.pregnancyKnown ? T('preg.easyOnly') : T('hub.jobEnergy', { n: 35 }));
+      add(T('hub.taxi'), T('hub.taxiDesc'), T('sidejob.start'), () => { hideSheets(); startSideJob({ mode: 'timing', intro: 'taxi', title: T('hub.taxi'), text: T('hub.taxiDesc'), rounds: 3, payPerHit: 160, energy: 20, time: 90, label: T('job.taxi'), hard: true }); }, state.pregnancyKnown || !state.driver || state.energy < 20, state.pregnancyKnown ? T('preg.easyOnly') : !state.driver ? T('toast.drivingLocked') : T('hub.jobEnergy', { n: 20 }));
       add(T('taxi.call'), T('taxi.callDesc'), T('taxi.call'), () => { hideSheets(); openActivity('taxiDest'); }, state.loc !== 'street' || driving || taxi || state.money < TAXI_FARE, state.loc !== 'street' ? T('taxi.needStreet') : state.money < TAXI_FARE ? T('taxi.noMoney') : '');
-      add(T('hub.police'), T('hub.policeDesc'), T('sidejob.start'), () => { hideSheets(); startSideJob({ mode: 'timing', intro: 'police', title: T('hub.police'), text: T('hub.policeDesc'), rounds: 3, payPerHit: 260, energy: 25, time: 120, label: T('job.police') }); }, !state.police || state.energy < 25, !state.police ? T('hub.policeLocked') : T('hub.jobEnergy', { n: 25 }));
+      add(T('hub.police'), T('hub.policeDesc'), T('sidejob.start'), () => { hideSheets(); startSideJob({ mode: 'timing', intro: 'police', title: T('hub.police'), text: T('hub.policeDesc'), rounds: 3, payPerHit: 260, energy: 25, time: 120, label: T('job.police'), hard: true }); }, state.pregnancyKnown || !state.police || state.energy < 25, state.pregnancyKnown ? T('preg.easyOnly') : !state.police ? T('hub.policeLocked') : T('hub.jobEnergy', { n: 25 }));
     } else if (hubTab === 'study') {
       add(T('hub.drivingSchool'), T('hub.drivingSchoolDesc'), state.courseDriving ? T('hub.certDone') : T('hub.buy'), () => {
         if (state.courseDriving) return;
@@ -5765,7 +6061,14 @@
       }, state.police || state.energy < 20, state.police ? T('hub.licenseYes') : T('hub.jobEnergy', { n: 20 }));
     } else {
       add(T('hub.food'), '+35', T('hub.buy'), () => { if (!spend(40)) return; state.hunger = clamp(state.hunger + 35, 0, 100); updateHUD(); save(); toast(T('toast.eat'), 'ok', '✚'); renderHub(); }, state.money < 40);
-      add(T('hub.medicine'), '+30', T('hub.buy'), () => { if (!spend(100)) return; state.health = clamp(state.health + 30, 0, 100); updateHUD(); save(); renderHub(); }, state.money < 100);
+      add(T('hub.medicine'), '+30', T('hub.buy'), () => { if (!spend(100)) return; state.health = clamp(state.health + 30, 0, 100); updateHUD(); save(); toast(T('toast.heal'), 'ok', '✚'); renderHub(); }, state.money < 100);
+      add(T('hub.energyDrink'), '+40', T('hub.buy'), () => {
+        if (!spend(150)) return;
+        state.energy = clamp(state.energy + 40, 0, 100);
+        addTime(10); updateHUD(); save();
+        toast(T('toast.energy', { n: Math.round(state.energy) }), 'ok', '⚡');
+        renderHub();
+      }, state.money < 150 || state.energy >= 100, state.energy >= 100 ? T('hub.fullEnergy') : T('hub.noMoney'));
       add(T('hub.scrap'), '+1', T('hub.buy'), () => { if (!spend(80)) return; state.scrap++; updateHUD(); save(); renderHub(); }, state.money < 80);
       add(T('hub.weapon'), '$1500', state.gun ? T('hub.owned') : T('hub.buy'), () => {
         if (state.gun) return;
@@ -5844,6 +6147,7 @@
     });
   }
   function startSideJob(opts, introDone) {
+    if (opts.hard && pregnancyLocked()) return;
     if (state.energy < (opts.energy || 0)) { toast(T('toast.needEnergy'), '', '⚡'); return; }
     if (!introDone && opts.intro !== false) {
       runJobIntro(opts.intro || 'default', () => startSideJob(opts, true), { title: opts.title, sub: opts.text });
@@ -5893,6 +6197,12 @@
       row(T('journal.health'), Math.round(state.health)) + row(T('journal.money'), '$' + Math.floor(state.money)) +
       row(T('journal.clients'), state.clients) + row(T('journal.days'), state.day) +
       '</div>' +
+      (state.baby || state.pregnancyKnown
+        ? '<h3>' + T('journal.family') + '</h3><p id="journalFamily">' +
+          (state.baby
+            ? T('journal.child', { name: state.childName || '—', stage: T('child.stage_' + childStage()), place: T(state.childChoice === 'moscow' ? 'child.placeMoscow' : 'child.placeHome') })
+            : T('journal.pregnant', { n: Math.max(1, state.day - state.pregnantDay + 1) })) + '</p>'
+        : '') +
       '<h3>' + T('journal.job') + '</h3>' +
       '<p>' + (state.salon === 'hired' ? T('journal.jobSalon') : T('journal.jobNone')) + '</p>' +
       (() => {
@@ -6243,6 +6553,9 @@
     }
     if (code === 'Escape') {
       if (overlay === 'makeup' || overlay === 'sidejob') return;
+      if (overlay === 'faint') { if (window.GAME_FAINT) window.GAME_FAINT.finish(); return; }
+      if (overlay === 'pregnancy') { if (window.GAME_PREGNANCY) window.GAME_PREGNANCY.finish(); return; }
+      if (overlay === 'birth') { if (window.GAME_BIRTH) window.GAME_BIRTH.finish(); return; }
       if (overlay === 'ending') { closeEnding(); return; }
       if (overlay) { hideSheets(); return; }
       if (dialog.active) { advanceDialog(); return; }
@@ -6312,8 +6625,6 @@
     if (!e || !e.detail) return;
     const n = e.detail.amount || 25;
     const name = e.detail.name || 'Robert';
-    state.money += n;
-    updateHUD(); save();
     toast(T('world.giftGot', { name, n }), 'ok', '💸');
   });
   window.addEventListener('worldcoop:questDone', e => {
@@ -6322,6 +6633,14 @@
     state.money += reward;
     updateHUD(); save();
     toast(T('world.questReward', { n: reward }), 'ok', '🎯');
+  });
+  window.addEventListener('worldcoop:wallet', e => {
+    if (!e || !e.detail) return;
+    const money = Math.max(0, Math.round(e.detail.money || 0));
+    if (money !== state.money) {
+      state.money = money;
+      updateHUD(); save();
+    }
   });
   setInterval(() => {
     if (WORLD && WORLD.active) {
@@ -6583,11 +6902,15 @@
     stepPatrons: (dt) => updatePatrons(dt),
     stepOwners: (dt) => { for (let i = 0; i < 200; i++) updateNpcRoutines(dt || 0.05); },
     get combat() { return COMBAT; },
+    get look() { return PLAYER_LOOK; },
+    get props() { return scene ? scene.props : []; },
+    get childStage() { return childStage(); },
     get touchKeys() { return touchKeys; },
     damagePlayer, tryDodge,
     setAttackCooldown: v => { attackCool = Math.max(0, Number(v) || 0); },
     saveToSlot, loadSlotData, renderSlots,
     openTransit, cycleRadio, openActivity, openCourt,
+    saveNow: save,
     get taxi() { return taxi; }, get ambulance() { return ambulance; }, get arrest() { return arrest; },
     giveWeapon: (k, n) => grantWeapon(k, n || 8), cycleWeapon, attack,
     get shots() { return playerShots; }, get weaponDrops() { return weaponDrops; },

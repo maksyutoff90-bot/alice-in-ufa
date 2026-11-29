@@ -12,6 +12,7 @@
   let peer = null, ownChat = null, peerChat = null, chatIndex = 0;
   let ownEmote = null, peerEmote = null;
   let quest = null;
+  let lastSentMoney = null;
   let sendTimer = null, lastSnap = null, joinedAt = 0;
 
   const T = (k, v) => window.UFA_I18N ? window.UFA_I18N.t(k, v) : k;
@@ -28,6 +29,7 @@
     ownChat = null; peerChat = null; chatIndex = 0;
     ownEmote = null; peerEmote = null;
     lastSnap = null;
+    lastSentMoney = null;
     sendTimer = setInterval(sendState, 120);
     window.dispatchEvent(new CustomEvent('worldcoop:enter', { detail: { room } }));
   }
@@ -41,7 +43,7 @@
     }
     ws = null;
     peer = null; ownChat = null; peerChat = null; lastSnap = null;
-    ownEmote = null; peerEmote = null; quest = null;
+    ownEmote = null; peerEmote = null; quest = null; lastSentMoney = null;
     if (!silent) window.dispatchEvent(new CustomEvent('worldcoop:leave'));
   }
 
@@ -55,6 +57,10 @@
   function update(snap) {
     if (!active) return;
     lastSnap = snap;
+    if (snap && snap.money != null && snap.money !== lastSentMoney && ws && ws.readyState === 1) {
+      lastSentMoney = snap.money;
+      try { ws.send(JSON.stringify({ type: 'world_money', money: Math.max(0, Math.round(snap.money)) })); } catch (e) { /* ignore */ }
+    }
   }
 
   function sendState() {
@@ -142,6 +148,12 @@
     const reward = Math.max(0, Math.round(Number(m.reward) || 0));
     window.dispatchEvent(new CustomEvent('worldcoop:questDone', { detail: { stage: Number(m.stage) || 0, reward } }));
   }
+  function onWallet(m) {
+    if (!active || !m) return;
+    const money = Math.max(0, Math.round(Number(m.money) || 0));
+    lastSentMoney = money;
+    window.dispatchEvent(new CustomEvent('worldcoop:wallet', { detail: { money } }));
+  }
 
   function chat() {
     if (!active || !ws || ws.readyState !== 1) return false;
@@ -157,7 +169,7 @@
   function peerLook() { return ownRole === 'p2' ? ALICE : ROBERT; }
 
   window.GAME_WORLDCOOP = {
-    attach, detach, leaveWorld, update, tick, chat, emote, gift, onState, onChat, onEmote, onGift, onQuest, onQuestDone,
+    attach, detach, leaveWorld, update, tick, chat, emote, gift, onState, onChat, onEmote, onGift, onQuest, onQuestDone, onWallet,
     lookForPeer, peerLook, selfLook,
     get active() { return active; },
     get peer() { return peer; },

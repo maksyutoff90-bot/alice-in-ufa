@@ -9,6 +9,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const nodemailer = require('nodemailer');
 
@@ -47,6 +48,47 @@ function loadEnv() {
       if (!(m[1] in process.env)) process.env[m[1]] = v;
     }
   } catch (e) { /* ignore */ }
+}
+
+/* ------------------------------ аккаунты ------------------------------ */
+const ACCOUNTS_FILE = path.join(ROOT, 'accounts.json');
+let accounts = {};
+const sessions = new Map();
+try {
+  if (fs.existsSync(ACCOUNTS_FILE)) accounts = JSON.parse(fs.readFileSync(ACCOUNTS_FILE, 'utf8')) || {};
+} catch (e) { accounts = {}; }
+function saveAccounts() {
+  try { fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accounts, null, 2)); } catch (e) { /* ignore */ }
+}
+function accountCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  do {
+    s = '';
+    for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  } while (accounts[s]);
+  return s;
+}
+function hashPassword(pass, salt) {
+  return crypto.scryptSync(String(pass), salt, 64).toString('hex');
+}
+function checkPassword(acc, pass) {
+  if (!acc || !acc.salt || !acc.hash) return false;
+  const h = Buffer.from(hashPassword(pass, acc.salt), 'hex');
+  const stored = Buffer.from(acc.hash, 'hex');
+  return h.length === stored.length && crypto.timingSafeEqual(h, stored);
+}
+function makeSession(code) {
+  const token = crypto.randomBytes(18).toString('hex');
+  sessions.set(token, code);
+  return token;
+}
+function accountByToken(token) {
+  const code = sessions.get(String(token || ''));
+  return code && accounts[code] ? accounts[code] : null;
+}
+function publicAccount(acc) {
+  return { code: acc.code, name: acc.name, friends: (acc.friends || []).map(c => accounts[c] ? { code: c, name: accounts[c].name } : { code: c, name: '' }) };
 }
 
 const MIME = {
@@ -89,6 +131,66 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/health') {
     json(res, 200, { ok: true, smtp: !!getTransport(), allowedEmail: ALLOWED_EMAIL });
+    return;
+  }
+
+  if (url.pathname === '/api/register' && req.method === 'POST') {
+    try {
+      const body = JSON.parse(await readBody(req) || '{}');
+      const name = String(body.name || '').trim().slice(0, 20);
+      const pass = String(body.password || '');
+      if (name.length < 2) return json(res, 400, { ok: false, error: 'bad_name' });
+      if (pass.length < 4 || pass.length > 64) return json(res, 400, { ok: false, error: 'bad_password' });
+      const code = accountCode();
+      const salt = crypto.randomBytes(12).toString('hex');
+      accounts[code] = { code, name, salt, hash: hashPassword(pass, salt), friends: [], createdAt: Date.now() };
+      saveAccounts();
+      const token = makeSession(code);
+      json(res, 200, { ok: true, code, name, token });
+    } catch (e) { json(res, 500, { ok: false, error: String(e) }); }
+    return;
+  }
+  if (url.pathname === '/api/login' && req.method === 'POST') {
+    try {
+      const body = JSON.parse(await readBody(req) || '{}');
+      const code = String(body.code || '').trim().toUpperCase();
+      const acc = accounts[code];
+      if (!acc || !checkPassword(acc, body.password)) return json(res, 401, { ok: false, error: 'bad_login' });
+      const token = makeSession(code);
+      json(res, 200, { ok: true, code: acc.code, name: acc.name, token, friends: publicAccount(acc).friends });
+    } catch (e) { json(res, 500, { ok: false, error: String(e) }); }
+    return;
+  }
+  if (url.pathname === '/api/logout' && req.method === 'POST') {
+    try {
+      const body = JSON.parse(await readBody(req) || '{}');
+      sessions.delete(String(body.token || ''));
+      json(res, 200, { ok: true });
+    } catch (e) { json(res, 500, { ok: false, error: String(e) }); }
+    return;
+  }
+  if (url.pathname === '/api/friends' && req.method === 'GET') {
+    const acc = accountByToken(url.searchParams.get('token'));
+    if (!acc) return json(res, 401, { ok: false, error: 'bad_token' });
+    json(res, 200, { ok: true, friends: publicAccount(acc).friends });
+    return;
+  }
+  if ((url.pathname === '/api/friends/add' || url.pathname === '/api/friends/remove') && req.method === 'POST') {
+    try {
+      const body = JSON.parse(await readBody(req) || '{}');
+      const acc = accountByToken(body.token);
+      if (!acc) return json(res, 401, { ok: false, error: 'bad_token' });
+      const target = String(body.code || '').trim().toUpperCase();
+      if (!accounts[target] || target === acc.code) return json(res, 400, { ok: false, error: 'bad_friend' });
+      acc.friends = acc.friends || [];
+      if (url.pathname.endsWith('/add')) {
+        if (!acc.friends.includes(target)) acc.friends.push(target);
+      } else {
+        acc.friends = acc.friends.filter(c => c !== target);
+      }
+      saveAccounts();
+      json(res, 200, { ok: true, friends: publicAccount(acc).friends });
+    } catch (e) { json(res, 500, { ok: false, error: String(e) }); }
     return;
   }
 
@@ -150,7 +252,7 @@ function newPlayer(x, y) { return { x, y, vy: 0, onGround: true, dir: 'right', f
 function makeRoom(kind) {
   return {
     code: code(), kind: kind === 'world' ? 'world' : 'game', players: [], started: false, tick: null,
-    state: null, world: {}, worldQuest: { stage: 0, walk: 0 }, questTick: 0,
+    state: null, world: {}, worldQuest: { stage: 0, walk: 0 }, questTick: 0, worldMoney: null,
     inputs: { p1: { left: false, right: false }, p2: { left: false, right: false } },
     createdAt: Date.now()
   };
@@ -272,6 +374,7 @@ wss.on('connection', ws => {
         send(ws, { type: 'world_state', role: 'p1', state: room.world.p1 });
       }
       if (room.kind === 'world') send(ws, questPayload(room));
+      if (room.kind === 'world' && room.worldMoney != null) send(ws, { type: 'world_wallet', money: room.worldMoney });
       return;
     }
     if (m.type === 'rejoin') {
@@ -292,6 +395,7 @@ wss.on('connection', ws => {
           }
         }
         send(ws, questPayload(room));
+        if (room.worldMoney != null) send(ws, { type: 'world_wallet', money: room.worldMoney });
       }
       return;
     }
@@ -331,6 +435,10 @@ wss.on('connection', ws => {
         const partnerRole = player.role === 'p1' ? 'p2' : 'p1';
         const partner = room.world[partnerRole];
         room.world[player.role] = clean;
+        if (room.worldMoney == null && player.role === 'p1') {
+          room.worldMoney = clean.money;
+          broadcast(room, { type: 'world_wallet', money: room.worldMoney });
+        }
         if (prev && partner && prev.loc === clean.loc && partner.loc === clean.loc) {
           const move = Math.hypot(clean.x - prev.x, clean.y - prev.y);
           if (move > 0.5 && move < 60 && Math.hypot(clean.x - partner.x, clean.y - partner.y) < 190) {
@@ -368,6 +476,12 @@ wss.on('connection', ws => {
         if (amount > 0) {
           for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_gift', role: player.role, name: player.name, amount });
         }
+        return;
+      }
+      if (m.type === 'world_money') {
+        if (room.worldMoney == null && player.role === 'p2') return;
+        room.worldMoney = Math.max(0, Math.min(999999, Math.round(Number(m.money) || 0)));
+        broadcast(room, { type: 'world_wallet', money: room.worldMoney });
         return;
       }
       if (m.type === 'leave') { removePlayer(ws); return; }

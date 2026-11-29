@@ -2156,6 +2156,15 @@ body.in-dialogue #hudBar .hbtn{opacity:.35;pointer-events:none}
 .ring-controls{display:flex;gap:8px;justify-content:center;padding:8px 14px 14px;flex-wrap:wrap}
 .ring-controls .btn{min-width:70px}
 .ring-controls .btn.pressed{background:#7fe0a0;color:#0b1014;border-color:#7fe0a0}
+.faint-overlay{z-index:94;background:rgba(2,4,8,.9);display:flex;align-items:center;justify-content:center;padding:12px}
+.faint-card{width:min(760px,100%);background:#141013;border:2px solid #6a3a3a;box-shadow:0 0 0 3px #05080c,0 30px 80px rgba(0,0,0,.8)}
+.faint-head{padding:10px 14px;border-bottom:1px solid #3a2a2a}
+.faint-head h2{margin:0;font-family:var(--font-pixel);font-size:24px;color:#ffb0a0}
+#faintCanvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:#0b0910}
+#pregnancyCanvas,#birthCanvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:#0b0910}
+.faint-info{padding:10px 14px 14px;text-align:center}
+.faint-info p{margin:0 0 10px;font:600 12px var(--font-ui);color:#ffd9cf;line-height:1.5}
+.faint-info .btn{min-width:130px}
 
 /* ---------- КОНСОЛЬ ---------- */
 .console-overlay{z-index:87;background:rgba(3,6,10,.94);display:flex;align-items:center;justify-content:center;padding:12px}
@@ -2205,6 +2214,14 @@ body.in-dialogue #hudBar .hbtn{opacity:.35;pointer-events:none}
 .friend-row{display:flex;align-items:center;justify-content:space-between;gap:6px;font:600 10px var(--font-ui);color:var(--cream-dim);padding:2px 0}
 .friend-row b{color:#9fd8ff}
 .friend-row button{padding:2px 7px;font-size:9px}
+.online-account{margin:0 0 10px;padding:6px 8px;border:1px dashed var(--line-soft);background:rgba(255,255,255,.02)}
+.online-account-head{display:flex;align-items:center;gap:8px;font:700 9px var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.online-account-head b{font-family:var(--font-pixel);font-size:12px;letter-spacing:.08em;color:#ffd98a}
+.online-account-head .btn{margin-left:auto;padding:3px 7px;font-size:9px}
+.acc-row{display:flex;gap:4px;margin-top:6px}
+.acc-row input{flex:1 1 0;min-width:0;background:#081019;border:1px solid var(--line-soft);color:var(--cream);padding:4px 6px;font:600 11px var(--font-ui);outline:none}
+.acc-row input#accCode{text-transform:uppercase;letter-spacing:.08em}
+.acc-row .btn{flex:0 0 auto;padding:4px 8px;font-size:9px}
 
 /* ---------- настройки джойстика ---------- */
 :root{--joy-size:104px;--joy-alpha:1}

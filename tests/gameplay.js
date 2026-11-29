@@ -88,6 +88,111 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     };
   });
 
+  // faint when energy hits zero -> robbed
+  await page.evaluate(() => __UFA.changeLocation('apartment', [11, 10]));
+  await sleep(700);
+  results.faintStart = await page.evaluate(() => {
+    __UFA.state.money = 1000;
+    __UFA.state.energy = 0;
+    return true;
+  });
+  await sleep(1000);
+  results.faintOpen = await page.evaluate(() => ({
+    open: !document.getElementById('faintScreen').hidden,
+    title: document.getElementById('faintTitle').textContent,
+    button: !document.getElementById('faintDone').hidden
+  }));
+  await sleep(600);
+  await page.evaluate(() => document.getElementById('faintDone').click());
+  await sleep(500);
+  results.faintAfter = await page.evaluate(() => ({
+    open: !document.getElementById('faintScreen').hidden,
+    money: __UFA.state.money,
+    energy: Math.round(__UFA.state.energy),
+    health: Math.round(__UFA.state.health)
+  }));
+  if (!results.faintOpen.open) throw new Error('faint scene did not open');
+  if (results.faintAfter.money !== 850) throw new Error('faint robbery money mismatch: ' + results.faintAfter.money);
+  if (results.faintAfter.energy !== 30) throw new Error('faint did not restore energy: ' + results.faintAfter.energy);
+
+  // death reloads the last save
+  results.deathStart = await page.evaluate(() => {
+    __UFA.state.money = 123;
+    __UFA.saveNow();
+    __UFA.state.money = 999;
+    __UFA.state.hunger = 0;
+    __UFA.state.health = 0.01;
+    __UFA.state.energy = 80;
+    return { saved: 123, live: __UFA.state.money };
+  });
+  await sleep(2600);
+  results.deathAfter = await page.evaluate(() => ({
+    money: __UFA.state.money,
+    health: Math.round(__UFA.state.health),
+    hunger: Math.round(__UFA.state.hunger),
+    loc: __UFA.state.loc
+  }));
+  if (results.deathAfter.money !== 123) throw new Error('death did not reload the save: ' + JSON.stringify(results.deathAfter));
+
+  // pregnancy: toilet test scene, belly, birth and growing child
+  await page.evaluate(() => {
+    __UFA.state.pregnant = true;
+    __UFA.state.pregnancyKnown = false;
+    __UFA.state.pregnantDay = __UFA.state.day - 3;
+    __UFA.state.baby = false;
+  });
+  await sleep(1200);
+  results.pregTest = await page.evaluate(() => ({
+    open: !document.getElementById('pregnancyScreen').hidden,
+    title: document.getElementById('pregnancyTitle').textContent
+  }));
+  await sleep(900);
+  await page.evaluate(() => document.getElementById('pregnancyDone').click());
+  await sleep(500);
+  results.pregKnown = await page.evaluate(() => ({
+    known: __UFA.state.pregnancyKnown,
+    belly: !!__UFA.look.pregnant
+  }));
+  if (!results.pregTest.open) throw new Error('pregnancy test scene did not open');
+  if (!results.pregKnown.known || !results.pregKnown.belly) throw new Error('pregnancy was not confirmed: ' + JSON.stringify(results.pregKnown));
+
+  await page.evaluate(() => { __UFA.state.pregnantDay = __UFA.state.day - 8; });
+  await sleep(900);
+  results.birthOpen = await page.evaluate(() => !document.getElementById('birthScreen').hidden);
+  await sleep(4200);
+  await page.evaluate(() => document.getElementById('birthDone').click());
+  await sleep(600);
+  results.born = await page.evaluate(() => ({
+    baby: __UFA.state.baby,
+    pregnant: __UFA.state.pregnant,
+    sex: __UFA.state.childSex,
+    name: __UFA.state.childName,
+    care: Math.round(__UFA.state.childCare),
+    crib: __UFA.props.some(p => p.type === 'crib'),
+    belly: !!__UFA.look.pregnant
+  }));
+  if (!results.birthOpen) throw new Error('birth scene did not open');
+  if (!results.born.baby || results.born.pregnant || !['boy', 'girl'].includes(results.born.sex) || !results.born.crib) {
+    throw new Error('birth result is wrong: ' + JSON.stringify(results.born));
+  }
+  if (results.born.belly) throw new Error('belly should be gone after birth');
+
+  // child grows to adult and makes a choice
+  await page.evaluate(() => { __UFA.state.babyDay = __UFA.state.day - 15; __UFA.state.childStageSeen = 0; });
+  await sleep(800);
+  results.childAdult = await page.evaluate(() => ({ stage: __UFA.childStage, care: Math.round(__UFA.state.childCare) }));
+  await page.evaluate(() => __UFA.openActivity('child'));
+  await sleep(500);
+  results.childMenu = await page.evaluate(() => [...document.querySelectorAll('#activityActions button')].map(b => b.textContent));
+  await page.evaluate(() => {
+    const b = [...document.querySelectorAll('#activityActions button')].find(x => /остаётся|stay/i.test(x.textContent));
+    if (b) b.click();
+  });
+  await sleep(500);
+  results.childChoice = await page.evaluate(() => __UFA.state.childChoice);
+  if (results.childAdult.stage !== 'adult') throw new Error('child did not grow: ' + results.childAdult.stage);
+  if (results.childChoice !== 'stay') throw new Error('child decision failed: ' + results.childChoice);
+
   // saves + fullscreen
   results.saveSlot = await page.evaluate(() => {
     const ok = __UFA.saveToSlot(1);

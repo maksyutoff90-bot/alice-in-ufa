@@ -114,12 +114,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const clockSync = await d.evaluate(() => ({ time: Math.round(__UFA.state.time), weather: __UFA.state.weather }));
   if (Math.abs(clockSync.time - 720) > 8) throw new Error('time was not synced: ' + clockSync.time);
   if (clockSync.weather !== 'rain') throw new Error('weather was not synced: ' + clockSync.weather);
+  await c.evaluate(() => { __UFA.state.money = 777; });
+  await sleep(700);
+  const walletShared = await d.evaluate(() => __UFA.state.money);
+  if (walletShared !== 777) throw new Error('shared wallet was not synced: ' + walletShared);
   await c.evaluate(() => { __UFA.state.money = 1000; });
   await d.evaluate(() => { __UFA.state.money = 1000; });
   await c.keyboard.press('KeyG');
   await sleep(500);
   const gift = await d.evaluate(() => __UFA.state.money);
-  if (gift !== 1025) throw new Error('gift was not received: ' + gift);
+  if (gift !== 975) throw new Error('shared wallet gift failed: ' + gift);
   await c.evaluate(() => __UFA.setPos(800, 800));
   await sleep(900);
   const peerSeen = await d.evaluate(() => {
@@ -149,6 +153,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const worldBack = await d.evaluate(() => ({ active: !!(window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active) }));
   if (!worldBack.active) throw new Error('world co-op did not resume after rejoin');
 
-  console.log(JSON.stringify({ code, stateA, stateB, worldCode, worldReady, friendsD, worldOnA, peerSeen, peerEmote, clockSync, gift, questState, rejoinVisible, rejoined, worldBack, errors }, null, 2));
+  console.log(JSON.stringify({ code, stateA, stateB, worldCode, worldReady, friendsD, worldOnA, peerSeen, peerEmote, clockSync, walletShared, gift, questState, rejoinVisible, rejoined, worldBack, errors }, null, 2));
   await browser.close();
 })().catch(e => { console.error('COOP FAIL:', e.message); process.exit(1); });

@@ -329,6 +329,42 @@
     </section>
   </div>
 
+  <!-- ОБМОРОК И КРАЖА -->
+  <div id="faintScreen" class="overlay faint-overlay" hidden>
+    <section class="faint-card">
+      <header class="faint-head"><div><p class="eyebrow" id="faintKicker">УФА · НОЧЬ</p><h2 id="faintTitle">Ты вырубилась</h2></div></header>
+      <canvas id="faintCanvas" width="480" height="270"></canvas>
+      <div class="faint-info">
+        <p id="faintText">Пока ты лежала без сознания, кто-то вытащил деньги из кармана.</p>
+        <button class="btn primary" type="button" id="faintDone" hidden>Очнуться</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- ТЕСТ НА БЕРЕМЕННОСТЬ -->
+  <div id="pregnancyScreen" class="overlay faint-overlay" hidden>
+    <section class="faint-card">
+      <header class="faint-head"><div><p class="eyebrow" id="pregnancyKicker">КВАРТИРА · ВАННАЯ</p><h2 id="pregnancyTitle">Две полоски</h2></div></header>
+      <canvas id="pregnancyCanvas" width="480" height="270"></canvas>
+      <div class="faint-info">
+        <p id="pregnancyText">Тест на беременность показал две полоски. Ты беременна.</p>
+        <button class="btn primary" type="button" id="pregnancyDone" hidden>Выйти</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- РОДЫ -->
+  <div id="birthScreen" class="overlay faint-overlay" hidden>
+    <section class="faint-card">
+      <header class="faint-head"><div><p class="eyebrow" id="birthKicker">РОДДОМ</p><h2 id="birthTitle">Рождение</h2></div></header>
+      <canvas id="birthCanvas" width="480" height="270"></canvas>
+      <div class="faint-info">
+        <p id="birthText">Роберт держит тебя за руку. Врач достаёт ребёнка — и вы обнимаетесь втроём.</p>
+        <button class="btn primary" type="button" id="birthDone" hidden>Обняться</button>
+      </div>
+    </section>
+  </div>
+
   <!-- СОПРОТИВЛЕНИЕ -->
   <div id="resistScreen" class="overlay resist-overlay" hidden>
     <section class="resist-card">
@@ -436,6 +472,14 @@
                     <div class="online-rooms">
             <div class="online-rooms-head"><span>Открытые комнаты</span><button class="btn small ghost" type="button" id="onlineRefresh">Обновить</button></div>
             <div class="online-rooms-list" id="onlineRooms"></div>
+          </div>
+          <div class="online-account" id="accountBlock">
+            <div class="online-account-head"><span>Аккаунт</span><b id="accWho" hidden></b><button class="btn small ghost" type="button" id="accLogout" hidden>Выйти</button></div>
+            <div id="accountForms">
+              <div class="acc-row"><input id="accCode" maxlength="12" placeholder="Код" autocomplete="off"><input id="accPass" type="password" maxlength="64" placeholder="Пароль" autocomplete="current-password"></div>
+              <div class="acc-row"><input id="accName" maxlength="20" placeholder="Имя (для регистрации)" autocomplete="nickname"><button class="btn small ghost" type="button" id="accLogin">Войти</button><button class="btn small ghost" type="button" id="accRegister">Создать</button></div>
+              <p class="vol-hint" id="accStatus"></p>
+            </div>
           </div>
           <div class="online-friends">
             <div class="online-friends-head"><span>Друзья</span><b id="onlineMyCode">------</b><button class="btn small ghost" type="button" id="onlineCopyCode">Копировать</button></div>
@@ -621,6 +665,9 @@
 <script src="js/combat.js"></script>
 <script src="js/resist.js"></script>
 <script src="js/ring.js"></script>
+<script src="js/faint.js"></script>
+<script src="js/pregnancy.js"></script>
+<script src="js/birth.js"></script>
 <script src="js/console.js"></script>
 <script src="js/online.js"></script>
 <script src="js/worldcoop.js"></script>

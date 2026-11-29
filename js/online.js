@@ -26,6 +26,16 @@
   const friendAddBtn = document.getElementById('friendAdd');
   const friendListEl = document.getElementById('friendList');
   const roomsHead = document.querySelector('.online-rooms-head span');
+  const accCodeEl = document.getElementById('accCode');
+  const accPassEl = document.getElementById('accPass');
+  const accNameEl = document.getElementById('accName');
+  const accLoginBtn = document.getElementById('accLogin');
+  const accRegisterBtn = document.getElementById('accRegister');
+  const accLogoutBtn = document.getElementById('accLogout');
+  const accStatusEl = document.getElementById('accStatus');
+  const accWhoEl = document.getElementById('accWho');
+  const accountForms = document.getElementById('accountForms');
+  const accountBlock = document.getElementById('accountBlock');
   const hintEl = document.getElementById('onlineHint');
   const lobbyEl = document.getElementById('onlineLobby');
   const gameWrap = document.getElementById('onlineGameWrap');
@@ -116,7 +126,12 @@
       noFriends: 'Пока нет друзей. Добавь код партнёра.',
       offline: 'офлайн',
       copyCode: 'Копировать',
-      onlineWord: 'в сети'
+      onlineWord: 'в сети',
+      accLogged: 'Вы вошли в аккаунт.',
+      accBadLogin: 'Неверный код или пароль.',
+      accRegistered: 'Аккаунт создан.',
+      accOffline: 'Сервер аккаунтов недоступен.',
+      accNeedName: 'Введите имя и пароль (от 4 символов).'
     },
     en: {
       connecting: 'Connecting…',
@@ -188,7 +203,12 @@
       noFriends: 'No friends yet. Add your partner’s code.',
       offline: 'offline',
       copyCode: 'Copy',
-      onlineWord: 'online'
+      onlineWord: 'online',
+      accLogged: 'Signed in.',
+      accBadLogin: 'Wrong code or password.',
+      accRegistered: 'Account created.',
+      accOffline: 'Account server is unavailable.',
+      accNeedName: 'Enter a name and a password (4+ chars).'
     }
   };
   const L = () => STR[window.UFA_I18N && window.UFA_I18N.lang === 'en' ? 'en' : 'ru'];
@@ -201,6 +221,14 @@
   try { recent = JSON.parse(localStorage.getItem(RECENT_KEY) || 'null'); } catch (e) { recent = null; }
   const PROFILE_KEY = 'alice-ufa-profile';
   const FRIENDS_KEY = 'alice-ufa-friends';
+  const ACCOUNT_KEY = 'alice-ufa-account';
+  let account = null;
+  try { account = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null'); } catch (e) { account = null; }
+  let accountFriends = [];
+  if (account && account.code) {
+    profile.code = account.code;
+    profile.name = account.name || profile.name;
+  }
   function makePlayerCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let s = '';
@@ -220,6 +248,52 @@
     try { localStorage.setItem(FRIENDS_KEY, JSON.stringify(friends)); } catch (e) { /* ignore */ }
     renderFriends();
   }
+  function setAccStatus(text, bad) {
+    if (!accStatusEl) return;
+    accStatusEl.textContent = text || '';
+    accStatusEl.style.color = bad ? '#ff9a8a' : '';
+  }
+  function renderAccount() {
+    const logged = !!account;
+    if (accWhoEl) {
+      accWhoEl.hidden = !logged;
+      if (logged) accWhoEl.textContent = (account.name || '') + ' · ' + account.code;
+    }
+    if (accLogoutBtn) accLogoutBtn.hidden = !logged;
+    if (accountForms) accountForms.hidden = logged;
+    if (logged && myCodeEl) myCodeEl.textContent = account.code;
+  }
+  function useAccount(a) {
+    account = { token: a.token, code: a.code, name: a.name };
+    try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch (e) { /* ignore */ }
+    accountFriends = Array.isArray(a.friends) ? a.friends : [];
+    profile.code = a.code;
+    profile.name = a.name || profile.name;
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) { /* ignore */ }
+    if (nameEl) nameEl.value = a.name || nameEl.value;
+    renderAccount();
+    setAccStatus(L().accLogged, false);
+    renderFriends();
+    fetchAccountFriends();
+  }
+  async function accountApi(path, body) {
+    const res = await fetch(base() + path, {
+      method: body ? 'POST' : 'GET',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined
+    });
+    return await res.json().catch(() => ({}));
+  }
+  async function fetchAccountFriends() {
+    if (!account) return;
+    try {
+      const data = await accountApi('/api/friends?token=' + encodeURIComponent(account.token));
+      if (data && data.ok && Array.isArray(data.friends)) {
+        accountFriends = data.friends;
+        renderFriends();
+      }
+    } catch (e) { /* ignore */ }
+  }
   function addFriend(code, name) {
     const c = String(code || '').trim().toUpperCase();
     if (!c) return;
@@ -228,17 +302,28 @@
     else if (name) friends[i].name = name;
     saveFriends();
   }
+  function rememberPartner(code, name) {
+    if (account) {
+      accountApi('/api/friends/add', { token: account.token, code }).then(data => {
+        if (data && data.ok && Array.isArray(data.friends)) {
+          accountFriends = data.friends;
+          renderFriends();
+        }
+      }).catch(() => {});
+    } else addFriend(code, name);
+  }
   function renderFriends() {
     if (!friendListEl) return;
     friendListEl.innerHTML = '';
-    if (!friends.length) {
+    const src = account ? accountFriends : friends;
+    if (!src.length) {
       const p = document.createElement('div');
       p.className = 'room-empty';
       p.textContent = L().noFriends;
       friendListEl.appendChild(p);
       return;
     }
-    for (const f of friends) {
+    for (const f of src) {
       const online = lastRooms.find(r => r.hostCode === f.code);
       const row = document.createElement('div');
       row.className = 'friend-row';
@@ -369,6 +454,8 @@
     }
     if (myCodeEl) myCodeEl.textContent = profile.code;
     renderFriends();
+    renderAccount();
+    if (account) fetchAccountFriends();
     serverEl.textContent = base();
     setStatus(L().connecting);
     lobbyEl.hidden = false; gameWrap.hidden = true; overEl.hidden = true;
@@ -380,6 +467,9 @@
       if (worldEnterBtn) worldEnterBtn.hidden = true;
       hintEl.textContent = L().pagesBlocked;
       serverEl.textContent = 'npm start';
+      if (accountForms) accountForms.hidden = true;
+      if (accountBlock) accountBlock.hidden = true;
+      setAccStatus(L().pagesBlocked, true);
       return;
     }
     connect();
@@ -437,7 +527,7 @@
         peerReady = true;
         if (Array.isArray(m.players)) {
           for (const p of m.players) {
-            if (p && p.code && p.code !== profile.code) addFriend(p.code, p.name);
+            if (p && p.code && p.code !== profile.code) rememberPartner(p.code, p.name);
           }
         }
         if (roomMode === 'world' && worldEnterBtn) worldEnterBtn.hidden = false;
@@ -467,6 +557,10 @@
       }
       if (m.type === 'world_quest_done') {
         if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onQuestDone(m);
+        return;
+      }
+      if (m.type === 'world_wallet') {
+        if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onWallet(m);
         return;
       }
       if (m.type === 'started') {
@@ -635,12 +729,53 @@
   if (friendAddBtn) friendAddBtn.addEventListener('click', () => {
     const code = friendCodeInput ? friendCodeInput.value.trim().toUpperCase() : '';
     if (!code) return;
-    addFriend(code, '');
+    if (account) {
+      accountApi('/api/friends/add', { token: account.token, code }).then(data => {
+        if (data && data.ok && Array.isArray(data.friends)) {
+          accountFriends = data.friends;
+          renderFriends();
+          setAccStatus(L().accLogged, false);
+        } else setAccStatus(L().accBadLogin, true);
+      }).catch(() => setAccStatus(L().accOffline, true));
+    } else {
+      addFriend(code, '');
+    }
     if (friendCodeInput) friendCodeInput.value = '';
     if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('ok');
   });
   if (copyCodeBtn) copyCodeBtn.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(profile.code); setStatus(profile.code); } catch (e) { setStatus(profile.code); }
+  });
+  if (accLoginBtn) accLoginBtn.addEventListener('click', async () => {
+    const code = (accCodeEl && accCodeEl.value || '').trim().toUpperCase();
+    const pass = accPassEl ? accPassEl.value : '';
+    if (!code || !pass) return setAccStatus(L().accBadLogin, true);
+    try {
+      const data = await accountApi('/api/login', { code, password: pass });
+      if (data && data.ok) useAccount(data);
+      else setAccStatus(L().accBadLogin, true);
+    } catch (e) { setAccStatus(L().accOffline, true); }
+  });
+  if (accRegisterBtn) accRegisterBtn.addEventListener('click', async () => {
+    const name = (accNameEl && accNameEl.value || '').trim();
+    const pass = accPassEl ? accPassEl.value : '';
+    if (name.length < 2 || pass.length < 4) return setAccStatus(L().accNeedName, true);
+    try {
+      const data = await accountApi('/api/register', { name, password: pass });
+      if (data && data.ok) { useAccount(data); setAccStatus(L().accRegistered, false); }
+      else setAccStatus(L().accBadLogin, true);
+    } catch (e) { setAccStatus(L().accOffline, true); }
+  });
+  if (accLogoutBtn) accLogoutBtn.addEventListener('click', async () => {
+    if (account) {
+      try { await accountApi('/api/logout', { token: account.token }); } catch (e) { /* ignore */ }
+    }
+    account = null;
+    accountFriends = [];
+    try { localStorage.removeItem(ACCOUNT_KEY); } catch (e) { /* ignore */ }
+    renderAccount();
+    renderFriends();
+    setAccStatus('', false);
   });
   if (rejoinBtn) rejoinBtn.addEventListener('click', () => {
     if (!recent) return;
