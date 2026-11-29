@@ -718,6 +718,11 @@
 
       'map.eyebrow': 'УФА · КАРТА',
       'map.title': 'Куда пойти?',
+      'map.fAll': 'Всё',
+      'map.fWork': 'Работа',
+      'map.fFood': 'Еда',
+      'map.fShop': 'Магазины',
+      'map.fFun': 'Отдых',
       'map.hint': 'Выбери точку — маршрут появится на радаре.',
       'map.here': 'ТЫ ЗДЕСЬ',
       'map.go': 'ПЕРЕЙТИ',
@@ -1566,6 +1571,11 @@
 
       'map.eyebrow': 'UFA · MAP',
       'map.title': 'Where to go?',
+      'map.fAll': 'All',
+      'map.fWork': 'Work',
+      'map.fFood': 'Food',
+      'map.fShop': 'Shops',
+      'map.fFun': 'Leisure',
       'map.hint': 'Pick a point — the route appears on your radar.',
       'map.here': 'YOU ARE HERE',
       'map.go': 'GO',

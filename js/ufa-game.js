@@ -110,6 +110,7 @@
   let postShift = null;
   let navPulse = 0;
   let lastDistrict = '';
+  let mapFilter = 'all';
   let storyGoalNotified = false;
   let robertAI = null;
   let catAI = null;
@@ -5138,6 +5139,24 @@
     els.mapSvg.innerHTML = svg;
 
     els.mapList.innerHTML = '';
+    const FILTERS = [
+      { id: 'all', key: 'map.fAll' },
+      { id: 'work', key: 'map.fWork' },
+      { id: 'food', key: 'map.fFood' },
+      { id: 'shop', key: 'map.fShop' },
+      { id: 'fun', key: 'map.fFun' }
+    ];
+    const chips = document.createElement('div');
+    chips.className = 'map-filters';
+    for (const f of FILTERS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'map-chip' + (mapFilter === f.id ? ' active' : '');
+      b.textContent = T(f.key);
+      b.addEventListener('click', () => { mapFilter = f.id; renderMap(); });
+      chips.appendChild(b);
+    }
+    els.mapList.appendChild(chips);
     if (state.wanted > 0 && window.GAME_POLICE && window.GAME_POLICE.active) {
       const info = window.GAME_POLICE.closestUnit(player.x, player.y);
       const dist = info ? Math.round(info.dist / TILE * 4) : 0;
@@ -5161,7 +5180,18 @@
       reset.addEventListener('click', () => { waypoint = null; renderMap(); });
       els.mapList.appendChild(reset);
     }
-    const list = D.POIS.slice();
+    const list = D.POIS.slice().filter(p => {
+      if (mapFilter === 'all') return true;
+      const work = ['terminal', 'school', 'police', 'mine', 'gym'];
+      const food = ['cafe', 'bakery', 'bar'];
+      const shop = ['salon', 'store', 'pharmacy'];
+      const fun = ['park', 'embankment', 'club', 'busstop'];
+      if (mapFilter === 'work') return work.includes(p.id);
+      if (mapFilter === 'food') return food.includes(p.id);
+      if (mapFilter === 'shop') return shop.includes(p.id);
+      if (mapFilter === 'fun') return fun.includes(p.id);
+      return true;
+    });
     if (state.loc === 'street') {
       list.sort((a, b) => Math.hypot(a.x * TILE - player.x, a.y * TILE - player.y) - Math.hypot(b.x * TILE - player.x, b.y * TILE - player.y));
     }
