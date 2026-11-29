@@ -4570,7 +4570,7 @@
     els.actActions.appendChild(pay);
     const jail = document.createElement('button');
     jail.type = 'button'; jail.className = 'btn small ghost';
-    jail.textContent = T('court.jail') + ' · ' + sentence + ' дн.';
+    jail.textContent = T('court.jail') + ' · ' + T('court.days', { n: sentence });
     jail.addEventListener('click', () => {
       hideSheets();
       playJustice('intake', { sentence }, () => enterPrison(sentence));
