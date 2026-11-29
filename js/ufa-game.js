@@ -77,6 +77,7 @@
       childMood: 70, childGifts: 0, childBirthday: 0, childVisitDay: 0, childWithRobertUntil: 0,
       furniture: [], furnitureOrders: [],
       gun: null, ammo: { pistol: 0, smg: 0, rocket: 0 }, weapon: null, melee: null, arenaWeapon: 'fists', arenaBest: 0, scrap: 0, sold: false,
+      businessKiosk: false, businessWash: false,
       bank: 0, impound: [],
       visits: ['apartment'], finished: false, started: false
     };
@@ -347,6 +348,8 @@
     st.melee = st.melee === 'bat' ? 'bat' : null;
     st.arenaWeapon = st.arenaWeapon === 'bat' && st.melee === 'bat' ? 'bat' : 'fists';
     st.arenaBest = clamp(Number(st.arenaBest) || 0, 0, 5);
+    st.businessKiosk = !!st.businessKiosk;
+    st.businessWash = !!st.businessWash;
     if (!st.weapon) {
       for (const k of ['rocket', 'smg', 'pistol']) if (st.ammo[k] > 0) { st.weapon = k; break; }
     }
@@ -2071,6 +2074,14 @@
         const interest = Math.max(1, Math.floor(state.bank * 0.01));
         state.bank = Math.min(999999, state.bank + interest);
         toast(T('bank.interest', { n: interest }), 'ok', '🏦');
+        updateHUD(); save();
+      }
+      let income = 0;
+      if (state.businessKiosk) income += 120;
+      if (state.businessWash) income += 350;
+      if (income > 0) {
+        state.money += income;
+        toast(T('business.income', { n: income }), 'ok', '💼');
         updateHUD(); save();
       }
     }
@@ -3906,6 +3917,17 @@
           onDone: () => { state.prisonTool = true; toast(T('prison.tool'), 'ok', '🔪'); save(); }
         });
       }, state.energy < 10, T('toast.needEnergy'));
+      add(T('prison.laundry'), () => {
+        hideSheets();
+        startSideJob({
+          mode: 'timing', intro: false, title: T('prison.laundry'), text: T('prison.laundryText'),
+          rounds: 3, payPerHit: 80, energy: 12, time: 90, label: T('prison.laundry'),
+          onDone: (res) => {
+            if (res && res.hits > 0) state.prisonDays = Math.max(1, (state.prisonDays || 1) - 1);
+            toast(T('prison.laundryDone'), 'ok', '🧺'); save();
+          }
+        });
+      }, state.energy < 12, T('toast.needEnergy'));
     } else if (kind === 'prisonFight') {
       eyebrow = T('prison.gym'); title = T('prison.gym');
       text = T('prison.gymText');
@@ -4240,6 +4262,7 @@
       add(T('phone.sms') + (unreadSms() ? ' · ' + unreadSms() : ''), () => openActivity('sms'), false, unreadSms() ? T('sms.unread', { n: unreadSms() }) : T('sms.empty'));
       add(T('phone.taxi'), () => openActivity('taxiDest'), state.loc !== 'street' || driving || !!taxi || state.money < TAXI_FARE, state.loc !== 'street' ? T('taxi.needStreet') : state.money < TAXI_FARE ? T('taxi.noMoney') : '');
       add(T('phone.bank'), () => openActivity('bank'));
+      add(T('phone.business'), () => openActivity('business'));
       add(T('phone.photo'), takePhoto);
       add(T('phone.dealer'), () => openActivity('carDealer'));
       add(T('phone.event'), () => openActivity('cityEvent'), state.eventDay === state.day, state.eventDay === state.day ? T('event.done') : '');
@@ -4350,6 +4373,25 @@
         }, owned || !!order || state.money < f.price,
           owned ? T('furniture.owned') : order ? T('furniture.orderedHint', { day: order.day }) : desc + ' · ' + T('furniture.delivery'));
       }
+    } else if (kind === 'business') {
+      eyebrow = T('business.kicker'); title = T('business.title');
+      text = T('business.text');
+      if (state.businessKiosk) text += ' · ' + T('business.kioskIncome');
+      if (state.businessWash) text += ' · ' + T('business.washIncome');
+      add(T('business.kiosk', { n: 5000 }), () => {
+        if (state.businessKiosk) return;
+        if (!spend(5000)) return;
+        state.businessKiosk = true;
+        toast(T('business.bought', { name: T('business.kioskName') }), 'ok', '☕');
+        updateHUD(); save(); renderActivity('business');
+      }, state.businessKiosk || state.money < 5000, state.businessKiosk ? T('business.owned') : T('bank.noMoney'));
+      add(T('business.wash', { n: 12000 }), () => {
+        if (state.businessWash) return;
+        if (!spend(12000)) return;
+        state.businessWash = true;
+        toast(T('business.bought', { name: T('business.washName') }), 'ok', '🚿');
+        updateHUD(); save(); renderActivity('business');
+      }, state.businessWash || state.money < 12000, state.businessWash ? T('business.owned') : T('bank.noMoney'));
     } else if (kind === 'bank') {
       const closed = (state.bankClosedUntil || 0) > state.day;
       eyebrow = T('bank.title'); title = T('bank.title');
@@ -5455,6 +5497,7 @@
   function openCourt(bail, sentence) {
     openSheet('activity');
     let curBail = bail, curSentence = sentence, plea = '';
+    let bribeTried = false, lawyerHired = false;
     function button(label, primary) {
       const el = document.createElement('button');
       el.type = 'button';
@@ -5473,6 +5516,37 @@
       els.actFoot.textContent = '';
       els.actActions.innerHTML = '';
       if (!plea) {
+        const lawyerCost = 500;
+        const lawyer = button(lawyerHired ? T('court.lawyerHired') : T('court.lawyer'), false);
+        lawyer.disabled = lawyerHired || state.money < lawyerCost;
+        lawyer.addEventListener('click', () => {
+          if (lawyerHired || !spend(lawyerCost)) return;
+          lawyerHired = true;
+          curSentence = Math.max(1, curSentence - 1);
+          curBail = Math.round(curBail * 0.7);
+          toast(T('court.lawyerOk'), 'ok', '⚖');
+          updateHUD(); save(); drawChoice();
+        });
+        els.actActions.appendChild(lawyer);
+        const bribeCost = Math.round(curBail * 1.4 + 200);
+        const bribe = button(T('court.bribe', { n: bribeCost }), false);
+        bribe.disabled = bribeTried || state.money < bribeCost;
+        bribe.addEventListener('click', () => {
+          if (bribeTried || !spend(bribeCost)) return;
+          bribeTried = true;
+          if (Math.random() < 0.7) {
+            state.wanted = 0;
+            if (window.GAME_POLICE) window.GAME_POLICE.clear();
+            toast(T('court.bribeOk'), 'ok', '💰');
+            hideSheets(); updateHUD(); save();
+          } else {
+            curSentence += 1;
+            curBail = Math.round(curBail * 1.2);
+            toast(T('court.bribeFail'), '', '!');
+            drawChoice();
+          }
+        });
+        els.actActions.appendChild(bribe);
         const guilty = button(T('court.guilty'), true);
         guilty.addEventListener('click', () => {
           curSentence = Math.max(1, curSentence - 1);
