@@ -157,6 +157,27 @@
     if (h >= 17 && h < 21) return 'evening';
     return 'night';
   }
+  function ensureDealer() {
+    if (state.loc !== 'street' || !scene) return;
+    const has = scene.npcs.some(n => n.dealer);
+    const want = phaseOf() === 'night';
+    if (want && !has) {
+      scene.npcs.push({
+        name: T('gunDealer.name'), role: T('gunDealer.role'), roleEn: 'arms dealer',
+        x: 46.4, y: 42.7,
+        look: {
+          skin: '#c99672', hair: '#1a1210', hairStyle: 'short',
+          coat: '#26262e', scarf: '#6a3a8a', pants: '#1e222a',
+          hatType: 'cap', hat: '#111118', glasses: 'dark',
+          build: 'stocky', noStar: true
+        },
+        dealer: true, greeting: [T('gunDealer.text')], questions: [], after: [],
+        idx: scene.npcs.length
+      });
+    } else if (!want && has) {
+      scene.npcs = scene.npcs.filter(n => !n.dealer);
+    }
+  }
   function toast(text, kind, icon) {
     const el = document.createElement('div');
     el.className = 'toast' + (kind ? ' ' + kind : '');
@@ -354,6 +375,7 @@
       props: baseProps.map(p => Object.assign({}, p)), npcs, solids, minimap: null
     };
     if (loc.id === 'street') scene.minimap = makeMinimap(scene);
+    ensureDealer();
     initOwnerRoutine(loc.id);
     if (window.GAME_TRAFFIC) {
       if (loc.id === 'street') window.GAME_TRAFFIC.build(scene);
@@ -1155,20 +1177,20 @@
     const energyMeter = els.hudEnergy && els.hudEnergy.closest('.meter');
     if (energyMeter) energyMeter.classList.toggle('low', state.energy < 25);
     const goalMeter = els.hudGoal && els.hudGoal.closest('.meter');
-    if (goalMeter) goalMeter.classList.toggle('near', state.earned / GOAL >= 0.8);
+    if (goalMeter) goalMeter.classList.toggle('near', state.money / GOAL >= 0.8);
     if (els.hudHunger) els.hudHunger.textContent = Math.round(state.hunger);
     if (els.hudHealth) els.hudHealth.textContent = Math.round(state.health);
     if (els.hudAlert) {
       els.hudAlert.hidden = state.health >= 30;
       if (!els.hudAlert.hidden) els.hudAlertVal.textContent = Math.round(state.health);
     }
-    els.hudGoal.textContent = fmtMoney(state.earned);
-    els.hudMoney.textContent = fmtMoney(state.money);
+    els.hudGoal.textContent = fmtMoney(state.money);
+    if (els.hudMoney) els.hudMoney.textContent = fmtMoney(state.money);
     els.hudTime.textContent = timeStr(state.time);
     if (els.energyBar) els.energyBar.style.width = state.energy + '%';
     if (els.hungerBar) els.hungerBar.style.width = state.hunger + '%';
     if (els.healthBar) els.healthBar.style.width = state.health + '%';
-    els.goalBar.style.width = Math.min(100, state.earned / GOAL * 100) + '%';
+    els.goalBar.style.width = Math.min(100, state.money / GOAL * 100) + '%';
     const muted = AUDIO.isMuted();
     els.btnSound.classList.toggle('muted', muted);
     els.soundIcon.textContent = '♪';
@@ -1216,7 +1238,7 @@
     updateHUD(); save();
   }
   function checkGoal() {
-    if (state.earned < GOAL || state.finished) return;
+    if (state.money < GOAL || state.finished) return;
     const step = Number(state.storyStep) || 0;
     if (step < 4) {
       if (!storyGoalNotified) { storyGoalNotified = true; toast(T('story.needStory'), '', '★'); }
@@ -1239,7 +1261,7 @@
       const n = clamp(state.clients - (state.storyClientBase || 0), 0, 3);
       progress = T('story.progress', { n });
     } else if (step === 4) {
-      progress = '$' + Math.floor(state.earned) + ' / $50 000';
+      progress = fmtMoney(state.money) + ' / $50 000';
     }
     return { step, title, text, progress };
   }
@@ -1411,7 +1433,7 @@
   }
   function promptFor(t) {
     if (!t) return '';
-    if (t.kind === 'npc') return T('prompt.talk', { name: t.npc.name });
+    if (t.kind === 'npc') return t.npc.dealer ? T('gunDealer.prompt') : T('prompt.talk', { name: t.npc.name });
     if (t.kind === 'walker') return t.walker.down > 0 ? T('walker.loot') : T('prompt.talk', { name: T('walker.name') });
     if (t.kind === 'courier') return courier.phase === 'pickup' ? T('courier.take') : T('courier.give');
     if (t.kind === 'car') return T('car.enter');
@@ -1998,6 +2020,7 @@
     if (mode === 'play' && !driving && !sleeping && !jobIntroActive) ensurePlayerFree();
     updateRobert(dt);
     updateNpcRoutines(dt);
+    if (state.loc === 'street') ensureDealer();
     updateCat(dt);
     updateTaxi(dt);
     updateAmbulance(dt);
@@ -3326,6 +3349,7 @@
     }
     if (target.kind === 'npc') {
       const n = target.npc;
+      if (n.dealer) { openActivity('dealer'); return; }
       const npcRole = I.lang === 'en' ? (n.roleEn || n.role) : n.role;
       if (n.name === 'Стас' && state.loc === 'prison') { openActivity('prisonRival'); return; }
       const lines = (n.greeting || (n.hello ? [n.hello].concat(n.lines || []) : n.lines || [])).slice();
@@ -3336,7 +3360,7 @@
           return;
         }
         if (step === 4) {
-          if (state.earned >= GOAL) {
+          if (state.money >= GOAL) {
             openDialog(n.name, npcRole, n.look, [T('story.robertFinal1'), T('story.robertFinal2'), T('story.robertFinal3')], () => {
               state.storyStep = 5;
               state.finished = true;
@@ -3930,6 +3954,32 @@
           if (t) text += ' · ' + (I.lang === 'en' ? (t.labelEn || t.label) : t.label);
         }
       }
+    } else if (kind === 'dealer') {
+      eyebrow = T('gunDealer.kicker'); title = T('gunDealer.title'); text = T('gunDealer.text');
+      const pPrice = state.weaponLicense ? 1200 : 1500;
+      add(T('gunDealer.pistol', { n: pPrice }), () => {
+        if (state.gun) { toast(T('gunDealer.owned'), '', '!'); return; }
+        if (!spend(pPrice)) { toast(T('gunDealer.noMoney'), '', '!'); return; }
+        state.gun = 'pistol';
+        state.ammo.pistol = Math.max(state.ammo.pistol || 0, 12);
+        state.weapon = 'pistol';
+        toast(T('gunDealer.bought', { name: weaponLabel('pistol') }), 'ok', '🔫');
+        updateHUD(); save(); renderActivity('dealer');
+      }, state.gun || state.money < pPrice, state.gun ? T('gunDealer.owned') : T('gunDealer.noMoney'));
+      add(T('gunDealer.ammo'), () => {
+        if (!spend(80)) return;
+        state.ammo.pistol = Math.min(99, (state.ammo.pistol || 0) + 12);
+        if (!state.weapon) state.weapon = 'pistol';
+        toast(T('gunDealer.ammoBought'), 'ok', '🔫');
+        updateHUD(); save(); renderActivity('dealer');
+      }, state.money < 80, T('gunDealer.noMoney'));
+      add(T('gunDealer.smg', { n: 4500 }), () => {
+        if (!spend(4500)) return;
+        state.ammo.smg = Math.min(199, (state.ammo.smg || 0) + 30);
+        state.weapon = 'smg';
+        toast(T('gunDealer.bought', { name: weaponLabel('smg') }), 'ok', '🔫');
+        updateHUD(); save(); renderActivity('dealer');
+      }, state.money < 4500, T('gunDealer.noMoney'));
     } else if (kind === 'child') {
       const stage = childStage();
       const name = state.childName || '—';
@@ -6134,11 +6184,6 @@
         renderHub();
       }, state.money < 150 || state.energy >= 100, state.energy >= 100 ? T('hub.fullEnergy') : T('hub.noMoney'));
       add(T('hub.scrap'), '+1', T('hub.buy'), () => { if (!spend(80)) return; state.scrap++; updateHUD(); save(); renderHub(); }, state.money < 80);
-      add(T('hub.weapon'), '$1500', state.gun ? T('hub.owned') : T('hub.buy'), () => {
-        if (state.gun) return;
-        if (!state.weaponLicense) { toast(T('toast.weaponLocked'), '', '!'); return; }
-        if (spend(1500)) { state.gun = 'pistol'; state.ammo.pistol = Math.max(state.ammo.pistol || 0, 12); state.weapon = 'pistol'; toast(T('toast.gun'), 'ok', '!'); save(); renderHub(); }
-      }, state.gun || !state.weaponLicense || state.money < 1500, state.gun ? T('hub.owned') : (!state.weaponLicense ? T('toast.weaponLocked') : ''));
       add(T('hub.mask'), '$300', state.mask ? T('hub.owned') : T('hub.buy'), () => {
         if (state.mask) return;
         if (spend(300)) { state.mask = true; toast(T('hub.maskBought'), 'ok', '🎭'); save(); renderHub(); }
@@ -6256,8 +6301,8 @@
       Math.max(0, Math.min(100, val)) + '%;background:' + col + '"></b></i><strong>' + Math.round(val) + '</strong></div>';
     els.journalBody.innerHTML =
       '<div class="jgoal"><span>' + T('journal.goal') + '</span><strong>' + T('journal.goalText') + '</strong>' +
-      '<div class="jbar"><i style="width:' + Math.min(100, state.earned / GOAL * 100) + '%"></i></div>' +
-      '<small>' + fmtMoney(state.earned) + ' / $50 000</small></div>' +
+      '<div class="jbar"><i style="width:' + Math.min(100, state.money / GOAL * 100) + '%"></i></div>' +
+      '<small>' + fmtMoney(state.money) + ' / $50 000</small></div>' +
       '<div class="jneeds">' +
       need(T('journal.health'), state.health, '#ff7070') +
       need(T('journal.energy'), state.energy, '#ffc45a') +
@@ -6265,6 +6310,7 @@
       '</div>' +
       '<div class="jgrid">' +
       row(T('journal.money'), fmtMoney(state.money)) +
+      row(T('journal.earnedTotal'), fmtMoney(state.earned)) +
       row(T('journal.clients'), state.clients) + row(T('journal.days'), state.day) +
       '</div>' +
       (state.baby || state.pregnancyKnown
