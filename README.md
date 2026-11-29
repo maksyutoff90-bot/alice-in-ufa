@@ -82,7 +82,7 @@ npm run test:gameplay # транспорт, бой, слоты, джойстик
 npm run test:coop    # мини-игра и открытый мир в двух окнах
 ```
 
-Для браузерных тестов нужен запущенный `npm start` и локальный Chrome. GitHub Actions запускает smoke/mobile/gameplay/coop на каждый push.
+Для браузерных тестов нужен запущенный `npm start` и локальный Chrome. CI-воркфлоу подготовлен, но токен GitHub без scope `workflow`, поэтому он пока не запушен.
 
 ---
 
