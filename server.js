@@ -233,7 +233,41 @@ const server = http.createServer(async (req, res) => {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404); res.end('Not found'); return; }
     cors(res);
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
+    const cacheControl = /\.(mp3|ogg|wav|m4a)$/i.test(file) ? 'public, max-age=86400' : 'no-store';
+    const range = req.headers.range;
+    if (range) {
+      const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+      if (m) {
+        let start = m[1] ? parseInt(m[1], 10) : 0;
+        let end = m[2] ? parseInt(m[2], 10) : st.size - 1;
+        if (!m[1] && m[2]) {
+          const suffix = parseInt(m[2], 10);
+          start = Math.max(0, st.size - suffix);
+          end = st.size - 1;
+        }
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= st.size || end >= st.size || start > end) {
+          res.writeHead(416, { 'Content-Range': `bytes */${st.size}` });
+          res.end();
+          return;
+        }
+        res.writeHead(206, {
+          'Content-Type': type,
+          'Content-Range': `bytes ${start}-${end}/${st.size}`,
+          'Accept-Ranges': 'bytes',
+          'Content-Length': end - start + 1,
+          'Cache-Control': cacheControl
+        });
+        fs.createReadStream(file, { start, end }).pipe(res);
+        return;
+      }
+    }
+    res.writeHead(200, {
+      'Content-Type': type,
+      'Content-Length': st.size,
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': cacheControl
+    });
     fs.createReadStream(file).pipe(res);
   });
 });
@@ -256,11 +290,15 @@ function broadcast(room, obj) { for (const p of room.players) send(p.ws, obj); }
 function questPayload(room) {
   return { type: 'world_quest', stage: room.worldQuest.stage, walk: Math.round(room.worldQuest.walk), steps: WORLD_QUEST.steps, rewards: WORLD_QUEST.rewards };
 }
+const BANK_QUEST = { steps: [500, 1500, 3000], rewards: [100, 200, 400] };
+function bankPayload(room) {
+  return { type: 'world_bank', bank: Math.round(room.worldBank || 0), stage: room.bankQuest.stage, steps: BANK_QUEST.steps, rewards: BANK_QUEST.rewards };
+}
 function newPlayer(x, y) { return { x, y, vy: 0, onGround: true, dir: 'right', frame: 0 }; }
 function makeRoom(kind) {
   return {
     code: code(), kind: kind === 'world' ? 'world' : 'game', players: [], started: false, tick: null,
-    state: null, world: {}, worldQuest: { stage: 0, walk: 0 }, questTick: 0, worldMoney: null,
+    state: null, world: {}, worldQuest: { stage: 0, walk: 0 }, questTick: 0, worldMoney: null, worldBank: null, bankQuest: { stage: 0 },
     inputs: { p1: { left: false, right: false }, p2: { left: false, right: false } },
     createdAt: Date.now()
   };
@@ -383,6 +421,7 @@ wss.on('connection', ws => {
       }
       if (room.kind === 'world') send(ws, questPayload(room));
       if (room.kind === 'world' && room.worldMoney != null) send(ws, { type: 'world_wallet', money: room.worldMoney });
+      if (room.kind === 'world' && room.worldBank != null) send(ws, bankPayload(room));
       return;
     }
     if (m.type === 'rejoin') {
@@ -404,6 +443,7 @@ wss.on('connection', ws => {
         }
         send(ws, questPayload(room));
         if (room.worldMoney != null) send(ws, { type: 'world_wallet', money: room.worldMoney });
+        if (room.worldBank != null) send(ws, bankPayload(room));
       }
       return;
     }
@@ -490,6 +530,19 @@ wss.on('connection', ws => {
         if (room.worldMoney == null && player.role === 'p2') return;
         room.worldMoney = Math.max(0, Math.min(999999, Math.round(Number(m.money) || 0)));
         broadcast(room, { type: 'world_wallet', money: room.worldMoney });
+        return;
+      }
+      if (m.type === 'world_bank') {
+        if (room.worldBank == null && player.role === 'p2') return;
+        room.worldBank = Math.max(0, Math.min(999999, Math.round(Number(m.bank) || 0)));
+        while (room.bankQuest.stage < BANK_QUEST.steps.length &&
+               room.worldBank >= BANK_QUEST.steps[room.bankQuest.stage]) {
+          const reward = BANK_QUEST.rewards[room.bankQuest.stage];
+          room.bankQuest.stage++;
+          room.worldBank = Math.min(999999, room.worldBank + reward);
+          broadcast(room, { type: 'world_bank_done', stage: room.bankQuest.stage, reward, bank: room.worldBank });
+        }
+        broadcast(room, bankPayload(room));
         return;
       }
       if (m.type === 'leave') { removePlayer(ws); return; }

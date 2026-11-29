@@ -552,6 +552,7 @@
           }
         }
         if (roomMode === 'world' && worldEnterBtn) worldEnterBtn.hidden = false;
+        if (roomMode === 'world') enterWorldNow();
         setStatus(roomMode === 'world' ? L().worldReady : L().peerJoined);
         requestRooms();
         return;
@@ -582,6 +583,14 @@
       }
       if (m.type === 'world_wallet') {
         if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onWallet(m);
+        return;
+      }
+      if (m.type === 'world_bank') {
+        if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onBank(m);
+        return;
+      }
+      if (m.type === 'world_bank_done') {
+        if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onBankDone(m);
         return;
       }
       if (m.type === 'started') {
@@ -807,11 +816,16 @@
       connect();
     }
   });
-  if (worldEnterBtn) worldEnterBtn.addEventListener('click', () => {
-    if (!ws || ws.readyState !== 1 || roomMode !== 'world' || !room) return;
+  function enterWorldNow() {
+    if (!ws || ws.readyState !== 1 || roomMode !== 'world' || !room) return false;
+    if (worldActive) { screen.hidden = true; return true; }
     worldActive = true;
     if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.attach(ws, { role, room, peerName: role === 'p1' ? 'Robert' : 'Alice' });
     screen.hidden = true;
+    return true;
+  }
+  if (worldEnterBtn) worldEnterBtn.addEventListener('click', () => {
+    enterWorldNow();
   });
   createBtn.addEventListener('click', createRoom);
   joinBtn.addEventListener('click', joinRoom);

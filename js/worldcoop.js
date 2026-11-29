@@ -13,6 +13,7 @@
   let ownEmote = null, peerEmote = null;
   let quest = null;
   let lastSentMoney = null;
+  let bank = null, lastSentBank = null, bankQuest = null;
   let sendTimer = null, lastSnap = null, joinedAt = 0;
 
   const T = (k, v) => window.UFA_I18N ? window.UFA_I18N.t(k, v) : k;
@@ -30,6 +31,7 @@
     ownEmote = null; peerEmote = null;
     lastSnap = null;
     lastSentMoney = null;
+    bank = null; lastSentBank = null; bankQuest = null;
     sendTimer = setInterval(sendState, 120);
     window.dispatchEvent(new CustomEvent('worldcoop:enter', { detail: { room } }));
   }
@@ -44,6 +46,7 @@
     ws = null;
     peer = null; ownChat = null; peerChat = null; lastSnap = null;
     ownEmote = null; peerEmote = null; quest = null; lastSentMoney = null;
+    bank = null; lastSentBank = null; bankQuest = null;
     if (!silent) window.dispatchEvent(new CustomEvent('worldcoop:leave'));
   }
 
@@ -60,6 +63,10 @@
     if (snap && snap.money != null && snap.money !== lastSentMoney && ws && ws.readyState === 1) {
       lastSentMoney = snap.money;
       try { ws.send(JSON.stringify({ type: 'world_money', money: Math.max(0, Math.round(snap.money)) })); } catch (e) { /* ignore */ }
+    }
+    if (snap && snap.bank != null && snap.bank !== lastSentBank && ws && ws.readyState === 1) {
+      lastSentBank = snap.bank;
+      try { ws.send(JSON.stringify({ type: 'world_bank', bank: Math.max(0, Math.round(snap.bank)) })); } catch (e) { /* ignore */ }
     }
   }
 
@@ -154,6 +161,22 @@
     lastSentMoney = money;
     window.dispatchEvent(new CustomEvent('worldcoop:wallet', { detail: { money } }));
   }
+  function onBank(m) {
+    if (!active || !m) return;
+    bank = Math.max(0, Math.round(Number(m.bank) || 0));
+    lastSentBank = bank;
+    bankQuest = {
+      stage: Number(m.stage) || 0,
+      steps: Array.isArray(m.steps) ? m.steps : [],
+      rewards: Array.isArray(m.rewards) ? m.rewards : []
+    };
+    window.dispatchEvent(new CustomEvent('worldcoop:bank', { detail: { bank, quest: bankQuest } }));
+  }
+  function onBankDone(m) {
+    if (!active || !m) return;
+    const reward = Math.max(0, Math.round(Number(m.reward) || 0));
+    window.dispatchEvent(new CustomEvent('worldcoop:bankDone', { detail: { stage: Number(m.stage) || 0, reward, bank: Number(m.bank) || 0 } }));
+  }
 
   function chat() {
     if (!active || !ws || ws.readyState !== 1) return false;
@@ -169,7 +192,7 @@
   function peerLook() { return ownRole === 'p2' ? ALICE : ROBERT; }
 
   window.GAME_WORLDCOOP = {
-    attach, detach, leaveWorld, update, tick, chat, emote, gift, onState, onChat, onEmote, onGift, onQuest, onQuestDone, onWallet,
+    attach, detach, leaveWorld, update, tick, chat, emote, gift, onState, onChat, onEmote, onGift, onQuest, onQuestDone, onWallet, onBank, onBankDone,
     lookForPeer, peerLook, selfLook,
     get active() { return active; },
     get peer() { return peer; },
@@ -178,6 +201,8 @@
     get ownEmote() { return ownEmote; },
     get peerEmote() { return peerEmote; },
     get quest() { return quest; },
+    get bank() { return bank; },
+    get bankQuest() { return bankQuest; },
     get role() { return ownRole; },
     get room() { return room; },
     get onlineFor() { return Date.now() - joinedAt; }

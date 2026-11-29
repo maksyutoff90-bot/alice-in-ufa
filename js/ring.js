@@ -28,9 +28,10 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   let active = false, cb = null, t = 0, timer = 30, over = false, raf = 0, last = 0;
-  let round = 1, rounds = 1, wins = 0, result = false, power = 0;
+  let round = 1, rounds = 1, wins = 0, result = false, power = 0, boss = false;
   let labelsOverride = null;
   let looksOverride = null;
+  let bossLook = null;
   let p1 = null, p2 = null;
   let keys = {};
   let hitstop = 0, shake = 0, flash = 0;
@@ -38,13 +39,16 @@
   let announcement = 0;
 
   const L = () => window.UFA_I18N && window.UFA_I18N.lang === 'en'
-    ? { win: 'YOU WIN', lose: 'YOU LOSE', hit: 'HIT', block: 'BLOCK', down: 'DOWN', getup: 'GET UP', ko: 'KO', kicker: 'PRISON GYM', title: 'The Ring', punch: 'PUNCH (F)', blockBtn: 'BLOCK (S)', alice: 'ALICE', enemy: 'OPPONENT' }
-    : { win: 'ПОБЕДА', lose: 'ПОРАЖЕНИЕ', hit: 'УДАР', block: 'БЛОК', down: 'В НОКДАУНЕ', getup: 'ВСТАЁТ', ko: 'НОКАУТ', kicker: 'ТЮРЕМНЫЙ СПОРТЗАЛ', title: 'Ринг', punch: 'УДАР (F)', blockBtn: 'БЛОК (S)', alice: 'ЭЛИС', enemy: 'СОПЕРНИК' };
+    ? { win: 'YOU WIN', lose: 'YOU LOSE', hit: 'HIT', block: 'BLOCK', down: 'DOWN', getup: 'GET UP', ko: 'KO', kicker: 'PRISON GYM', title: 'The Ring', punch: 'PUNCH (F)', blockBtn: 'BLOCK (S)', alice: 'ALICE', enemy: 'OPPONENT', boss: 'BOSS' }
+    : { win: 'ПОБЕДА', lose: 'ПОРАЖЕНИЕ', hit: 'УДАР', block: 'БЛОК', down: 'В НОКДАУНЕ', getup: 'ВСТАЁТ', ko: 'НОКАУТ', kicker: 'ТЮРЕМНЫЙ СПОРТЗАЛ', title: 'Ринг', punch: 'УДАР (F)', blockBtn: 'БЛОК (S)', alice: 'ЭЛИС', enemy: 'СОПЕРНИК', boss: 'БОСС' };
+  function syncEnemyLabel() {
+    enemyEl.textContent = p2 && p2.boss ? L().boss : L().enemy;
+  }
   function syncLabels() {
     kickerEl.textContent = labelsOverride && labelsOverride.kicker ? labelsOverride.kicker : L().kicker;
     titleEl.textContent = labelsOverride && labelsOverride.title ? labelsOverride.title : L().title;
     aliceEl.textContent = L().alice;
-    enemyEl.textContent = L().enemy;
+    syncEnemyLabel();
     punchBtn.textContent = L().punch;
     blockBtn.textContent = L().blockBtn;
     syncRoundTitle();
@@ -56,7 +60,9 @@
   }
   function makeEnemy() {
     const diff = Math.max(0, round - 1);
-    p2 = { x: 300, hp: 100 + diff * 35, hpMax: 100 + diff * 35, punch: 0, cool: 0, atk: 0.9 + diff * 0.25, dir: 'left', kb: 0, angle: 0, down: 0, downMax: 1.5, fallDir: 1, hurt: 0 };
+    const isBoss = boss && round >= rounds;
+    const hp = 100 + diff * 35 + (isBoss ? 160 : 0);
+    p2 = { x: 300, hp, hpMax: hp, punch: 0, cool: 0, atk: 0.9 + diff * 0.25 + (isBoss ? 0.15 : 0), dir: 'left', kb: 0, angle: 0, down: 0, downMax: 1.5, fallDir: 1, hurt: 0, boss: isBoss };
   }
   function syncRoundTitle() {
     const base = labelsOverride && labelsOverride.title ? labelsOverride.title : L().title;
@@ -67,6 +73,8 @@
     active = true; cb = onDone || null; t = 0; timer = 30; over = false; keys = {};
     labelsOverride = (opts && opts.labels) || null;
     looksOverride = (opts && opts.looks) || null;
+    bossLook = (opts && opts.looks && opts.looks.boss) || null;
+    boss = !!(opts && opts.boss);
     rounds = Math.max(1, Math.min(5, Number(opts && opts.rounds) || 1));
     power = Math.max(0, Math.min(4, Number(opts && opts.power) || 0));
     round = 1; wins = 0; result = false;
@@ -86,7 +94,7 @@
     if (raf) cancelAnimationFrame(raf);
     screen.hidden = true;
     const f = cb; cb = null;
-    if (f) f({ win: result, p1: p1.hp, p2: p2.hp, wins, rounds });
+    if (f) f({ win: result, p1: p1.hp, p2: p2.hp, wins, rounds, boss: !!(p2 && p2.boss) });
   }
   function abort() {
     active = false;
@@ -296,6 +304,7 @@
           p1.dir = 'right';
           popups = []; sparks = []; announcement = 0;
           syncRoundTitle();
+          syncEnemyLabel();
           updateBars();
           if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('ring');
         }, 1500);
@@ -375,9 +384,9 @@
     const e1 = over && p1.hp <= 0 ? 'ko' : p1.hurt > 0 ? 'hurt' : 'determined';
     const e2 = p2.hp <= 0 ? 'ko' : (p2.down > 0 || p2.hurt > 0) ? 'hurt' : 'angry';
     const aliceLook = (looksOverride && looksOverride.alice) || ALICE;
-    const enemyLook = (looksOverride && looksOverride.enemy) || ENEMY;
+    const enemyLook = (p2.boss && bossLook) ? bossLook : ((looksOverride && looksOverride.enemy) || ENEMY);
     fighter(p1.x, 242 + bob, aliceLook, p1.dir, 2.0, { punch: p1.punch > 0 ? 1 - p1.punch / 0.2 : 0, expression: e1 }, p1.angle);
-    fighter(p2.x, 242 - bob, enemyLook, p2.down > 0 ? 'up' : p2.dir, 2.18, { punch: p2.punch > 0 ? 1 - p2.punch / 0.2 : 0, expression: e2 }, p2.angle);
+    fighter(p2.x, 242 - bob, enemyLook, p2.down > 0 ? 'up' : p2.dir, p2.boss ? 2.6 : 2.18, { punch: p2.punch > 0 ? 1 - p2.punch / 0.2 : 0, expression: e2 }, p2.angle);
 
     if (p1.blocking && p1.down <= 0) {
       const bx = p1.x + (p1.dir === 'right' ? 4 : -22);
