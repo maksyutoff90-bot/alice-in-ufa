@@ -596,6 +596,16 @@ wss.on('connection', ws => {
         for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_traffic', traffic: room.worldTraffic });
         return;
       }
+      if (m.type === 'world_ride') {
+        const payload = {
+          from: String(m.from || '').slice(0, 24),
+          loc: String(m.loc || '').slice(0, 24),
+          x: Math.max(0, Math.min(99999, Math.round(Number(m.x) || 0))),
+          y: Math.max(0, Math.min(99999, Math.round(Number(m.y) || 0)))
+        };
+        for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_ride', ride: payload });
+        return;
+      }
       if (m.type === 'leave') { removePlayer(ws); return; }
       return;
     }

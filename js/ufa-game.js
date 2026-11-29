@@ -77,7 +77,7 @@
       childMood: 70, childGifts: 0, childBirthday: 0, childVisitDay: 0, childWithRobertUntil: 0,
       furniture: [], furnitureOrders: [],
       gun: null, ammo: { pistol: 0, smg: 0, rocket: 0 }, weapon: null, melee: null, arenaWeapon: 'fists', arenaBest: 0, arenaTop: [], scrap: 0, sold: false,
-      businessKiosk: false, businessWash: false, rentDue: 0, escapePlan: 0, seasonSeen: 0,
+      businessKiosk: false, businessWash: false, rentDue: 0, escapePlan: 0, seasonSeen: 0, investValue: 0,
       bank: 0, impound: [],
       visits: ['apartment'], finished: false, started: false
     };
@@ -356,6 +356,7 @@
     st.rentDue = clamp(Number(st.rentDue) || 0, 0, 99999);
     st.escapePlan = clamp(Number(st.escapePlan) || 0, 0, 100);
     st.seasonSeen = clamp(Number(st.seasonSeen) || 0, 0, 99999);
+    st.investValue = clamp(Number(st.investValue) || 0, 0, 999999);
     if (!st.weapon) {
       for (const k of ['rocket', 'smg', 'pistol']) if (st.ammo[k] > 0) { st.weapon = k; break; }
     }
@@ -1028,13 +1029,19 @@
     return { x: player.x, y: player.y };
   }
   function transitArrive(p) {
+    const from = state.loc;
     addTime(12);
     if (state.loc !== 'street') {
       const tx = clamp(p.x, 2, 118);
       const ty = clamp(p.y + 2, 2, 78);
       toast(T('transit.arrived', { name: p.name }), 'ok', '➤');
       if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('travel');
-      setTimeout(() => changeLocation('street', [tx, ty]), 150);
+      setTimeout(() => {
+        changeLocation('street', [tx, ty]);
+        if (window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active) {
+          window.GAME_WORLDCOOP.ride({ from, loc: 'street', x: tx * TILE + 8, y: ty * TILE + 16 });
+        }
+      }, 150);
       return;
     }
     const spot = safeSpotNear(p.x * TILE + 8, p.y * TILE + 16);
@@ -1045,6 +1052,9 @@
     updateHUD(); findTarget(); save();
     toast(T('transit.arrived', { name: p.name }), 'ok', '➤');
     if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('travel');
+    if (window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active) {
+      window.GAME_WORLDCOOP.ride({ from: 'street', loc: 'street', x: player.x, y: player.y });
+    }
   }
   function openTransit(mode) {
     if (!window.GAME_TRANSIT || driving) return;
@@ -1824,6 +1834,9 @@
     if (exit) taxi.path = pathFind(Math.floor(taxi.x / TILE), Math.floor(taxi.y / TILE), exit.tx, exit.ty);
     toast(T('taxi.drop', { name: poiName(dest) }), 'ok', '🚕');
     AUDIO.sfx('ok'); updateHUD(); updateHint(); save();
+    if (window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active) {
+      window.GAME_WORLDCOOP.ride({ from: 'street', loc: 'street', x: player.x, y: player.y });
+    }
   }
 
   function scheduleAmbulance(w) {
@@ -2094,6 +2107,12 @@
       if (income > 0) {
         state.money += income;
         toast(T('business.income', { n: income }), 'ok', '💼');
+        updateHUD(); save();
+      }
+      if (state.investValue > 0) {
+        const delta = Math.round(state.investValue * (Math.random() * 0.16 - 0.07));
+        state.investValue = Math.max(0, state.investValue + delta);
+        toast(delta >= 0 ? T('business.investGain', { n: delta }) : T('business.investLoss', { n: Math.abs(delta) }), delta >= 0 ? 'ok' : '', '📈');
         updateHUD(); save();
       }
       const si = Math.floor((((state.day - 1) % 112) / 28));
@@ -4490,6 +4509,21 @@
         toast(T('business.bought', { name: T('business.washName') }), 'ok', '🚿');
         updateHUD(); save(); renderActivity('business');
       }, state.businessWash || state.money < 12000, state.businessWash ? T('business.owned') : T('bank.noMoney'));
+      if (state.investValue > 0) text += ' · ' + T('business.investValue', { n: state.investValue });
+      add(T('business.investBuy', { n: 1000 }), () => {
+        if (!spend(1000)) return;
+        state.investValue = (state.investValue || 0) + 1000;
+        toast(T('business.investBought', { n: state.investValue }), 'ok', '📈');
+        updateHUD(); save(); renderActivity('business');
+      }, state.money < 1000, T('bank.noMoney'));
+      add(T('business.investSell'), () => {
+        const value = state.investValue || 0;
+        if (!value) return;
+        state.money += value;
+        state.investValue = 0;
+        toast(T('business.investSold', { n: value }), 'ok', '💵');
+        updateHUD(); save(); renderActivity('business');
+      }, !state.investValue, T('business.investNone'));
     } else if (kind === 'bank') {
       const closed = (state.bankClosedUntil || 0) > state.day;
       eyebrow = T('bank.title'); title = T('bank.title');
@@ -7154,6 +7188,21 @@
     if (!window.GAME_WORLDCOOP || window.GAME_WORLDCOOP.role !== 'p2') return;
     if (state.loc !== 'street') return;
     window.GAME_TRAFFIC.applyRemote(e.detail);
+  });
+  window.addEventListener('worldcoop:ride', e => {
+    const d = e && e.detail;
+    if (!d || !d.loc) return;
+    if (state.loc !== d.from) return;
+    if (d.loc === state.loc) {
+      player.x = d.x; player.y = d.y;
+      player.dir = 'down'; player.moving = false; player.frame = 0;
+      cam.x = clamp(player.x - W / 2, 0, Math.max(0, scene.w * TILE - W));
+      cam.y = clamp(player.y - H / 2, 0, Math.max(0, scene.h * TILE - H));
+      findTarget(); updateHUD(); updateHint();
+    } else {
+      changeLocation(d.loc, [Math.floor(d.x / TILE), Math.floor(d.y / TILE)]);
+    }
+    toast(T('world.rideTogether'), 'ok', '🚕');
   });
   window.addEventListener('worldcoop:enter', () => {
     if (scene) scene.npcs = scene.npcs.filter(n => n.name !== 'Роберт' && n.name !== 'Robert');
