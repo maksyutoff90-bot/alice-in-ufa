@@ -87,6 +87,8 @@
   let scene = null;
   let player = { x: 0, y: 0, dir: 'down', anim: 0, moving: false, frame: 0 };
   let keys = {}, touchKeys = { up: false, down: false, left: false, right: false };
+  const padKeys = { up: false, down: false, left: false, right: false };
+  let padPrev = {}, padBlocking = false, padSeen = false;
   let mode = 'title';
   let overlay = null;
   let target = null;
@@ -1557,10 +1559,10 @@
   }
   function updateDriving(dt) {
     const stats = carStats();
-    const up = keys.KeyW || keys.ArrowUp || touchKeys.up;
-    const down = keys.KeyS || keys.ArrowDown || touchKeys.down;
-    const left = keys.KeyA || keys.ArrowLeft || touchKeys.left;
-    const right = keys.KeyD || keys.ArrowRight || touchKeys.right;
+    const up = keys.KeyW || keys.ArrowUp || touchKeys.up || padKeys.up;
+    const down = keys.KeyS || keys.ArrowDown || touchKeys.down || padKeys.down;
+    const left = keys.KeyA || keys.ArrowLeft || touchKeys.left || padKeys.left;
+    const right = keys.KeyD || keys.ArrowRight || touchKeys.right || padKeys.right;
     if (up) car.speed += (stats.accel || 200) * dt;
     else if (down) car.speed -= (stats.accel || 200) * 0.82 * dt;
     else car.speed *= Math.pow(0.14, dt);
@@ -2129,6 +2131,7 @@
       const now = Date.now();
       if (now - lastTrafficSent > 650) { lastTrafficSent = now; sendTrafficSnapshot(); }
     }
+    pollGamepad();
     if (isTouch) {
       let danger = state.wanted > 0;
       if (!danger && window.GAME_TRAFFIC && state.loc === 'street') {
@@ -2252,10 +2255,10 @@
       return;
     }
     let dx = 0, dy = 0;
-    if (keys.KeyA || keys.ArrowLeft || touchKeys.left) dx--;
-    if (keys.KeyD || keys.ArrowRight || touchKeys.right) dx++;
-    if (keys.KeyW || keys.ArrowUp || touchKeys.up) dy--;
-    if (keys.KeyS || keys.ArrowDown || touchKeys.down) dy++;
+    if (keys.KeyA || keys.ArrowLeft || touchKeys.left || padKeys.left) dx--;
+    if (keys.KeyD || keys.ArrowRight || touchKeys.right || padKeys.right) dx++;
+    if (keys.KeyW || keys.ArrowUp || touchKeys.up || padKeys.up) dy--;
+    if (keys.KeyS || keys.ArrowDown || touchKeys.down || padKeys.down) dy++;
     if (dx || dy) {
       const len = Math.hypot(dx, dy);
       let speed = (keys.ShiftLeft || keys.ShiftRight) ? 128 : 78;
@@ -2512,6 +2515,45 @@
       }
       ctx.globalAlpha = 1;
     }
+  }
+  function pollGamepad() {
+    if (!navigator.getGamepads) return;
+    let gp = null;
+    try {
+      const pads = navigator.getGamepads();
+      for (const p of pads) if (p && p.connected) { gp = p; break; }
+    } catch (e) { return; }
+    if (!gp) {
+      padKeys.up = padKeys.down = padKeys.left = padKeys.right = false;
+      if (padSeen) { padSeen = false; padPrev = {}; }
+      return;
+    }
+    if (!padSeen) {
+      padSeen = true;
+      if (state.started) toast(T('gamepad.connected'), 'ok', '🎮');
+    }
+    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, dz = 0.28;
+    const btn = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+    const ok = canInput();
+    padKeys.left = ok && (ax < -dz || btn(14));
+    padKeys.right = ok && (ax > dz || btn(15));
+    padKeys.up = ok && (ay < -dz || btn(12));
+    padKeys.down = ok && (ay > dz || btn(13));
+    if (!ok && padBlocking) {
+      padBlocking = false;
+      if (COMBAT) COMBAT.setBlock(false);
+    }
+    if (ok) {
+      if (btn(0) && !padPrev[0]) tryInteract();
+      if (btn(2) && !padPrev[2]) attack();
+      if (btn(1) && !padPrev[1]) tryDodge();
+      if (btn(3) && !padPrev[3]) {
+        padBlocking = !padBlocking;
+        if (COMBAT) COMBAT.setBlock(padBlocking);
+      }
+      if (btn(9) && !padPrev[9]) openPause();
+    }
+    for (let i = 0; i < 16; i++) padPrev[i] = btn(i);
   }
   function render(t) {
     if (!scene) return;
@@ -5956,10 +5998,10 @@
   function tryDodge() {
     if (!canInput() || driving || sleeping || dying || !COMBAT) return;
     let dx = 0, dy = 0;
-    if (keys.KeyA || keys.ArrowLeft || touchKeys.left) dx--;
-    if (keys.KeyD || keys.ArrowRight || touchKeys.right) dx++;
-    if (keys.KeyW || keys.ArrowUp || touchKeys.up) dy--;
-    if (keys.KeyS || keys.ArrowDown || touchKeys.down) dy++;
+    if (keys.KeyA || keys.ArrowLeft || touchKeys.left || padKeys.left) dx--;
+    if (keys.KeyD || keys.ArrowRight || touchKeys.right || padKeys.right) dx++;
+    if (keys.KeyW || keys.ArrowUp || touchKeys.up || padKeys.up) dy--;
+    if (keys.KeyS || keys.ArrowDown || touchKeys.down || padKeys.down) dy++;
     if (!dx && !dy) {
       if (player.dir === 'left') dx = -1;
       else if (player.dir === 'right') dx = 1;
@@ -7272,6 +7314,19 @@
   applyJoyPrefs();
 
   const uiLargeBtn = document.getElementById('uiLargeBtn');
+  const uiScaleEl = document.getElementById('uiScale');
+  let uiScale = 100;
+  try { uiScale = clamp(Number(localStorage.getItem('alice-ufa-ui-scale')) || 100, 90, 130); } catch (e) { uiScale = 100; }
+  function applyUiScale() {
+    document.documentElement.style.setProperty('--ui-scale', String(uiScale / 100));
+    if (uiScaleEl) uiScaleEl.value = uiScale;
+  }
+  applyUiScale();
+  if (uiScaleEl) uiScaleEl.addEventListener('input', () => {
+    uiScale = clamp(Number(uiScaleEl.value) || 100, 90, 130);
+    try { localStorage.setItem('alice-ufa-ui-scale', String(uiScale)); } catch (e) { /* ignore */ }
+    applyUiScale();
+  });
   let uiLarge = false;
   try { uiLarge = localStorage.getItem('alice-ufa-ui-large') === '1'; } catch (e) { /* ignore */ }
   function applyUiLarge() {
@@ -7284,7 +7339,22 @@
     try { localStorage.setItem('alice-ufa-ui-large', uiLarge ? '1' : '0'); } catch (e) { /* ignore */ }
     applyUiLarge();
   });
-  if (window.UFA_I18N && UFA_I18N.onChange) UFA_I18N.onChange(applyUiLarge);
+  const touchLayoutBtn = document.getElementById('touchLayoutBtn');
+  const LAYOUTS = ['standard', 'actionFirst', 'attackFirst'];
+  let touchLayout = 0;
+  try { touchLayout = clamp(Number(localStorage.getItem('alice-ufa-touch-layout')) || 0, 0, 2); } catch (e) { touchLayout = 0; }
+  function applyTouchLayout() {
+    els.body.classList.toggle('touch-layout-1', touchLayout === 1);
+    els.body.classList.toggle('touch-layout-2', touchLayout === 2);
+    if (touchLayoutBtn) touchLayoutBtn.textContent = T('settings.touchLayout', { name: T('layout.' + LAYOUTS[touchLayout]) });
+  }
+  applyTouchLayout();
+  if (touchLayoutBtn) touchLayoutBtn.addEventListener('click', () => {
+    touchLayout = (touchLayout + 1) % 3;
+    try { localStorage.setItem('alice-ufa-touch-layout', String(touchLayout)); } catch (e) { /* ignore */ }
+    applyTouchLayout();
+  });
+  if (window.UFA_I18N && UFA_I18N.onChange) UFA_I18N.onChange(() => { applyUiLarge(); applyTouchLayout(); });
 
   function showTouchTutorial() {
     const el = document.getElementById('touchTutorial');

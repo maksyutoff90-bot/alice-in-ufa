@@ -2418,3 +2418,22 @@ body.ui-large .dlg-text{font-size:18px}
 body.ui-large .sheet-head h2{font-size:28px}
 body.ui-large .hub-info strong{font-size:15px}
 body.ui-large .hub-info p{font-size:12.5px}
+
+/* touch button layout presets */
+.touch-actions #touchBlock{order:1}
+.touch-actions #touchDodge{order:2}
+.touch-actions #touchAttack{order:3}
+.touch-actions #touchAction{order:4}
+body.touch-layout-1 .touch-actions #touchAction{order:1}
+body.touch-layout-1 .touch-actions #touchAttack{order:2}
+body.touch-layout-1 .touch-actions #touchBlock{order:3}
+body.touch-layout-1 .touch-actions #touchDodge{order:4}
+body.touch-layout-2 .touch-actions #touchAttack{order:1}
+body.touch-layout-2 .touch-actions #touchAction{order:2}
+body.touch-layout-2 .touch-actions #touchDodge{order:3}
+body.touch-layout-2 .touch-actions #touchBlock{order:4}
+
+/* smooth UI scale (HUD, hints, toasts) */
+#hudBar{zoom:var(--ui-scale,1)}
+.hint{zoom:var(--ui-scale,1)}
+.toasts{zoom:var(--ui-scale,1)}
