@@ -49,6 +49,7 @@
   const finalEl = document.getElementById('onlineFinal');
   const restartBtn = document.getElementById('onlineRestart');
   const leaveBtn = document.getElementById('onlineLeave');
+  const serverSetBtn = document.getElementById('onlineServerSet');
   const closeBtn = document.getElementById('onlineClose');
   const serverEl = document.getElementById('onlineServer');
 
@@ -116,6 +117,9 @@
       worldWaiting: 'Открытый мир: ждём второго игрока.',
       worldHint: 'Открытый мир работает на локальном сервере (npm start).',
       pagesBlocked: 'На GitHub Pages сервера нет. Запусти игру через npm start — онлайн заработает.',
+      serverBtn: 'Сервер',
+      serverPrompt: 'Адрес сервера (https://...). Пусто — локальный сервер.',
+      serverSaved: 'Сервер сохранён. Подключаюсь…',
       rooms: 'Открытые комнаты',
       refresh: 'Обновить',
       noRooms: 'Пока нет открытых комнат.',
@@ -193,6 +197,9 @@
       worldWaiting: 'Open world: waiting for the second player.',
       worldHint: 'Open world runs on the local server (npm start).',
       pagesBlocked: 'There is no server on GitHub Pages. Run the game with npm start to play online.',
+      serverBtn: 'Server',
+      serverPrompt: 'Server address (https://...). Empty for the local server.',
+      serverSaved: 'Server saved. Connecting…',
       rooms: 'Open rooms',
       refresh: 'Refresh',
       noRooms: 'No open rooms yet.',
@@ -343,9 +350,22 @@
     }
   }
 
-  const base = () => location.protocol === 'file:' ? 'http://localhost:8790' : location.origin;
+  const SERVER_KEY = 'alice-ufa-server';
+  const savedServer = () => {
+    try {
+      const q = new URLSearchParams(location.search).get('server');
+      if (q) { localStorage.setItem(SERVER_KEY, q); return q; }
+      return localStorage.getItem(SERVER_KEY) || '';
+    } catch (e) { return ''; }
+  };
+  const remoteServer = () => {
+    const s = String(savedServer() || '').trim();
+    if (!s) return '';
+    return (/^https?:\/\//i.test(s) ? s : 'https://' + s).replace(/\/+$/, '');
+  };
+  const base = () => remoteServer() || (location.protocol === 'file:' ? 'http://localhost:8790' : location.origin);
   const wsUrl = () => base().replace(/^http/, 'ws') + '/ws';
-  const staticHost = () => location.protocol === 'file:' || /(^|\.)github\.io$/i.test(location.hostname);
+  const staticHost = () => !remoteServer() && (location.protocol === 'file:' || /(^|\.)github\.io$/i.test(location.hostname));
 
   function setStatus(text, bad) {
     statusEl.textContent = text;
@@ -428,6 +448,7 @@
     inviteBtn.textContent = L().invite;
     hintEl.textContent = L().hint;
     if (serverLabel) serverLabel.textContent = L().serverLabel;
+    if (serverSetBtn) serverSetBtn.textContent = L().serverBtn || 'Сервер';
     leaveBtn.textContent = L().leave;
     restartBtn.textContent = L().restart;
     for (const b of modeBtns) b.textContent = b.dataset.mode === 'world' ? L().modeWorld : L().modeGame;
@@ -799,6 +820,19 @@
   inviteBtn.addEventListener('click', invite);
   copyBtn.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(room || ''); setStatus(L().copied); } catch (e) { setStatus(L().code + room); }
+  });
+  if (serverSetBtn) serverSetBtn.addEventListener('click', () => {
+    const next = window.prompt(L().serverPrompt, remoteServer() || '');
+    if (next === null) return;
+    const v = next.trim();
+    try {
+      if (v) localStorage.setItem(SERVER_KEY, v);
+      else localStorage.removeItem(SERVER_KEY);
+    } catch (e) { /* ignore */ }
+    setStatus(L().serverSaved);
+    if (serverEl) serverEl.textContent = base();
+    close(false);
+    open();
   });
   leaveBtn.addEventListener('click', () => {
     if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'leave' }));

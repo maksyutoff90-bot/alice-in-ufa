@@ -73,7 +73,7 @@
       corruption: 0, robertLeft: false, robertLetter: false, clubTipTotal: 0, clubShowTips: 0,
       romance: 0, dateDay: 0, nightDay: 0,
       pregnant: false, pregnantDay: 0, pregnancyKnown: false, baby: false, babyDay: 0,
-      childSex: '', childName: '', childCare: 100, childCareDay: 0, childStageSeen: 0, childChoice: '',
+      childSex: '', childName: '', childCare: 100, childCareDay: 0, childStageSeen: 0, childChoice: '', childSick: false, childLetterDay: 0, childLetters: 0,
       furniture: [], furnitureOrders: [],
       gun: null, ammo: { pistol: 0, smg: 0, rocket: 0 }, weapon: null, melee: null, scrap: 0, sold: false,
       bank: 0, impound: [],
@@ -289,6 +289,9 @@
     st.childCareDay = clamp(Number(st.childCareDay) || 0, 0, 99999);
     st.childStageSeen = clamp(Number(st.childStageSeen) || 0, 0, 2);
     st.childChoice = st.childChoice === 'stay' ? 'stay' : st.childChoice === 'moscow' ? 'moscow' : '';
+    st.childSick = !!st.childSick;
+    st.childLetterDay = clamp(Number(st.childLetterDay) || 0, 0, 99999);
+    st.childLetters = clamp(Number(st.childLetters) || 0, 0, 999);
     st.dateDay = clamp(Number(st.dateDay) || 0, 0, 99999);
     st.nightDay = clamp(Number(st.nightDay) || 0, 0, 99999);
     st.furniture = Array.isArray(st.furniture) ? st.furniture.filter(id => typeof id === 'string').slice(0, 30) : [];
@@ -3606,6 +3609,41 @@
           }
         });
       }, state.pregnancyKnown || state.energy < 10, state.pregnancyKnown ? T('preg.easyOnly') : T('toast.needEnergy'));
+      add(T('gym.waves'), () => {
+        if (!window.GAME_RING) return;
+        if (!useEnergy(14)) return;
+        hideSheets();
+        overlay = 'ring';
+        els.body.classList.add('modal-open');
+        window.GAME_RING.open(res => {
+          overlay = null;
+          els.body.classList.remove('modal-open');
+          updateHint();
+          if (res && res.win) {
+            const won = Math.max(1, res.wins || 1);
+            const pay = 100 + won * 60;
+            earn(pay, T('gym.waves'));
+            if (!state.melee) {
+              state.melee = 'bat';
+              applyOutfit();
+              toast(T('gym.bat'), 'ok', '🏏');
+            }
+            toast(T('gym.wavesWin', { n: won, pay }), 'ok', '🥊');
+          } else {
+            state.health = Math.max(10, state.health - 14);
+            toast(T('gym.wavesLose'), '', '!');
+          }
+          updateHUD(); save();
+        }, {
+          rounds: 5,
+          power: state.melee === 'bat' ? 2 : 0,
+          labels: { kicker: T('gym.wavesKicker'), title: T('gym.wavesTitle') },
+          looks: {
+            alice: Object.assign({}, PLAYER_LOOK),
+            enemy: { skin: '#c98f5e', hair: '#241a18', build: 'hulk', coat: '#2a3442', pants: '#1e2530', hatType: 'none', noStar: true }
+          }
+        });
+      }, state.pregnancyKnown || state.energy < 14, state.pregnancyKnown ? T('preg.easyOnly') : T('toast.needEnergy'));
     } else if (kind === 'salon') {
       text = T('activity.salonText');
       if (state.salon === 'hired') add(T('activity.salonWork'), () => { hideSheets(); startMakeup('shift'); });
@@ -3900,6 +3938,17 @@
       eyebrow = T('activity.child');
       title = stage === 'baby' ? T('child.cribTitle', { name }) : T('child.roomTitle', { name });
       text = T('child.status', { n: Math.round(state.childCare), stage: T('child.stage_' + stage), name });
+      if (state.childSick) text += ' · ' + T('child.sickShort');
+      if (state.childSick) {
+        add(T('child.treat'), () => {
+          if (!spend(150)) return;
+          state.childSick = false;
+          state.childCare = clamp(state.childCare + 20, 0, 100);
+          addTime(90); updateHUD(); save();
+          toast(T('child.treated', { name }), 'ok', '💊');
+          renderActivity('child');
+        }, state.money < 150, T('toast.noMoney'));
+      }
       const care = (n, time, label, okText) => add(label, () => {
         state.childCare = clamp(state.childCare + n, 0, 100);
         addTime(time); updateHUD(); save();
@@ -3939,11 +3988,13 @@
         if (!state.childChoice) {
           add(T('child.stay'), () => {
             state.childChoice = 'stay';
+            state.childLetterDay = 0;
             toast(T('child.stayed', { name }), 'ok', '🏠');
             hideSheets(); save(); refreshApartment();
           });
           add(T('child.moscow'), () => {
             state.childChoice = 'moscow';
+            state.childLetterDay = state.day;
             toast(T('child.left', { name }), 'ok', '🎓');
             hideSheets(); save(); refreshApartment();
           });
@@ -5749,9 +5800,21 @@
     if (state.day > state.childCareDay) {
       const days = Math.min(7, state.day - state.childCareDay);
       state.childCareDay = state.day;
-      state.childCare = clamp(state.childCare - 12 * days, 0, 100);
-      if (state.childCare <= 0) toast(T('child.cry', { name: state.childName }), '', '😢');
+      state.childCare = clamp(state.childCare - (state.childSick ? 18 : 12) * days, 0, 100);
+      if (state.childSick) {
+        toast(T('child.stillSick', { name: state.childName }), '', '🤒');
+      } else if (state.childCare < 20 && stage !== 'baby' && Math.random() < 0.5) {
+        state.childSick = true;
+        toast(T('child.sick', { name: state.childName }), '', '🤒');
+      } else if (state.childCare <= 0) toast(T('child.cry', { name: state.childName }), '', '😢');
       else if (state.childCare < 30) toast(T('child.sad', { name: state.childName, n: Math.round(state.childCare) }), '', '😕');
+      if (state.childChoice === 'moscow' && state.day >= (state.childLetterDay || state.babyDay) + 4) {
+        state.childLetterDay = state.day;
+        state.childLetters = (state.childLetters || 0) + 1;
+        toast(T('child.letter' + (((state.childLetters - 1) % 3) + 1), { name: state.childName }), 'ok', '✉');
+      } else if (state.childChoice === 'stay' && stage !== 'baby' && Math.random() < 0.35) {
+        toast(T('child.hug', { name: state.childName }), 'ok', '❤');
+      }
     }
   }
   function startPregnancyTest() {

@@ -28,7 +28,7 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   let active = false, cb = null, t = 0, timer = 30, over = false, raf = 0, last = 0;
-  let round = 1, rounds = 1, wins = 0, result = false;
+  let round = 1, rounds = 1, wins = 0, result = false, power = 0;
   let labelsOverride = null;
   let looksOverride = null;
   let p1 = null, p2 = null;
@@ -68,6 +68,7 @@
     labelsOverride = (opts && opts.labels) || null;
     looksOverride = (opts && opts.looks) || null;
     rounds = Math.max(1, Math.min(5, Number(opts && opts.rounds) || 1));
+    power = Math.max(0, Math.min(4, Number(opts && opts.power) || 0));
     round = 1; wins = 0; result = false;
     makeFighters();
     hitstop = 0; shake = 0; flash = 0; popups = []; sparks = []; announcement = 0;
@@ -124,7 +125,7 @@
     const dx = p2.x - p1.x;
     const inRange = Math.abs(dx) < 58 && p2.down < 0.35;
     if (inRange) {
-      const dmg = 7 + Math.floor(Math.random() * 7);
+      const dmg = 7 + Math.floor(Math.random() * 7) + power;
       p2.hp = Math.max(0, p2.hp - dmg);
       const dir = dx >= 0 ? 1 : -1;
       p2.kb = dir * (150 + dmg * 6);

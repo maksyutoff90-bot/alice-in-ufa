@@ -2384,3 +2384,4 @@ body.cinema #touchPad{z-index:60}
   .meter-val{font-size:14px}
   .hud-meters{gap:10px}
 }
+.online-foot-actions{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
