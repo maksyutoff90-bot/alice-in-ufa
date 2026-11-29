@@ -322,6 +322,7 @@
       props: baseProps.map(p => Object.assign({}, p)), npcs, solids, minimap: null
     };
     if (loc.id === 'street') scene.minimap = makeMinimap(scene);
+    initOwnerRoutine(loc.id);
     if (window.GAME_TRAFFIC) {
       if (loc.id === 'street') window.GAME_TRAFFIC.build(scene);
       else window.GAME_TRAFFIC.clear();
@@ -632,6 +633,13 @@
     bar: [[10, 10], [10, 5], [4, 10], [3, 10], [15, 10], [18, 4], [16, 5]],
     salon: [[11, 10], [6, 8], [3, 7], [18, 7], [21, 7], [21, 10]],
     club: [[8, 6], [10, 6], [3, 7], [7, 7], [2, 5], [6, 5]]
+  };
+  const OWNER_ROUTES = {
+    cafe: [[10, 4], [4, 9], [20, 8], [12, 2]],
+    bar: [[7, 4], [18, 4], [15, 10], [5, 10]],
+    salon: [[11, 4], [3, 8], [20, 8], [12, 9]],
+    store: [[7, 4], [4, 6], [18, 6], [10, 9]],
+    bakery: [[10, 4], [5, 3], [18, 6], [8, 9]]
   };
   let staff = [];
   function setPatronChat(p, text) {
@@ -1759,6 +1767,56 @@
   }
 
 
+  function initOwnerRoutine(room) {
+    const route = OWNER_ROUTES[room];
+    if (!route || !scene || !scene.npcs.length) return;
+    const owner = scene.npcs[0];
+    if (!owner) return;
+    owner.routine = {
+      points: route,
+      wait: 1.5 + Math.random() * 2.5,
+      moving: false,
+      idx: 0,
+      dir: 'down',
+      frame: 0
+    };
+  }
+  function updateNpcRoutines(dt) {
+    if (!scene || sleeping || dying || jobIntroActive || dialog.active || overlay) return;
+    const plan = OWNER_ROUTES[state.loc];
+    if (!plan) return;
+    const n = scene.npcs[0];
+    if (!n || !n.routine) return;
+    const r = n.routine;
+    if (r.moving) {
+      const tx = r.target[0] + 0.5, ty = r.target[1] + 0.7;
+      const dx = tx - n.x, dy = ty - n.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 0.08) {
+        n.x += dx / d * 0.55 * dt;
+        n.y += dy / d * 0.55 * dt;
+        r.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        r.frame = Math.floor(performance.now() / 150) % 2;
+      } else {
+        n.x = tx; n.y = ty;
+        r.moving = false;
+        r.frame = 0;
+        r.wait = 3.5 + Math.random() * 5;
+      }
+    } else {
+      r.wait -= dt;
+      if (r.wait <= 0) {
+        const hour = state.time / 60;
+        const base = hour < 12 ? 0 : hour < 18 ? 1 : 2;
+        let pick = (base + 1 + Math.floor(Math.random() * (plan.length - 1))) % plan.length;
+        if (pick === r.idx) pick = (pick + 1) % plan.length;
+        r.idx = pick;
+        r.target = plan[pick];
+        r.moving = true;
+      }
+    }
+  }
+
   function updateRobert(dt) {
     if (state.loc !== 'apartment' || !scene || !robertAI || sleeping || dying || jobIntroActive || dialog.active || overlay) return;
     const n = scene.npcs.find(x => x.name === 'Роберт' || x.name === 'Robert');
@@ -1899,6 +1957,7 @@
     if (resistCooldown > 0) resistCooldown = Math.max(0, resistCooldown - dt);
     if (mode === 'play' && !driving && !sleeping && !jobIntroActive) ensurePlayerFree();
     updateRobert(dt);
+    updateNpcRoutines(dt);
     updateCat(dt);
     updateTaxi(dt);
     updateAmbulance(dt);
@@ -2348,7 +2407,11 @@
             if (robertAI.moving) dir = robertAI.dir;
             else if (robertAI.faceDir) dir = robertAI.faceDir;
           }
-          const frame = isRob && robertAI && robertAI.moving ? Math.floor(t * 6) % 2 : 0;
+          let frame = isRob && robertAI && robertAI.moving ? Math.floor(t * 6) % 2 : 0;
+          if (!isRob && n.routine) {
+            if (n.routine.moving) { dir = n.routine.dir; frame = n.routine.frame; }
+            else frame = 0;
+          }
           if (isRob && robertAI && robertAI.action === 'sleep' && !robertAI.moving) {
             drawRobertSleeping(t);
           } else if (isRob && robertAI && robertAI.action === 'tv' && !robertAI.moving) {
@@ -6447,6 +6510,7 @@
       robertAI.bubble = action === 'sleep' ? '💤' : action === 'cook' ? '🍳' : action === 'tv' ? '🎮' : '🍽';
     },
     stepPatrons: (dt) => updatePatrons(dt),
+    stepOwners: (dt) => { for (let i = 0; i < 200; i++) updateNpcRoutines(dt || 0.05); },
     get combat() { return COMBAT; },
     get touchKeys() { return touchKeys; },
     damagePlayer, tryDodge,
