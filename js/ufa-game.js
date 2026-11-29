@@ -4672,7 +4672,13 @@
       add(T('phone.event'), () => openActivity('cityEvent'), state.eventDay === state.day, state.eventDay === state.day ? T('event.done') : '');
       add(T('phone.impound'), () => openActivity('impound'), !state.impound.length, T('impound.empty'));
       add(T('phone.robert'), () => openActivity('callRobert'), state.robertLeft, state.robertLeft ? T('phone.robertGone') : '');
-      add(T('phone.online'), () => { if (window.GAME_ONLINE) { hideSheets(); openOnline(); } }, !window.GAME_ONLINE, '');
+      add(T('phone.online'), () => {
+        if (!window.GAME_ONLINE && window.GAME_LAZY) {
+          window.GAME_LAZY.ensure('online').then(ok => { if (ok) { hideSheets(); openOnline(); } });
+          return;
+        }
+        if (window.GAME_ONLINE) { hideSheets(); openOnline(); }
+      }, false, '');
       add(T('dark.title'), () => openActivity('darkQuests'), (state.badPoints || 0) < 1, T('dark.locked'));
     } else if (kind === 'callRobert') {
       eyebrow = T('phone.robert'); title = T('phone.robert');
@@ -5435,7 +5441,10 @@
     }
   }
   function openSlots() {
-    if (!window.GAME_SLOTS) return;
+    if (!window.GAME_SLOTS) {
+      if (window.GAME_LAZY) window.GAME_LAZY.ensure('slots').then(ok => { if (ok) openSlots(); });
+      return;
+    }
     if (overlay) hideSheets();
     overlay = 'slots';
     els.body.classList.add('modal-open');
@@ -5554,7 +5563,11 @@
     });
   }
   function startRoachRace(choice) {
-    if (roachBusy || !window.GAME_ROACH) return;
+    if (roachBusy) return;
+    if (!window.GAME_ROACH) {
+      if (window.GAME_LAZY) window.GAME_LAZY.ensure('roach').then(ok => { if (ok) startRoachRace(choice); });
+      return;
+    }
     if (!spend(50)) return;
     roachBusy = true;
     hideSheets();
@@ -7325,6 +7338,14 @@
   }
   function showEnding(forceKind) {
     const kind = forceKind || resolveEnding();
+    if (kind === 'good' && !window.GAME_BEACH && window.GAME_LAZY) {
+      window.GAME_LAZY.ensure('beach').then(ok => { if (ok) showEnding(forceKind); });
+      return;
+    }
+    if (kind === 'prison' && !window.GAME_PRISON && window.GAME_LAZY) {
+      window.GAME_LAZY.ensure('prison').then(ok => { if (ok) showEnding(forceKind); });
+      return;
+    }
     mode = 'ending'; overlay = 'ending';
     els.body.classList.add('modal-open');
     if (kind === 'good' && window.GAME_BEACH) {
