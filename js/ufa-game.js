@@ -76,7 +76,7 @@
       childSex: '', childName: '', childCare: 100, childCareDay: 0, childStageSeen: 0, childChoice: '', childSick: false, childLetterDay: 0, childLetters: 0,
       childMood: 70, childGifts: 0, childBirthday: 0, childVisitDay: 0, childWithRobertUntil: 0,
       furniture: [], furnitureOrders: [],
-      gun: null, ammo: { pistol: 0, smg: 0, rocket: 0 }, weapon: null, melee: null, scrap: 0, sold: false,
+      gun: null, ammo: { pistol: 0, smg: 0, rocket: 0 }, weapon: null, melee: null, arenaWeapon: 'fists', arenaBest: 0, scrap: 0, sold: false,
       bank: 0, impound: [],
       visits: ['apartment'], finished: false, started: false
     };
@@ -153,6 +153,33 @@
   };
   const fmtMoney = n => '$' + Math.floor(Math.abs(Number(n) || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   const savings = () => (Number(state.money) || 0) + (Number(state.bank) || 0);
+  function takePhoto() {
+    const src = els.canvas;
+    if (!src) return;
+    const out = document.createElement('canvas');
+    out.width = src.width; out.height = src.height;
+    const g = out.getContext('2d');
+    g.drawImage(src, 0, 0);
+    const h = out.height;
+    g.fillStyle = 'rgba(6,10,16,.65)';
+    g.fillRect(0, h - 22, out.width, 22);
+    const peerHere = window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active && window.GAME_WORLDCOOP.peer &&
+      window.GAME_WORLDCOOP.peer.loc === state.loc;
+    const who = peerHere
+      ? T('photo.together', { name: window.GAME_WORLDCOOP.peer.name || 'Robert' })
+      : T('photo.solo');
+    g.fillStyle = '#ffe8c0';
+    g.font = '700 10px "Golos Text", sans-serif';
+    g.textBaseline = 'middle';
+    g.fillText(T('photo.caption', { day: state.day, time: timeStr(state.time) }) + ' · ' + who, 8, h - 11);
+    const a = document.createElement('a');
+    a.download = 'alice-ufa-' + Date.now() + '.png';
+    a.href = out.toDataURL('image/png');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast(T('photo.saved'), 'ok', '📸');
+  }
   function phaseOf() {
     const h = (((state.time % 1440) + 1440) % 1440) / 60;
     if (h >= 5 && h < 8) return 'morning';
@@ -315,6 +342,8 @@
     };
     if (!['pistol', 'smg', 'rocket'].includes(st.weapon) || !st.ammo[st.weapon]) st.weapon = null;
     st.melee = st.melee === 'bat' ? 'bat' : null;
+    st.arenaWeapon = st.arenaWeapon === 'bat' && st.melee === 'bat' ? 'bat' : 'fists';
+    st.arenaBest = clamp(Number(st.arenaBest) || 0, 0, 5);
     if (!st.weapon) {
       for (const k of ['rocket', 'smg', 'pistol']) if (st.ammo[k] > 0) { st.weapon = k; break; }
     }
@@ -3595,7 +3624,13 @@
       add(T('activity.play'), () => { hideSheets(); startConsoleScene(false); });
       add(T('activity.coop'), () => { hideSheets(); startConsoleScene(true); }, state.robertLeft || !state.coopUnlocked, state.robertLeft ? T('phone.robertGone') : T('activity.coopLocked'));
     } else if (kind === 'gym') {
-      text = T('activity.gymText');
+      const canBat = state.melee === 'bat';
+      if (!canBat && state.arenaWeapon === 'bat') state.arenaWeapon = 'fists';
+      text = T('activity.gymText') + ' · ' + T('gym.record', { n: state.arenaBest || 0 });
+      add(T('gym.weapon', { name: state.arenaWeapon === 'bat' ? T('gym.batName') : T('gym.fists') }), () => {
+        state.arenaWeapon = state.arenaWeapon === 'bat' ? 'fists' : 'bat';
+        save(); renderActivity('gym');
+      }, !canBat, T('gym.needBat'));
       add(T('activity.workout'), () => {
         if (!useEnergy(20)) return;
         addTime(60); state.health = clamp(state.health + 5, 0, 100); updateHUD(); save(); toast(T('toast.health', { n: Math.round(state.health) }), 'ok', '✚'); renderActivity(kind);
@@ -3616,6 +3651,7 @@
             earn(pay, T('gym.arena'));
             if (!state.melee) {
               state.melee = 'bat';
+              state.arenaWeapon = 'bat';
               applyOutfit();
               toast(T('gym.bat'), 'ok', '🏏');
             }
@@ -3627,6 +3663,7 @@
           updateHUD(); save();
         }, {
           rounds: 3,
+          power: state.arenaWeapon === 'bat' ? 2 : 0,
           labels: { kicker: T('gym.arenaKicker'), title: T('gym.arenaTitle') },
           looks: {
             alice: Object.assign({}, PLAYER_LOOK),
@@ -3637,6 +3674,8 @@
       add(T('gym.waves'), () => {
         if (!window.GAME_RING) return;
         if (!useEnergy(14)) return;
+        const shadowBoss = state.day % 2 === 0;
+        const bossName = shadowBoss ? T('gym.bossShadow') : T('gym.bossButcher');
         hideSheets();
         overlay = 'ring';
         els.body.classList.add('modal-open');
@@ -3650,8 +3689,13 @@
             earn(pay, T('gym.waves'));
             if (!state.melee) {
               state.melee = 'bat';
+              state.arenaWeapon = 'bat';
               applyOutfit();
               toast(T('gym.bat'), 'ok', '🏏');
+            }
+            if (won > (state.arenaBest || 0)) {
+              state.arenaBest = won;
+              toast(T('gym.newRecord', { n: won }), 'ok', '🏆');
             }
             toast(res.boss ? T('gym.bossWin', { pay }) : T('gym.wavesWin', { n: won, pay }), 'ok', res.boss ? '👑' : '🥊');
           } else {
@@ -3662,12 +3706,15 @@
         }, {
           rounds: 5,
           boss: true,
-          power: state.melee === 'bat' ? 2 : 0,
+          bossName,
+          power: state.arenaWeapon === 'bat' ? 2 : 0,
           labels: { kicker: T('gym.wavesKicker'), title: T('gym.wavesTitle') },
           looks: {
             alice: Object.assign({}, PLAYER_LOOK),
             enemy: { skin: '#c98f5e', hair: '#241a18', build: 'hulk', coat: '#2a3442', pants: '#1e2530', hatType: 'none', noStar: true },
-            boss: { skin: '#8a5a3a', hair: '#1a1210', hairStyle: 'mohawk', build: 'hulk', coat: '#7a1f2a', scarf: '#3a0f14', pants: '#1e1418', hatType: 'none', sleeveless: true, tattoo: 'spider', scar: 'brow', noStar: true }
+            boss: shadowBoss
+              ? { skin: '#b0a8c8', hair: '#12101a', hairStyle: 'long', build: 'slim', coat: '#1a1826', scarf: '#3a2a5a', pants: '#14121e', hatType: 'hood', hat: '#1a1826', glasses: 'dark', noStar: true }
+              : { skin: '#8a5a3a', hair: '#1a1210', hairStyle: 'mohawk', build: 'hulk', coat: '#7a1f2a', scarf: '#3a0f14', pants: '#1e1418', hatType: 'none', sleeveless: true, tattoo: 'spider', scar: 'brow', noStar: true }
           }
         });
       }, state.pregnancyKnown || state.energy < 14, state.pregnancyKnown ? T('preg.easyOnly') : T('toast.needEnergy'));
@@ -3863,6 +3910,20 @@
         toast(T('club.danced'), 'ok', '♪');
         hideSheets(); updateHUD();
       }, state.energy < 10, T('toast.needEnergy'));
+      const co = window.GAME_WORLDCOOP;
+      const partnerHere = co && co.active && co.peer && co.peer.loc === 'club' &&
+        Math.hypot(co.peer.x - player.x, co.peer.y - player.y) < 160;
+      if (partnerHere) {
+        add(T('club.danceTogether'), () => {
+          if (!useEnergy(8)) return;
+          state.romance = clamp((state.romance || 0) + 10, 0, 100);
+          state.drunk = clamp(state.drunk + 8, 0, 100);
+          addTime(60); updateHUD(); save();
+          co.emote('hug');
+          toast(T('club.dancedTogether', { name: co.peer.name || 'Robert' }), 'ok', '❤');
+          hideSheets();
+        }, state.energy < 8, T('toast.needEnergy'));
+      }
     } else if (kind === 'clubWork') {
       eyebrow = T('club.title'); title = T('club.work');
       text = T('club.workText') + ' · ' + T('club.corruption', { n: Math.round(state.corruption || 0) }) + ' · ' + T('club.tipsTotal', { n: Math.round(state.clubTipTotal || 0) }) + ' · ' + T('club.showLevel', { n: clubStripLevel() });
@@ -4116,6 +4177,7 @@
       add(T('phone.sms') + (unreadSms() ? ' · ' + unreadSms() : ''), () => openActivity('sms'), false, unreadSms() ? T('sms.unread', { n: unreadSms() }) : T('sms.empty'));
       add(T('phone.taxi'), () => openActivity('taxiDest'), state.loc !== 'street' || driving || !!taxi || state.money < TAXI_FARE, state.loc !== 'street' ? T('taxi.needStreet') : state.money < TAXI_FARE ? T('taxi.noMoney') : '');
       add(T('phone.bank'), () => openActivity('bank'));
+      add(T('phone.photo'), takePhoto);
       add(T('phone.dealer'), () => openActivity('carDealer'));
       add(T('phone.event'), () => openActivity('cityEvent'), state.eventDay === state.day, state.eventDay === state.day ? T('event.done') : '');
       add(T('phone.impound'), () => openActivity('impound'), !state.impound.length, T('impound.empty'));

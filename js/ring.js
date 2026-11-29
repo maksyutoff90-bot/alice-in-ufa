@@ -32,6 +32,7 @@
   let labelsOverride = null;
   let looksOverride = null;
   let bossLook = null;
+  let bossName = '';
   let p1 = null, p2 = null;
   let keys = {};
   let hitstop = 0, shake = 0, flash = 0;
@@ -42,7 +43,7 @@
     ? { win: 'YOU WIN', lose: 'YOU LOSE', hit: 'HIT', block: 'BLOCK', down: 'DOWN', getup: 'GET UP', ko: 'KO', kicker: 'PRISON GYM', title: 'The Ring', punch: 'PUNCH (F)', blockBtn: 'BLOCK (S)', alice: 'ALICE', enemy: 'OPPONENT', boss: 'BOSS' }
     : { win: 'ПОБЕДА', lose: 'ПОРАЖЕНИЕ', hit: 'УДАР', block: 'БЛОК', down: 'В НОКДАУНЕ', getup: 'ВСТАЁТ', ko: 'НОКАУТ', kicker: 'ТЮРЕМНЫЙ СПОРТЗАЛ', title: 'Ринг', punch: 'УДАР (F)', blockBtn: 'БЛОК (S)', alice: 'ЭЛИС', enemy: 'СОПЕРНИК', boss: 'БОСС' };
   function syncEnemyLabel() {
-    enemyEl.textContent = p2 && p2.boss ? L().boss : L().enemy;
+    enemyEl.textContent = p2 && p2.boss ? (bossName || L().boss) : L().enemy;
   }
   function syncLabels() {
     kickerEl.textContent = labelsOverride && labelsOverride.kicker ? labelsOverride.kicker : L().kicker;
@@ -74,6 +75,7 @@
     labelsOverride = (opts && opts.labels) || null;
     looksOverride = (opts && opts.looks) || null;
     bossLook = (opts && opts.looks && opts.looks.boss) || null;
+    bossName = String((opts && opts.bossName) || '');
     boss = !!(opts && opts.boss);
     rounds = Math.max(1, Math.min(5, Number(opts && opts.rounds) || 1));
     power = Math.max(0, Math.min(4, Number(opts && opts.power) || 0));
@@ -344,6 +346,21 @@
     ellipse(140, 58, 70, 18, '#fff4d8');
     ellipse(340, 58, 70, 18, '#fff4d8');
     c.globalAlpha = 1;
+
+    // зрители
+    const cheer = shake > 2 || flash > 0;
+    for (let i = 0; i < 22; i++) {
+      const sx = 14 + i * 21 + (i % 2 ? 6 : 0);
+      const sy = 34 + (i % 2) * 15 + Math.sin(time * 2 + i) * 1.2;
+      const body = ['#2a211c', '#33261f', '#241c18'][i % 3];
+      R(sx, sy, 7, 7, body);
+      R(sx + 1, sy - 5, 5, 5, i % 4 === 0 ? '#c99a7a' : '#8a6248');
+      R(sx + 1, sy - 6, 5, 1, '#3a2a20');
+      if (cheer) {
+        R(sx - 1, sy - 9, 2, 6, body);
+        R(sx + 6, sy - 9, 2, 6, body);
+      }
+    }
 
     // настил ринга
     R(36, 66, 408, 8, '#5e4128');
