@@ -76,8 +76,8 @@
       childSex: '', childName: '', childCare: 100, childCareDay: 0, childStageSeen: 0, childChoice: '', childSick: false, childLetterDay: 0, childLetters: 0,
       childMood: 70, childGifts: 0, childBirthday: 0, childVisitDay: 0, childWithRobertUntil: 0,
       furniture: [], furnitureOrders: [],
-      gun: null, ammo: { pistol: 0, smg: 0, rocket: 0 }, weapon: null, melee: null, arenaWeapon: 'fists', arenaBest: 0, scrap: 0, sold: false,
-      businessKiosk: false, businessWash: false,
+      gun: null, ammo: { pistol: 0, smg: 0, rocket: 0 }, weapon: null, melee: null, arenaWeapon: 'fists', arenaBest: 0, arenaTop: [], scrap: 0, sold: false,
+      businessKiosk: false, businessWash: false, rentDue: 0, escapePlan: 0, seasonSeen: 0,
       bank: 0, impound: [],
       visits: ['apartment'], finished: false, started: false
     };
@@ -348,8 +348,12 @@
     st.melee = st.melee === 'bat' ? 'bat' : null;
     st.arenaWeapon = st.arenaWeapon === 'bat' && st.melee === 'bat' ? 'bat' : 'fists';
     st.arenaBest = clamp(Number(st.arenaBest) || 0, 0, 5);
+    st.arenaTop = Array.isArray(st.arenaTop) ? st.arenaTop.filter(x => x && Number(x.n) > 0).slice(0, 3).map(x => ({ n: clamp(Number(x.n) || 0, 0, 5), day: clamp(Number(x.day) || 1, 1, 99999) })) : [];
     st.businessKiosk = !!st.businessKiosk;
     st.businessWash = !!st.businessWash;
+    st.rentDue = clamp(Number(st.rentDue) || 0, 0, 99999);
+    st.escapePlan = clamp(Number(st.escapePlan) || 0, 0, 100);
+    st.seasonSeen = clamp(Number(st.seasonSeen) || 0, 0, 99999);
     if (!st.weapon) {
       for (const k of ['rocket', 'smg', 'pistol']) if (st.ammo[k] > 0) { st.weapon = k; break; }
     }
@@ -1136,10 +1140,16 @@
       particles.push({ x: Math.random() * W, y: Math.random() * H, s: Math.random() > .75 ? 2 : 1, sp: .5 + Math.random(), a: .3 + Math.random() * .5, sw: Math.random() * 6 });
     }
   }
+  const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+  const seasonOf = day => SEASONS[Math.floor((((Number(day) || 1) - 1) % 112) / 28)];
   function ensureWeather() {
     if (state.weatherDay === state.day) return;
     const r = (state.day * 37 + (Number(state.storyStep) || 0) * 11) % 100;
-    state.weather = r < 22 ? 'rain' : r < 36 ? 'snow' : 'clear';
+    const season = seasonOf(state.day);
+    if (season === 'winter') state.weather = r < 38 ? 'snow' : r < 48 ? 'rain' : 'clear';
+    else if (season === 'autumn') state.weather = r < 32 ? 'rain' : 'clear';
+    else if (season === 'summer') state.weather = r < 14 ? 'rain' : 'clear';
+    else state.weather = r < 24 ? 'rain' : 'clear';
     state.weatherDay = state.day;
   }
   function unreadSms() {
@@ -2082,6 +2092,25 @@
       if (income > 0) {
         state.money += income;
         toast(T('business.income', { n: income }), 'ok', '💼');
+        updateHUD(); save();
+      }
+      const si = Math.floor((((state.day - 1) % 112) / 28));
+      if (state.seasonSeen !== si + 1) {
+        state.seasonSeen = si + 1;
+        if (state.day > 1) toast(T('season.changed', { name: T('season.' + SEASONS[si]) }), 'ok', '🍂');
+      }
+      if (state.day % 30 === 0) {
+        toast(T('holiday.' + (((state.day / 30 - 1) % 3) + 1)), 'ok', '🎉');
+      }
+      if (state.day % 7 === 0) {
+        state.rentDue = (state.rentDue || 0) + 250;
+        toast(T('rent.due', { n: 250 }), '', '🏠');
+      }
+      if (state.rentDue > 0 && state.money > 0) {
+        const pay = Math.min(state.money, state.rentDue);
+        state.money -= pay;
+        state.rentDue -= pay;
+        toast(T('rent.paid', { n: pay }), 'ok', '🏠');
         updateHUD(); save();
       }
     }
@@ -3701,6 +3730,9 @@
       const canBat = state.melee === 'bat';
       if (!canBat && state.arenaWeapon === 'bat') state.arenaWeapon = 'fists';
       text = T('activity.gymText') + ' · ' + T('gym.record', { n: state.arenaBest || 0 });
+      if (state.arenaTop && state.arenaTop.length) {
+        text += ' · ' + T('gym.top', { list: state.arenaTop.map(x => x.n + '/5').join(', ') });
+      }
       add(T('gym.weapon', { name: state.arenaWeapon === 'bat' ? T('gym.batName') : T('gym.fists') }), () => {
         state.arenaWeapon = state.arenaWeapon === 'bat' ? 'fists' : 'bat';
         save(); renderActivity('gym');
@@ -3748,8 +3780,13 @@
       add(T('gym.waves'), () => {
         if (!window.GAME_RING) return;
         if (!useEnergy(14)) return;
-        const shadowBoss = state.day % 2 === 0;
-        const bossName = shadowBoss ? T('gym.bossShadow') : T('gym.bossButcher');
+        const bossKind = state.day % 3;
+        const bossName = bossKind === 0 ? T('gym.bossShadow') : bossKind === 1 ? T('gym.bossButcher') : T('gym.bossChampion');
+        const bossLook = bossKind === 0
+          ? { skin: '#b0a8c8', hair: '#12101a', hairStyle: 'long', build: 'slim', coat: '#1a1826', scarf: '#3a2a5a', pants: '#14121e', hatType: 'hood', hat: '#1a1826', glasses: 'dark', noStar: true }
+          : bossKind === 1
+            ? { skin: '#8a5a3a', hair: '#1a1210', hairStyle: 'mohawk', build: 'hulk', coat: '#7a1f2a', scarf: '#3a0f14', pants: '#1e1418', hatType: 'none', sleeveless: true, tattoo: 'spider', scar: 'brow', noStar: true }
+            : { skin: '#c98f5e', hair: '#241a18', hairStyle: 'buzz', build: 'stocky', coat: '#c9a24a', scarf: '#8a6a2a', pants: '#2f3d4d', hatType: 'none', sleeveless: true, noStar: true };
         hideSheets();
         overlay = 'ring';
         els.body.classList.add('modal-open');
@@ -3771,6 +3808,8 @@
               state.arenaBest = won;
               toast(T('gym.newRecord', { n: won }), 'ok', '🏆');
             }
+            state.arenaTop = [{ n: won, day: state.day }].concat(state.arenaTop || [])
+              .sort((a, b) => b.n - a.n).slice(0, 3);
             toast(res.boss ? T('gym.bossWin', { pay }) : T('gym.wavesWin', { n: won, pay }), 'ok', res.boss ? '👑' : '🥊');
           } else {
             state.health = Math.max(10, state.health - 14);
@@ -3786,9 +3825,7 @@
           looks: {
             alice: Object.assign({}, PLAYER_LOOK),
             enemy: { skin: '#c98f5e', hair: '#241a18', build: 'hulk', coat: '#2a3442', pants: '#1e2530', hatType: 'none', noStar: true },
-            boss: shadowBoss
-              ? { skin: '#b0a8c8', hair: '#12101a', hairStyle: 'long', build: 'slim', coat: '#1a1826', scarf: '#3a2a5a', pants: '#14121e', hatType: 'hood', hat: '#1a1826', glasses: 'dark', noStar: true }
-              : { skin: '#8a5a3a', hair: '#1a1210', hairStyle: 'mohawk', build: 'hulk', coat: '#7a1f2a', scarf: '#3a0f14', pants: '#1e1418', hatType: 'none', sleeveless: true, tattoo: 'spider', scar: 'brow', noStar: true }
+            boss: bossLook
           }
         });
       }, state.pregnancyKnown || state.energy < 14, state.pregnancyKnown ? T('preg.easyOnly') : T('toast.needEnergy'));
@@ -3812,6 +3849,18 @@
     } else if (kind === 'sofa') {
       text = T('activity.sofaText');
       add(T('activity.hug'), () => { addTime(15); state.energy = clamp(state.energy + 5, 0, 100); updateHUD(); save(); toast('Роберт обнял тебя. +5 энергии', 'ok', '♥'); hideSheets(); });
+      const co = window.GAME_WORLDCOOP;
+      if (co && co.active && co.peer && co.peer.loc === 'apartment' && Math.hypot(co.peer.x - player.x, co.peer.y - player.y) < 180) {
+        add(T('activity.together'), () => {
+          addTime(30);
+          state.romance = clamp((state.romance || 0) + 8, 0, 100);
+          state.energy = clamp(state.energy + 5, 0, 100);
+          updateHUD(); save();
+          co.emote('hug');
+          toast(T('activity.togetherText', { name: co.peer.name || 'Robert' }), 'ok', '❤');
+          hideSheets();
+        });
+      }
     } else if (kind === 'mirror') {
       text = T('activity.mirrorText');
       add(T('activity.practice'), () => { if (!useEnergy(10)) return; state.skill++; addTime(30); updateHUD(); save(); toast(T('toast.master', { n: state.skill }), 'ok', '✦'); renderActivity(kind); }, state.energy < 10, T('toast.needEnergy'));
@@ -3964,8 +4013,15 @@
       add(T('prison.dig'), () => escapePrison('tunnel'), !night || !state.prisonTool, !night ? T('prison.notNight') : T('prison.needTool'));
     } else if (kind === 'prisonEscapeMenu') {
       eyebrow = T('prison.escape'); title = T('prison.escape');
-      text = T('prison.escapeText') + ' · ' + T('prison.alert', { n: Math.round(state.prisonAlert || 0) });
+      text = T('prison.escapeText') + ' · ' + T('prison.alert', { n: Math.round(state.prisonAlert || 0) }) + ' · ' + T('prison.planStatus', { n: Math.round(state.escapePlan || 0) });
       const night = state.time >= 22 * 60 || state.time < 5 * 60;
+      add(T('prison.plan'), () => {
+        if (!useEnergy(10)) return;
+        state.escapePlan = Math.min(100, (state.escapePlan || 0) + 20);
+        addTime(120); updateHUD(); save();
+        toast(T('prison.planDone', { n: state.escapePlan }), 'ok', '🗺');
+        renderActivity('prisonEscapeMenu');
+      }, (state.escapePlan || 0) >= 100 || state.energy < 10, (state.escapePlan || 0) >= 100 ? T('prison.planFull') : T('toast.needEnergy'));
       add(T('prison.tunnel'), () => escapePrison('tunnel'), !night || !state.prisonTool, !night ? T('prison.notNight') : T('prison.needTool'));
       add(T('prison.keys'), () => state.prisonKeys ? escapePrison('keys') : openActivity('prisonKeys'), false, state.prisonKeys ? '' : T('prison.keysGot'));
       add(T('prison.uniform'), () => state.prisonUniform ? escapePrison('uniform') : openActivity('prisonUniform'), false, state.prisonUniform ? '' : T('prison.uniformGot'));
@@ -5120,7 +5176,9 @@
   function escapePrison(method) {
     if (!state.inPrison) return;
     let chance = method === 'tunnel' ? 0.58 : method === 'keys' ? 0.62 : 0.7;
+    chance += Math.min(0.2, (state.escapePlan || 0) * 0.002);
     chance -= Math.min(0.3, (state.prisonAlert || 0) * 0.003);
+    state.escapePlan = 0;
     if (method === 'tunnel' && !state.prisonTool) { toast(T('prison.needTool'), '', '!'); return; }
     if (method === 'keys' && !state.prisonKeys) { toast(T('prison.keysGot'), '', '🔑'); return; }
     if (method === 'uniform' && !state.prisonUniform) { toast(T('prison.uniformGot'), '', '▣'); return; }
@@ -6595,6 +6653,8 @@
       row(T('journal.earnedTotal'), fmtMoney(state.earned)) +
       row(T('journal.savings'), fmtMoney(savings())) +
       row(T('journal.clients'), state.clients) + row(T('journal.days'), state.day) +
+      row(T('journal.season'), T('season.' + seasonOf(state.day))) +
+      row(T('journal.rent'), fmtMoney(state.rentDue || 0)) +
       '</div>' +
       (state.baby || state.pregnancyKnown
         ? '<h3>' + T('journal.family') + '</h3><p id="journalFamily">' +
