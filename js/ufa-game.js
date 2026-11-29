@@ -8,6 +8,7 @@
   const ART = window.GAME_ART;
   const AUDIO = window.GAME_AUDIO;
   const COMBAT = window.GAME_COMBAT;
+  const WORLD = window.GAME_WORLDCOOP;
   const I = window.UFA_I18N;
   const T = (k, v) => I.t(k, v);
   const TILE = 16, W = 384, H = 240;
@@ -1819,6 +1820,10 @@
   function update(dt) {
     navPulse = (navPulse + dt) % 10;
     if (COMBAT) COMBAT.update(dt);
+    if (WORLD && WORLD.active) {
+      WORLD.tick(dt);
+      WORLD.update({ x: player.x, y: player.y, loc: state.loc, dir: player.dir, frame: player.frame, moving: player.moving });
+    }
     updateSms(dt);
     updateClubTips(dt);
     updateClubStaff(dt);
@@ -2035,6 +2040,10 @@
     ctx.restore();
   }
 
+  function currentLook() {
+    return (WORLD && WORLD.active && WORLD.selfLook) ? WORLD.selfLook() : PLAYER_LOOK;
+  }
+
   function render(t) {
     if (!scene) return;
     ctx.clearRect(0, 0, W, H);
@@ -2116,6 +2125,9 @@
         if (!inView(tp.x * TILE - 16, tp.y * TILE - 52, 32, 70)) continue;
         list.push({ kind: 'transitSign', ref: tp, base: (tp.y + 1) * TILE });
       }
+    }
+    if (WORLD && WORLD.active && WORLD.peer && WORLD.peer.loc === state.loc) {
+      list.push({ kind: 'peer', ref: WORLD.peer, base: WORLD.peer.y });
     }
     if (state.carActive) list.push({ kind: 'car', base: car.y });
     if (state.loc === 'street') {
@@ -2231,6 +2243,34 @@
         drawPatronFx(p, t);
       } else if (it.kind === 'transitSign') {
         drawTransitSign(it.ref, t);
+      } else if (it.kind === 'peer') {
+        const p = it.ref;
+        ART.drawPerson(ctx, p.x, p.y, WORLD.peerLook(), p.dir, p.frame, 1);
+        ctx.font = '700 7px "Golos Text", sans-serif';
+        const nm = p.name || 'Robert';
+        const tw = ctx.measureText(nm).width + 8;
+        R(ctx, p.x - tw / 2, p.y - 38, tw, 10, 'rgba(8,14,21,.8)');
+        ctx.fillStyle = '#9fd8ff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(nm, p.x, p.y - 33);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        const pc = WORLD.peerChat;
+        if (pc) {
+          ctx.font = '700 7px "Golos Text", sans-serif';
+          const bw = Math.min(130, ctx.measureText(pc.text).width + 10);
+          const bx = Math.max(4, Math.min(W - bw - 4, p.x - bw / 2));
+          const by = p.y - 54;
+          R(ctx, bx, by, bw, 12, 'rgba(8,12,16,.88)');
+          R(ctx, bx, by, bw, 1, 'rgba(159,216,255,.6)');
+          ctx.fillStyle = '#cfeaff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(pc.text, bx + bw / 2, by + 6);
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'alphabetic';
+        }
       } else if (it.kind === 'handcart') {
         ART.drawHandCart(ctx, it.ref.x, it.ref.y, player.dir, t);
       } else if (it.kind === 'garageCar') {
@@ -2276,7 +2316,7 @@
         }
       } else {
         const punchP = attackAnim > 0 && attackKind === 'punch' ? 1 - attackAnim / 0.25 : 0;
-        ART.drawPerson(ctx, player.x, player.y, PLAYER_LOOK, player.dir, player.frame, 1, { punch: punchP });
+        ART.drawPerson(ctx, player.x, player.y, currentLook(), player.dir, player.frame, 1, { punch: punchP });
         if (COMBAT) COMBAT.drawWorld(ctx, player, t);
         if (attackKind === 'kick' && attackAnim > 0) {
           const k = 1 - attackAnim / 0.38;
@@ -2289,6 +2329,21 @@
           ctx.arc(player.x + dx * 8, player.y - 7 + dy * 6, 7, 0, Math.PI * 2);
           ctx.stroke();
           ctx.globalAlpha = 1;
+        }
+        if (WORLD && WORLD.ownChat) {
+          const oc = WORLD.ownChat;
+          ctx.font = '700 7px "Golos Text", sans-serif';
+          const bw = Math.min(130, ctx.measureText(oc.text).width + 10);
+          const bx = Math.max(4, Math.min(W - bw - 4, player.x - bw / 2));
+          const by = player.y - 38;
+          R(ctx, bx, by, bw, 12, 'rgba(8,12,16,.88)');
+          R(ctx, bx, by, bw, 1, 'rgba(255,217,138,.6)');
+          ctx.fillStyle = '#ffe8b0';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(oc.text, bx + bw / 2, by + 6);
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'alphabetic';
         }
         if (attackKind === 'stomp' && attackAnim > 0) {
           const k = 1 - attackAnim / 0.34;
@@ -2386,6 +2441,23 @@
       ctx.fillRect(0, 0, W, H);
     }
     drawMinimap(t);
+    if (WORLD && WORLD.active) {
+      const p = WORLD.peer;
+      const nm = p ? (p.name || 'Robert') : 'Robert';
+      const text = p ? (p.loc === state.loc ? T('world.online', { name: nm }) : T('world.other', { name: nm })) : T('world.enter', { name: nm });
+      ctx.font = '700 8px "Golos Text", sans-serif';
+      const bw = Math.round(ctx.measureText(text).width) + 16;
+      const bx = 8, by = H - 46;
+      R(ctx, bx, by, bw, 13, 'rgba(8,14,21,.8)');
+      R(ctx, bx, by, bw, 1, 'rgba(159,216,255,.5)');
+      ctx.fillStyle = '#9fd8ff';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx + 6, by + 7);
+      ctx.fillStyle = 'rgba(255,232,176,.6)';
+      ctx.font = '600 6px "Golos Text", sans-serif';
+      ctx.fillText(T('world.hint'), bx + 6, by + 18);
+      ctx.textBaseline = 'alphabetic';
+    }
     drawWeaponWanted(t);
     drawNavArrow(t);
     if (arrest) drawArrest(t);
@@ -2409,7 +2481,7 @@
       const gx = player.x - cam.x + Math.sin(t * 3.4) * (6 + 18 * d);
       const gy = player.y - cam.y + Math.cos(t * 2.6) * (3 + 10 * d);
       ctx.globalAlpha = 0.08 + 0.18 * d;
-      ART.drawPerson(ctx, gx, gy, PLAYER_LOOK, player.dir, player.frame, 1);
+      ART.drawPerson(ctx, gx, gy, currentLook(), player.dir, player.frame, 1);
       ctx.globalAlpha = 1;
     }
     const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.14, W / 2, H / 2, H * 0.78);
@@ -2494,57 +2566,7 @@
     ctx.globalAlpha = 1;
   }
   function drawWeaponWanted(t) {
-    if (state.wanted) {
-      const active = window.GAME_POLICE && window.GAME_POLICE.active;
-      const info = active ? window.GAME_POLICE.closestUnit(player.x, player.y) : null;
-      const district = info ? D.districtAt(info.unit.x, info.unit.y, I.lang) : '';
-      const compactH = active ? 34 : state.wanted >= 2 ? 19 : 13;
-      const x = W - 108, y = 54;
-      R(ctx, x - 2, y - 2, 106, compactH + 4, 'rgba(8,14,21,.94)');
-      R(ctx, x - 2, y - 2, 106, 1, 'rgba(232,180,90,.55)');
-      ctx.save();
-      ctx.textBaseline = 'middle';
-      ctx.font = '700 7px "Golos Text", sans-serif';
-      ctx.fillStyle = '#ff9a8a';
-      ctx.fillText(I.lang === 'en' ? 'WANTED' : 'РОЗЫСК', x + 3, y + 5);
-      for (let i = 0; i < 5; i++) {
-        const sx = x + 55 + i * 8, sy = y + 5;
-        const on = i < state.wanted;
-        ctx.globalAlpha = on ? (0.75 + 0.25 * Math.sin(t * 4 + i)) : 0.24;
-        ctx.fillStyle = on ? (i < 2 ? '#ff5a4a' : i < 4 ? '#ffb04a' : '#ff7a3a') : '#6a4a3a';
-        ctx.beginPath();
-        for (let k = 0; k < 10; k++) {
-          const ang = -Math.PI / 2 + k * Math.PI / 5;
-          const r = k % 2 ? 1.5 : 3;
-          const px = sx + Math.cos(ang) * r, py = sy + Math.sin(ang) * r;
-          if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        }
-        ctx.closePath(); ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-      ctx.font = '600 6px "Golos Text", sans-serif';
-      if (active) {
-        ctx.fillStyle = '#ffd9a8';
-        ctx.fillText(district, x + 3, y + 14);
-        const esc = Math.round((window.GAME_POLICE.escape || 0) * 100);
-        ctx.fillStyle = esc > 0 ? '#9fe0a8' : '#8a7a66';
-        ctx.textAlign = 'right';
-        ctx.fillText(T('police.hideProgress', { n: esc }), x + 101, y + 14);
-        ctx.textAlign = 'left';
-        const wp = state.wanted >= 4 ? T('police.weapon45') : state.wanted === 3 ? T('police.weapon3') : state.wanted === 2 ? T('police.weapon2') : T('police.weapon1');
-        ctx.fillStyle = '#ffc0a0';
-        ctx.fillText(wp, x + 3, y + 22);
-        R(ctx, x + 3, y + 27, 99, 2, 'rgba(80,60,50,.6)');
-        if (esc > 0) R(ctx, x + 3, y + 27, 99 * esc / 100, 2, '#7fe0a0');
-        R(ctx, x + 3, y + 31, 99, 2, 'rgba(80,60,50,.35)');
-        if (state.wanted >= 2) R(ctx, x + 3, y + 31, 99 * Math.max(0.12, state.wanted / 5), 2, '#ff6a4a');
-      } else if (state.wanted >= 2) {
-        const wp = state.wanted >= 4 ? T('police.weapon45') : state.wanted === 3 ? T('police.weapon3') : T('police.weapon2');
-        ctx.fillStyle = '#ff9a8a';
-        ctx.fillText(wp, x + 3, y + 13);
-      }
-      ctx.restore();
-    }
+    if (window.GAME_WANTED) window.GAME_WANTED.draw(ctx, W, state, player, T, D, I);
     if (state.weapon && state.ammo && state.ammo[state.weapon] > 0) {
       const k = state.weapon;
       const txt = weaponLabel(k) + ' · ' + state.ammo[k];
@@ -2594,7 +2616,7 @@
     ctx.save();
     ctx.translate(pxx, pyy);
     ctx.scale(1.35, 1.35);
-    ART.drawPerson(ctx, 0, 0, PLAYER_LOOK, a.car ? 'right' : 'down', 0, 1, { cuffed: a.t > 1.55 });
+    ART.drawPerson(ctx, 0, 0, currentLook(), a.car ? 'right' : 'down', 0, 1, { cuffed: a.t > 1.55 });
     ctx.restore();
     ctx.save();
     ctx.translate(cx - 40 - (1 - emerge) * 10, pyy);
@@ -5791,6 +5813,8 @@
     if (code === 'KeyL') { I.toggleLang(); return; }
     if (code === 'KeyP') { e.preventDefault(); if (mode !== 'title' && !overlay) openActivity('phone'); return; }
     if (code === 'KeyR') { e.preventDefault(); cycleRadio(); return; }
+    if (code === 'KeyY') { e.preventDefault(); if (WORLD && WORLD.active) WORLD.chat(); return; }
+    if (code === 'KeyU') { e.preventDefault(); if (WORLD && WORLD.active) WORLD.leaveWorld(); return; }
     if (code === 'KeyF') { e.preventDefault(); attack(); return; }
     if (code === 'KeyK') { e.preventDefault(); if (COMBAT) COMBAT.setBlock(true); return; }
     if (code === 'KeyC') { e.preventDefault(); tryDodge(); return; }
@@ -5808,6 +5832,24 @@
     if (COMBAT) COMBAT.setBlock(false);
   });
   window.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('#stage,#hudBar,.touch-pad')) e.preventDefault(); });
+  window.addEventListener('worldcoop:enter', () => {
+    overlay = null;
+    els.body.classList.remove('modal-open');
+    updateHint();
+    toast(T('world.enter', { name: WORLD && WORLD.role === 'p1' ? 'Robert' : 'Alice' }), 'ok', '●');
+  });
+  window.addEventListener('worldcoop:peer', e => {
+    const name = e && e.detail && e.detail.name ? e.detail.name : 'Robert';
+    toast(T('world.online', { name }), 'ok', '●');
+  });
+  window.addEventListener('worldcoop:leave', () => {
+    toast(T('world.left', { name: WORLD && WORLD.role === 'p1' ? 'Robert' : 'Alice' }), '', '●');
+  });
+  setInterval(() => {
+    if (WORLD && WORLD.active) {
+      WORLD.update({ x: player.x, y: player.y, loc: state.loc, dir: player.dir, frame: player.frame, moving: player.moving });
+    }
+  }, 100);
   els.canvas.addEventListener('pointerdown', e => {
     if (e.button === 2 && COMBAT && canInput()) { e.preventDefault(); COMBAT.setBlock(true); }
   });
@@ -5970,13 +6012,15 @@
     get cam() { return cam; }, get storeShoppers() { return storeShoppers; },
     get patrons() { return patrons; },
     get staff() { return staff; },
+    get npcs() { return scene ? scene.npcs : []; },
+    debugClubStaffSwap: () => { clubStaffTimer = 0; updateClubStaff(0.1); },
     stepPatrons: (dt) => updatePatrons(dt),
     get combat() { return COMBAT; },
     get touchKeys() { return touchKeys; },
     damagePlayer, tryDodge,
     setAttackCooldown: v => { attackCool = Math.max(0, Number(v) || 0); },
     saveToSlot, loadSlotData, renderSlots,
-    openTransit, cycleRadio,
+    openTransit, cycleRadio, openActivity,
     get taxi() { return taxi; }, get ambulance() { return ambulance; }, get arrest() { return arrest; },
     giveWeapon: (k, n) => grantWeapon(k, n || 8), cycleWeapon, attack,
     get shots() { return playerShots; }, get weaponDrops() { return weaponDrops; },

@@ -109,14 +109,14 @@
     const forward = rand() < 0.5;
     const from = forward ? e.a : e.b;
     const to = forward ? e.b : e.a;
-    const type = pick(['soviet', 'soviet', 'soviet', 'soviet', 'foreign', 'foreign', 'foreign', 'sport', 'suv']);
+    const type = rand() < 0.09 ? 'bus' : pick(['soviet', 'soviet', 'soviet', 'soviet', 'foreign', 'foreign', 'foreign', 'sport', 'suv']);
     const colors = CAR_TYPES[type] && CAR_TYPES[type].colors;
     const car = {
       edge: e, from, to,
       t: 0.08 + rand() * 0.75,
-      speed: 44 + rand() * 28,
+      speed: type === 'bus' ? (26 + rand() * 10) : (44 + rand() * 28),
       type,
-      color: colors ? pick(colors) : pick(CAR_COLORS),
+      color: type === 'bus' ? pick(['#e8c24a', '#d9a64f', '#e8e2d2']) : (colors ? pick(colors) : pick(CAR_COLORS)),
       angle: 0, x: 0, y: 0,
       waiting: false, checked: false,
       nextEdge: null, nextTo: null, nextAxis: 'h'

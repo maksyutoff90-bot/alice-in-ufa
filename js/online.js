@@ -15,6 +15,8 @@
   const copyBtn = document.getElementById('onlineCopy');
   const startBtn = document.getElementById('onlineStart');
   const inviteBtn = document.getElementById('onlineInvite');
+  const worldEnterBtn = document.getElementById('onlineWorldEnter');
+  const modeBtns = Array.from(document.querySelectorAll('.online-mode-btn'));
   const hintEl = document.getElementById('onlineHint');
   const lobbyEl = document.getElementById('onlineLobby');
   const gameWrap = document.getElementById('onlineGameWrap');
@@ -87,7 +89,13 @@
       hint: 'Создай комнату и отправь код Роберту. Или введи код, чтобы присоединиться.',
       serverLabel: 'Сервер:',
       leave: 'Выйти из комнаты',
-      restart: 'Ещё раз'
+      restart: 'Ещё раз',
+      modeGame: 'Мини-игра',
+      modeWorld: 'Открытый мир',
+      enterWorld: 'Войти в мир',
+      worldReady: 'Партнёр в сети. Можно гулять по Уфе вместе.',
+      worldWaiting: 'Открытый мир: ждём второго игрока.',
+      worldHint: 'Открытый мир работает на локальном сервере (npm start).'
     },
     en: {
       connecting: 'Connecting…',
@@ -141,13 +149,20 @@
       hint: 'Create a room and send the code to Robert. Or enter a code to join.',
       serverLabel: 'Server:',
       leave: 'Leave the room',
-      restart: 'Again'
+      restart: 'Again',
+      modeGame: 'Mini-game',
+      modeWorld: 'Open world',
+      enterWorld: 'Enter the world',
+      worldReady: 'Partner is online. Explore Ufa together.',
+      worldWaiting: 'Open world: waiting for the second player.',
+      worldHint: 'Open world runs on the local server (npm start).'
     }
   };
   const L = () => STR[window.UFA_I18N && window.UFA_I18N.lang === 'en' ? 'en' : 'ru'];
 
   let active = false, ws = null, role = null, room = null, state = null, started = false;
   let raf = 0, keys = {}, peerReady = false, closeCb = null;
+  let lobbyMode = 'game', roomMode = 'game', worldActive = false;
 
   const base = () => location.protocol === 'file:' ? 'http://localhost:8790' : location.origin;
   const wsUrl = () => base().replace(/^http/, 'ws') + '/ws';
@@ -180,6 +195,8 @@
     if (serverLabel) serverLabel.textContent = L().serverLabel;
     leaveBtn.textContent = L().leave;
     restartBtn.textContent = L().restart;
+    for (const b of modeBtns) b.textContent = b.dataset.mode === 'world' ? L().modeWorld : L().modeGame;
+    if (worldEnterBtn) worldEnterBtn.textContent = L().enterWorld;
     if (!nameEl.value || nameEl.value === 'Элис' || nameEl.value === 'Alice') nameEl.value = L().nameAlice;
   }
   function open(onClose) {
@@ -187,11 +204,18 @@
     closeCb = onClose || null;
     screen.hidden = false;
     applyLabels();
+    lobbyMode = 'game'; roomMode = 'game'; worldActive = false;
+    setMode('game');
+    if (worldEnterBtn) worldEnterBtn.hidden = true;
     serverEl.textContent = base();
     setStatus(L().connecting);
     lobbyEl.hidden = false; gameWrap.hidden = true; overEl.hidden = true;
     roomEl.hidden = true; startBtn.hidden = true; inviteBtn.hidden = true;
     connect();
+  }
+  function setMode(mode) {
+    lobbyMode = mode === 'world' ? 'world' : 'game';
+    for (const b of modeBtns) b.classList.toggle('active', b.dataset.mode === lobbyMode);
   }
   function connect() {
     if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
@@ -203,6 +227,7 @@
     ws.onclose = () => {
       setStatus(L().closed, true);
       started = false; state = null; role = null; room = null;
+      if (window.GAME_WORLDCOOP && worldActive) { window.GAME_WORLDCOOP.detach(true); worldActive = false; }
     };
     ws.onerror = () => setStatus(L().serverDown, true);
     ws.onmessage = e => {
@@ -210,15 +235,26 @@
       if (m.type === 'hello') { setStatus(L().online); return; }
       if (m.type === 'created' || m.type === 'joined') {
         room = m.room; role = m.role; peerReady = false;
+        roomMode = m.mode === 'world' ? 'world' : 'game';
         roomEl.hidden = false; roomCodeEl.textContent = room;
         inviteBtn.hidden = false;
-        startBtn.hidden = role !== 'p1';
-        setStatus(role === 'p1' ? L().created : L().joined);
+        startBtn.hidden = roomMode === 'world' ? true : role !== 'p1';
+        if (worldEnterBtn) worldEnterBtn.hidden = roomMode !== 'world';
+        setStatus(roomMode === 'world' ? (role === 'p1' ? L().worldWaiting : L().joined) : (role === 'p1' ? L().created : L().joined));
         return;
       }
       if (m.type === 'ready') {
         peerReady = true;
-        setStatus(L().peerJoined);
+        if (roomMode === 'world' && worldEnterBtn) worldEnterBtn.hidden = false;
+        setStatus(roomMode === 'world' ? L().worldReady : L().peerJoined);
+        return;
+      }
+      if (m.type === 'world_state') {
+        if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onState(m);
+        return;
+      }
+      if (m.type === 'world_chat') {
+        if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onChat(m);
         return;
       }
       if (m.type === 'started') {
@@ -249,6 +285,7 @@
         started = false; state = null;
         gameWrap.hidden = true; lobbyEl.hidden = false; overEl.hidden = true;
         startBtn.hidden = role !== 'p1';
+        if (worldActive && window.GAME_WORLDCOOP) { window.GAME_WORLDCOOP.detach(true); worldActive = false; }
         setStatus(m.type === 'peer_left' ? L().peerLeft : L().stopped, true);
         return;
       }
@@ -260,6 +297,7 @@
   }
   function close(silent) {
     active = false;
+    if (window.GAME_WORLDCOOP && worldActive) { window.GAME_WORLDCOOP.detach(true); worldActive = false; }
     if (ws) { try { ws.send(JSON.stringify({ type: 'leave' })); ws.close(); } catch (e) {} }
     ws = null; started = false; state = null; role = null; room = null;
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -272,7 +310,7 @@
 
   function createRoom() {
     if (!ws || ws.readyState !== 1) return setStatus(L().noConn, true);
-    ws.send(JSON.stringify({ type: 'create', name: nameEl.value || L().nameAlice }));
+    ws.send(JSON.stringify({ type: 'create', name: nameEl.value || L().nameAlice, mode: lobbyMode }));
   }
   function joinRoom() {
     const code = (codeEl.value || '').trim().toUpperCase();
@@ -367,6 +405,19 @@
     c.fill();
   }
 
+  for (const b of modeBtns) {
+    b.addEventListener('click', () => {
+      if (room || started) return;
+      setMode(b.dataset.mode);
+      if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('select');
+    });
+  }
+  if (worldEnterBtn) worldEnterBtn.addEventListener('click', () => {
+    if (!ws || ws.readyState !== 1 || roomMode !== 'world' || !room) return;
+    worldActive = true;
+    if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.attach(ws, { role, room, peerName: role === 'p1' ? 'Robert' : 'Alice' });
+    screen.hidden = true;
+  });
   createBtn.addEventListener('click', createRoom);
   joinBtn.addEventListener('click', joinRoom);
   startBtn.addEventListener('click', () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'start' })); });

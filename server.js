@@ -141,10 +141,10 @@ function code() {
 function send(ws, obj) { try { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); } catch (e) {} }
 function broadcast(room, obj) { for (const p of room.players) send(p.ws, obj); }
 function newPlayer(x, y) { return { x, y, vy: 0, onGround: true, dir: 'right', frame: 0 }; }
-function makeRoom() {
+function makeRoom(kind) {
   return {
-    code: code(), players: [], started: false, tick: null,
-    state: null, inputs: { p1: { left: false, right: false }, p2: { left: false, right: false } },
+    code: code(), kind: kind === 'world' ? 'world' : 'game', players: [], started: false, tick: null,
+    state: null, world: {}, inputs: { p1: { left: false, right: false }, p2: { left: false, right: false } },
     createdAt: Date.now()
   };
 }
@@ -225,10 +225,10 @@ wss.on('connection', ws => {
     if (!m || typeof m.type !== 'string') return;
     if (m.type === 'create') {
       removePlayer(ws);
-      const room = makeRoom();
+      const room = makeRoom(m.mode);
       room.players.push({ ws, role: 'p1', name: String(m.name || 'Элис').slice(0, 20) });
       rooms.set(room.code, room);
-      send(ws, { type: 'created', room: room.code, role: 'p1' });
+      send(ws, { type: 'created', room: room.code, role: 'p1', mode: room.kind });
       return;
     }
     if (m.type === 'join') {
@@ -237,8 +237,12 @@ wss.on('connection', ws => {
       if (room.players.length >= 2) return send(ws, { type: 'error', error: 'room_full' });
       removePlayer(ws);
       room.players.push({ ws, role: 'p2', name: String(m.name || 'Роберт').slice(0, 20) });
-      send(ws, { type: 'joined', room: room.code, role: 'p2' });
+      send(ws, { type: 'joined', room: room.code, role: 'p2', mode: room.kind });
       broadcast(room, { type: 'ready' });
+      // отдаём новому игроку уже известное состояние мира
+      if (room.kind === 'world' && room.world && room.world.p1) {
+        send(ws, { type: 'world_state', role: 'p1', state: room.world.p1 });
+      }
       return;
     }
     // room actions
@@ -248,6 +252,28 @@ wss.on('connection', ws => {
       if (p) { room = r; player = p; break; }
     }
     if (!room || !player) return;
+    if (room.kind === 'world') {
+      if (m.type === 'world_state') {
+        const st = m.state || {};
+        const clean = {
+          x: Math.max(0, Math.min(4000, Number(st.x) || 0)),
+          y: Math.max(0, Math.min(4000, Number(st.y) || 0)),
+          loc: String(st.loc || 'street').slice(0, 24),
+          dir: ['up', 'down', 'left', 'right'].indexOf(st.dir) !== -1 ? st.dir : 'down',
+          frame: st.frame ? 1 : 0,
+          moving: !!st.moving
+        };
+        room.world[player.role] = clean;
+        for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_state', role: player.role, state: clean });
+        return;
+      }
+      if (m.type === 'world_chat') {
+        for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_chat', role: player.role, name: player.name, text: String(m.text || '').slice(0, 90) });
+        return;
+      }
+      if (m.type === 'leave') { removePlayer(ws); return; }
+      return;
+    }
     if (m.type === 'start' && player.role === 'p1') { startGame(room); return; }
     if (m.type === 'move') {
       room.inputs[player.role].left = !!m.left;

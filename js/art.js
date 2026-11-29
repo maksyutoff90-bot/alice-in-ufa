@@ -2592,6 +2592,31 @@
       R(c, 14, -7, 2, 4, '#ffe9a8'); R(c, 14, 3, 2, 4, '#ffe9a8');
       R(c, -16, -7, 2, 3, '#c8443b'); R(c, -16, 4, 2, 3, '#c8443b');
       c.globalAlpha = moving ? 0.16 : 0.06; R(c, -4, -7, 8, 1, '#fff'); c.globalAlpha = 1;
+    } else if (type === 'bus') {
+      // городской автобус: длинный, жёлтый, с окнами и маршрутом
+      c.globalAlpha = 0.26; ellipsePx(c, 0, 4, 24, 8, '#000'); c.globalAlpha = 1;
+      R(c, -16, -9, 6, 4, '#111'); R(c, -16, 5, 6, 4, '#111');
+      R(c, 10, -9, 6, 4, '#111'); R(c, 10, 5, 6, 4, '#111');
+      R(c, -22, -7, 44, 14, color || '#e8c24a');
+      R(c, -22, -7, 44, 2, shade(color || '#e8c24a', 0.2));
+      R(c, -22, 5, 44, 2, shade(color || '#e8c24a', -0.24));
+      R(c, -21, -4, 9, 8, '#9fd0e8');
+      R(c, -10, -4, 8, 8, '#9fd0e8');
+      R(c, 0, -4, 8, 8, '#9fd0e8');
+      R(c, 10, -4, 8, 8, '#9fd0e8');
+      R(c, -21, -4, 9, 1, '#d8f0ff');
+      R(c, -10, -4, 8, 1, '#d8f0ff');
+      R(c, 0, -4, 8, 1, '#d8f0ff');
+      R(c, 10, -4, 8, 1, '#d8f0ff');
+      R(c, -20, 3, 36, 2, '#3d6c99');
+      R(c, 19, -2, 3, 2, '#ffe9a8'); R(c, 19, 2, 3, 2, '#ffe9a8');
+      R(c, -23, -2, 2, 2, '#c8443b'); R(c, -23, 2, 2, 2, '#c8443b');
+      c.font = '700 5px "Golos Text", sans-serif';
+      c.fillStyle = '#2a2418';
+      c.textAlign = 'center';
+      c.fillText('UFA', 0, -4);
+      c.textAlign = 'left';
+      c.globalAlpha = moving ? 0.14 : 0.05; R(c, -6, -6, 12, 1, '#fff'); c.globalAlpha = 1;
     } else if (type === 'police') {
       // полицейская машина: белая, синяя полоса, мигалка
       c.globalAlpha = 0.28; ellipsePx(c, 0, 3, 16, 8, '#000'); c.globalAlpha = 1;

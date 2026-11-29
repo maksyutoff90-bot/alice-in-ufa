@@ -60,6 +60,55 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await a.screenshot({ path: path.join(__dirname, 'coop-a.png') });
   await b.screenshot({ path: path.join(__dirname, 'coop-b.png') });
 
-  console.log(JSON.stringify({ code, stateA, stateB, errors }, null, 2));
+  // ---------- открытый мир ----------
+  const c = await openGame();
+  const d = await openGame();
+  await c.evaluate(() => window.GAME_ONLINE.open());
+  await d.evaluate(() => window.GAME_ONLINE.open());
+  await sleep(700);
+  await c.evaluate(() => {
+    const w = document.querySelector('.online-mode-btn[data-mode="world"]');
+    if (w) w.click();
+    document.getElementById('onlineCreate').click();
+  });
+  let worldCode = '';
+  for (let i = 0; i < 30; i++) {
+    await sleep(150);
+    worldCode = await c.evaluate(() => document.getElementById('onlineRoomCode').textContent || '');
+    if (/^[A-Z2-9]{4}$/.test(worldCode)) break;
+  }
+  if (!/^[A-Z2-9]{4}$/.test(worldCode)) throw new Error('world room not created: ' + worldCode);
+  await d.evaluate(code => { document.getElementById('onlineCode').value = code; document.getElementById('onlineJoin').click(); }, worldCode);
+  await sleep(1000);
+  const worldReady = await c.evaluate(() => ({
+    enter: !document.getElementById('onlineWorldEnter').hidden,
+    startHidden: document.getElementById('onlineStart').hidden,
+    status: document.getElementById('onlineStatus').textContent
+  }));
+  if (!worldReady.enter) throw new Error('world enter button is hidden');
+  await c.evaluate(() => document.getElementById('onlineWorldEnter').click());
+  await d.evaluate(() => document.getElementById('onlineWorldEnter').click());
+  await sleep(700);
+  const worldOnA = await c.evaluate(() => ({
+    active: !!(window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active),
+    role: window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.role,
+    overlay: document.body.classList.contains('modal-open')
+  }));
+  const worldOnB = await d.evaluate(() => !!(window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active));
+  await c.evaluate(() => __UFA.changeLocation('street', [50, 50]));
+  await d.evaluate(() => __UFA.changeLocation('street', [52, 52]));
+  await sleep(500);
+  await c.evaluate(() => __UFA.setPos(800, 800));
+  await sleep(900);
+  const peerSeen = await d.evaluate(() => {
+    const p = window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.peer;
+    return p ? { loc: p.loc, x: Math.round(p.x), y: Math.round(p.y) } : null;
+  });
+  if (!worldOnA.active || !worldOnB) throw new Error('world co-op did not activate');
+  if (!peerSeen || peerSeen.loc !== 'street') throw new Error('peer state was not received');
+  await c.screenshot({ path: path.join(__dirname, 'coop-world-a.png') });
+  await d.screenshot({ path: path.join(__dirname, 'coop-world-b.png') });
+
+  console.log(JSON.stringify({ code, stateA, stateB, worldCode, worldReady, worldOnA, peerSeen, errors }, null, 2));
   await browser.close();
 })().catch(e => { console.error('COOP FAIL:', e.message); process.exit(1); });
