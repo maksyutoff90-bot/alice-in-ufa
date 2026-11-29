@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: alice-in-ufa
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: DATA_DIR
+        value: /data
+      - key: ALLOWED_EMAIL
+        value: maksyutoff90@gmail.com
+      # SMTP (optional, for invite emails)
+      # - key: SMTP_HOST
+      #   sync: false
+      # - key: SMTP_USER
+      #   sync: false
+      # - key: SMTP_PASS
+      #   sync: false
+      # - key: SMTP_PORT
+      #   value: "587"
+      # - key: SMTP_FROM
+      #   sync: false
+    # For persistent accounts.json use a paid plan and a disk:
+    # disk:
+    #   name: data
+    #   mountPath: /data
+    #   sizeGB: 1

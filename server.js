@@ -15,6 +15,8 @@ const nodemailer = require('nodemailer');
 
 const ROOT = __dirname;
 loadEnv();
+const DATA_DIR = process.env.DATA_DIR || ROOT;
+try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) { /* ignore */ }
 const PORT = Number(process.env.PORT) || 8790;
 const HOST = process.env.HOST || '0.0.0.0';
 const ALLOWED_EMAIL = (process.env.ALLOWED_EMAIL || 'maksyutoff90@gmail.com').toLowerCase();
@@ -51,7 +53,7 @@ function loadEnv() {
 }
 
 /* ------------------------------ аккаунты ------------------------------ */
-const ACCOUNTS_FILE = path.join(ROOT, 'accounts.json');
+const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
 let accounts = {};
 const sessions = new Map();
 try {
@@ -129,8 +131,14 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (req.method === 'OPTIONS') { cors(res); res.writeHead(204); res.end(); return; }
 
-  if (url.pathname === '/api/health') {
-    json(res, 200, { ok: true, smtp: !!getTransport(), allowedEmail: ALLOWED_EMAIL });
+  if (url.pathname === '/api/health' || url.pathname === '/healthz') {
+    json(res, 200, {
+      ok: true,
+      uptime: Math.round(process.uptime()),
+      rooms: typeof rooms !== 'undefined' ? rooms.size : 0,
+      accounts: Object.keys(accounts).length,
+      smtp: !!getTransport()
+    });
     return;
   }
 

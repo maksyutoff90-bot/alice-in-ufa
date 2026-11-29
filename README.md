@@ -97,6 +97,28 @@ npm run test:all     # всё подряд (нужен запущенный npm 
 
 ---
 
+## Деплой сервера
+
+Онлайн, аккаунты и друзья работают только при запущенном `server.js`. Для постоянного онлайна с GitHub Pages нужен внешний Node-хостинг с HTTPS/WSS.
+
+В репозитории уже есть:
+
+- `Dockerfile` и `.dockerignore`;
+- `render.yaml` — Blueprint для Render;
+- `railway.json` — Railway;
+- `fly.toml` — Fly.io;
+- `DEPLOY.md` — пошаговая инструкция для Render, Railway, Fly и VPS.
+
+После деплоя открой игру с адресом сервера:
+
+```
+https://maksyutoff90-bot.github.io/alice-in-ufa/?server=https://твой-сервер
+```
+
+или нажми в онлайне кнопку **«Сервер»** и вставь адрес.
+
+---
+
 ## Структура
 
 ```

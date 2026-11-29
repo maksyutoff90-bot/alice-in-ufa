@@ -1,0 +1,20 @@
+app = "alice-in-ufa"
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8790"
+  DATA_DIR = "/data"
+
+[http_service]
+  internal_port = 8790
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[mounts]]
+  source = "alice_data"
+  destination = "/data"
