@@ -21,7 +21,7 @@
   const startBtn = document.getElementById('introStart');
 
   const MEI = {
-    skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', glasses: 'white', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8',
+    skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8',
     coat: '#e08aa8', scarf: '#fff0d8', hat: '#e8b45a', hatType: 'none',
     pants: '#2f3d4d', backpack: true, pin: 'heart', noStar: true
   };

@@ -177,7 +177,7 @@
       line: 1 + Math.floor(rand() * 4),
       hp: 2, money: 10 + Math.floor(rand() * 51),
       down: 0, flee: 0, hitCool: 0, dead: false, blood: false,
-      angry: false, attack: 0, atkCool: 0, kvx: 0, kvy: 0,
+      angry: false, attack: 0, atkCool: 0, windup: 0, kvx: 0, kvy: 0,
       robber: false, cower: false, hold: false
     };
     chooseWalk(w, false);
@@ -202,13 +202,25 @@
       w.blood = true;
       w.down = 999;
       w.attack = 0;
+      w.windup = 0;
       w.kvx = (dx / d) * 74;
       w.kvy = (dy / d) * 42;
       return 'dead';
     }
+    if (amount < 2) {
+      w.stagger = 0.3;
+      w.angry = true;
+      w.attack = Math.max(w.attack || 0, 2.5);
+      w.windup = 0;
+      w.atkCool = Math.min(w.atkCool || 0, 0.55);
+      w.kvx = (dx / d) * 26;
+      w.kvy = (dy / d) * 12;
+      return 'stagger';
+    }
     w.down = 1.5 + rand() * 1.5;
     w.angry = rand() < 0.55;
     w.attack = 0;
+    w.windup = 0;
     w.atkCool = 0.8;
     w.kvx = (dx / d) * (44 + amount * 8);
     w.kvy = (dy / d) * (22 + amount * 4);
@@ -223,6 +235,7 @@
     w.kvx = 0;
     w.kvy = 0;
     w.attack = 0;
+    w.windup = 0;
     w.frame = 0;
     return true;
   }
@@ -421,17 +434,25 @@
         const dx = ctx.player.x - w.x, dy = ctx.player.y - w.y;
         const d = Math.hypot(dx, dy) || 1;
         w.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
-        if (d > 13) {
+        if (w.windup > 0) {
+          w.windup -= dt;
+          w.frame = 0;
+          if (w.windup <= 0 && d < 22) {
+            w.atkCool = 1.2;
+            if (ctx.onWalkerHit) ctx.onWalkerHit(w);
+          }
+        } else if (d > 13) {
           w.x += (dx / d) * 62 * dt;
           w.y += (dy / d) * 62 * dt;
         } else if (w.atkCool <= 0) {
-          w.atkCool = 1.15;
-          if (ctx.onWalkerHit) ctx.onWalkerHit(w);
+          w.windup = 0.42;
+          w.atkCool = 1.2;
+          w.frame = 0;
         }
         w.anim += dt * 12;
-        w.frame = Math.floor(w.anim) % 2;
+        if (w.windup <= 0) w.frame = Math.floor(w.anim) % 2;
         w.attack -= dt;
-        if (w.attack <= 0) { w.flee = 1.6; w.angry = false; }
+        if (w.attack <= 0) { w.flee = 1.6; w.angry = false; w.windup = 0; }
         continue;
       }
       if (w.hold || w.cower) { w.frame = 0; continue; }

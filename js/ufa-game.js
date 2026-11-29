@@ -7,6 +7,7 @@
   const D = window.GAME_DATA;
   const ART = window.GAME_ART;
   const AUDIO = window.GAME_AUDIO;
+  const COMBAT = window.GAME_COMBAT;
   const I = window.UFA_I18N;
   const T = (k, v) => I.t(k, v);
   const TILE = 16, W = 384, H = 240;
@@ -23,12 +24,15 @@
     energyBar: $('energyBar'), hungerBar: $('hungerBar'), healthBar: $('healthBar'), goalBar: $('goalBar'),
     btnJournal: $('btnJournal'), btnMap: $('btnMap'), btnPhone: $('btnPhone'), btnLang: $('btnLang'), btnLangTitle: $('btnLangTitle'),
     btnSound: $('btnSound'), btnHelp: $('btnHelp'), soundIcon: $('soundIcon'),
+    btnFull: $('btnFull'), fullIcon: $('fullIcon'),
+    joystick: $('joystick'), joystickKnob: $('joystickKnob'),
     title: $('titleScreen'), btnContinue: $('btnContinue'), btnNew: $('btnNew'), btnHow: $('btnHow'),
     locationCard: $('locationCard'), locName: $('locName'), locTag: $('locTag'),
     hint: $('hint'),
     dialogue: $('dialogue'), dlgName: $('dlgName'), dlgRole: $('dlgRole'), dlgText: $('dlgText'),
     dlgNext: $('dlgNext'), dlgPortrait: $('dlgPortrait'), dlgBadge: $('dlgBadge'),
     touchPad: $('touchPad'), touchAction: $('touchAction'), touchAttack: $('touchAttack'), touchWeapon: $('touchWeapon'),
+    touchBlock: $('touchBlock'), touchDodge: $('touchDodge'),
     hub: $('hubScreen'), hubTabs: $('hubTabs'), hubBody: $('hubBody'), hubHint: $('hubHint'),
     activity: $('activityScreen'), actEyebrow: $('activityEyebrow'), actTitle: $('activityTitle'), actText: $('activityText'),
     actActions: $('activityActions'), actFoot: $('activityFoot'),
@@ -269,6 +273,7 @@
   function build(id, spawn) {
     const loc = cities.find(c => c.id === id) || cities[0];
     state.loc = id;
+    if (COMBAT) COMBAT.reset();
     chaseThemeOn = id === 'street' && state.wanted > 0;
     if (window.GAME_AUDIO && window.GAME_AUDIO.playLocationTheme) window.GAME_AUDIO.playLocationTheme(chaseThemeOn ? 'chase' : id);
     if (!state.visits.includes(id)) state.visits.push(id);
@@ -592,17 +597,36 @@
 
   /* ------------------------------ посетители кафе, бара, салона, клуба ------------------------------ */
   const PATRON_PLANS = {
-    cafe: { count: 4, aisle: [10, 9], spots: [[3, 8], [7, 8], [17, 8], [21, 8], [4, 10], [12, 10]] },
-    bar: { count: 5, aisle: [10, 10], spots: [[5, 5], [8, 5], [11, 5], [3, 10], [15, 10], [16, 5]] },
-    salon: { count: 3, aisle: [10, 8], spots: [[3, 7], [6, 7], [18, 7], [21, 7], [13, 10]] },
-    club: { count: 3, aisle: [10, 8], spots: [[2, 5], [4, 5], [6, 5], [8, 6], [10, 6]] }
+    cafe: { count: 4, aisle: [10, 9], spots: [[3, 8], [7, 8], [17, 8], [21, 8], [4, 10], [12, 10], [3, 11], [21, 11]] },
+    bar: { count: 5, aisle: [10, 10], spots: [[5, 5], [8, 5], [11, 5], [3, 10], [15, 10], [16, 5], [4, 11], [16, 11]] },
+    salon: { count: 3, aisle: [10, 8], spots: [[3, 7], [6, 7], [18, 7], [21, 7], [13, 10], [5, 11], [20, 11]] },
+    club: { count: 3, aisle: [10, 8], spots: [[2, 5], [4, 5], [6, 5], [8, 6], [10, 6], [3, 7], [7, 7]] }
   };
   const PATRON_CHAT = {
-    cafe: ['patron.cafe1', 'patron.cafe2', 'patron.cafe3'],
-    bar: ['patron.bar1', 'patron.bar2', 'patron.bar3'],
-    salon: ['patron.salon1', 'patron.salon2', 'patron.salon3'],
-    club: ['patron.club1', 'patron.club2', 'patron.club3']
+    cafe: ['patron.cafe1', 'patron.cafe2', 'patron.cafe3', 'patron.cafe4', 'patron.cafe5'],
+    bar: ['patron.bar1', 'patron.bar2', 'patron.bar3', 'patron.bar4', 'patron.bar5'],
+    salon: ['patron.salon1', 'patron.salon2', 'patron.salon3', 'patron.salon4', 'patron.salon5'],
+    club: ['patron.club1', 'patron.club2', 'patron.club3', 'patron.club4', 'patron.club5']
   };
+  const STAFF_PLANS = {
+    cafe: { route: [[10, 4], [10, 9], [4, 9], [3, 8], [7, 8], [17, 8], [21, 8], [21, 10]], item: 'tray', coat: '#ececec', chat: ['staff.cafe1', 'staff.cafe2'] },
+    bar: { route: [[10, 4], [10, 10], [4, 10], [3, 10], [15, 10], [16, 10], [16, 5]], item: 'tray', coat: '#2a2a3a', chat: ['staff.bar1', 'staff.bar2'] },
+    salon: { route: [[11, 8], [6, 8], [3, 7], [18, 7], [21, 7], [21, 10]], item: 'brush', coat: '#2f2a36', chat: ['staff.salon1', 'staff.salon2'] }
+  };
+  const WANDER_ROUTES = {
+    cafe: [[10, 10], [10, 5], [4, 9], [3, 8], [7, 8], [17, 8], [21, 8], [21, 10]],
+    bar: [[10, 10], [10, 5], [4, 10], [3, 10], [15, 10], [18, 4], [16, 5]],
+    salon: [[11, 10], [6, 8], [3, 7], [18, 7], [21, 7], [21, 10]],
+    club: [[8, 6], [10, 6], [3, 7], [7, 7], [2, 5], [6, 5]]
+  };
+  let staff = [];
+  function setPatronChat(p, text) {
+    for (const o of patrons) if (o !== p) o.chatT = 0;
+    for (const o of staff) if (o !== p) o.chatT = 0;
+    p.chat = text;
+    p.chatT = 2.4;
+  }
+
   function patronLook(room) {
     const look = shopperLook();
     look.build = Math.random() < 0.2 ? 'stocky' : 'normal';
@@ -629,6 +653,7 @@
   }
   function initPatrons(room) {
     patrons = [];
+    staff = [];
     const plan = PATRON_PLANS[room];
     if (!plan) return;
     const picks = plan.spots.slice().sort(() => Math.random() - 0.5).slice(0, plan.count);
@@ -636,11 +661,35 @@
       patrons.push({
         x: (sx + 0.5) * TILE, y: (sy + 0.5) * TILE + 6,
         spot: [sx, sy], targetSpot: [sx, sy], route: [],
-        phase: 'idle', timer: 1 + Math.random() * 4,
-        action: '', actionT: 0, chat: '', chatT: 0,
+        phase: 'idle', timer: 0.6 + Math.random() * 1.8,
+        action: '', actionT: 0, chat: '', chatT: 0, lookT: 0.6 + Math.random() * 1.2,
         dir: Math.random() < 0.5 ? 'down' : 'up',
         frame: 0, anim: Math.random() * 4, look: patronLook(room), room
       });
+    }
+    const sp = STAFF_PLANS[room];
+    if (sp) {
+      const [sx, sy] = sp.route[0];
+      staff.push({
+        x: (sx + 0.5) * TILE, y: (sy + 0.5) * TILE + 6,
+        ri: 1 % sp.route.length, phase: 'walk', pause: 0,
+        dir: 'down', frame: 0, anim: 0,
+        look: { skin: '#e8bb91', hair: '#241a18', hairStyle: 'short', coat: sp.coat, apron: true, pants: '#2a3442', item: sp.item, noStar: true },
+        staff: true, room, chat: '', chatT: 0, chatPool: sp.chat, route: sp.route
+      });
+    }
+    const wr = WANDER_ROUTES[room];
+    if (wr) {
+      for (let i = 0; i < 2; i++) {
+        const [sx, sy] = wr[(i * 2 + 2) % wr.length];
+        staff.push({
+          x: (sx + 0.5) * TILE, y: (sy + 0.5) * TILE + 6,
+          ri: (i * 2 + 3) % wr.length, phase: 'walk', pause: 0,
+          dir: 'down', frame: 0, anim: Math.random() * 3,
+          look: patronLook(room), staff: false, room,
+          chat: '', chatT: 0, chatPool: PATRON_CHAT[room], route: wr
+        });
+      }
     }
   }
   function patronChat(room) {
@@ -657,58 +706,116 @@
     p.targetSpot = [sx, sy];
     p.phase = 'walk';
   }
+  function stepWalk(p, dt, sp) {
+    const n = p.route[0];
+    if (!n) return true;
+    const dx = n.x - p.x, dy = n.y - p.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 2.2) { p.route.shift(); return !p.route.length; }
+    p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    p.x += dx / d * sp * dt;
+    p.y += dy / d * sp * dt;
+    p.anim += dt * 8;
+    p.frame = Math.floor(p.anim) % 2;
+    return false;
+  }
   function updatePatrons(dt) {
     const plan = PATRON_PLANS[state.loc];
-    if (!plan) { patrons = []; return; }
+    if (!plan) { patrons = []; staff = []; return; }
     for (const p of patrons) {
       if (p.actionT > 0) p.actionT -= dt;
       if (p.chatT > 0) p.chatT -= dt;
       if (p.phase === 'walk') {
-        const n = p.route[0];
-        if (!n) { p.phase = 'idle'; p.timer = 2 + Math.random() * 4; continue; }
-        const dx = n.x - p.x, dy = n.y - p.y;
-        const d = Math.hypot(dx, dy);
-        if (d < 2.2) {
-          p.route.shift();
-          if (!p.route.length) {
-            p.spot = p.targetSpot; p.phase = 'idle'; p.timer = 3 + Math.random() * 5;
-            p.dir = 'down'; p.frame = 0;
-          }
-          continue;
+        if (stepWalk(p, dt, 34)) {
+          p.spot = p.targetSpot; p.phase = 'idle';
+          p.timer = 0.9 + Math.random() * 1.9;
+          p.dir = Math.random() < 0.5 ? 'down' : 'up';
+          p.frame = 0;
         }
-        p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
-        const sp = 26;
-        p.x += dx / d * sp * dt;
-        p.y += dy / d * sp * dt;
-        p.anim += dt * 7;
-        p.frame = Math.floor(p.anim) % 2;
         continue;
       }
       p.timer -= dt;
+      p.lookT -= dt;
+      if (p.lookT <= 0) {
+        p.lookT = 0.9 + Math.random() * 1.5;
+        if (Math.random() < 0.65) {
+          const dirs = ['down', 'up', 'left', 'right'];
+          p.dir = dirs[Math.floor(Math.random() * dirs.length)];
+        }
+      }
       if (p.timer > 0) continue;
       const roll = Math.random();
-      if (roll < 0.34) {
-        p.action = 'sip'; p.actionT = 1.4; p.timer = 2.2 + Math.random() * 3;
-      } else if (roll < 0.62) {
-        p.action = 'talk'; p.actionT = 2; p.chat = patronChat(p.room); p.chatT = 2.6; p.timer = 4 + Math.random() * 4;
-      } else if (roll < 0.74) {
-        p.action = 'laugh'; p.actionT = 1.2; p.timer = 3 + Math.random() * 3;
-      } else if (roll < 0.9) {
+      if (roll < 0.46) {
         const spots = plan.spots.filter(s => s[0] !== p.spot[0] || s[1] !== p.spot[1]);
         if (spots.length) {
           const [sx, sy] = spots[Math.floor(Math.random() * spots.length)];
           patronWalkTo(p, sx, sy);
-        } else p.timer = 2 + Math.random() * 3;
+        } else p.timer = 1.2 + Math.random() * 1.6;
+      } else if (roll < 0.62) {
+        p.action = 'sip'; p.actionT = 1.5; p.timer = 1.8 + Math.random() * 2.2;
+      } else if (roll < 0.78) {
+        p.action = 'talk'; p.actionT = 2; setPatronChat(p, patronChat(p.room)); p.timer = 3 + Math.random() * 3;
+      } else if (roll < 0.86) {
+        p.action = 'laugh'; p.actionT = 1.2; p.timer = 2 + Math.random() * 2;
+      } else if (roll < 0.93) {
+        p.action = 'wave'; p.actionT = 1.3; p.timer = 2 + Math.random() * 2;
       } else {
-        p.timer = 2 + Math.random() * 3;
+        p.action = 'stretch'; p.actionT = 1.4; p.timer = 2.2 + Math.random() * 2;
+      }
+    }
+    for (const s of staff) {
+      if (s.chatT > 0) s.chatT -= dt;
+      if (s.phase === 'pause') {
+        s.pause -= dt;
+        if (s.pause <= 0) {
+          s.ri = (s.ri + 1) % s.route.length;
+          const [sx, sy] = s.route[s.ri];
+          s.route = s.route;
+          s.target = { x: (sx + 0.5) * TILE, y: (sy + 0.5) * TILE + 6 };
+          s.phase = 'walk';
+        }
+        continue;
+      }
+      const t = s.target || (() => { const [sx, sy] = s.route[s.ri]; return { x: (sx + 0.5) * TILE, y: (sy + 0.5) * TILE + 6 }; })();
+      s.target = t;
+      const dx = t.x - s.x, dy = t.y - s.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 2.2) {
+        s.phase = 'pause'; s.pause = s.staff ? (0.8 + Math.random() * 0.9) : (0.45 + Math.random() * 0.8); s.frame = 0;
+        const px = player.x - s.x, py = player.y - s.y;
+        if (Math.hypot(px, py) < 60) s.dir = Math.abs(px) > Math.abs(py) ? (px > 0 ? 'right' : 'left') : (py > 0 ? 'down' : 'up');
+        if (Math.random() < (s.staff ? 0.45 : 0.6)) {
+          setPatronChat(s, T(s.chatPool[Math.floor(Math.random() * s.chatPool.length)]));
+        }
+      } else {
+        s.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        s.x += dx / d * 40 * dt;
+        s.y += dy / d * 40 * dt;
+        s.anim += dt * 9;
+        s.frame = Math.floor(s.anim) % 2;
       }
     }
   }
   function drawPatronFx(p, t) {
     if (p.actionT > 0 && p.action === 'sip') {
       const drink = p.room === 'bar' || p.room === 'club' ? 'rgba(206,232,255,.95)' : '#f4ead6';
-      R(ctx, p.x + 4, p.y - 15, 3, 4, drink);
-      R(ctx, p.x + 4, p.y - 15, 3, 1, '#c8443b');
+      R(ctx, p.x + 3, p.y - 18, 3, 4, drink);
+      R(ctx, p.x + 3, p.y - 18, 3, 1, '#c8443b');
+      R(ctx, p.x + 1, p.y - 13, 2, 5, p.look && p.look.skin || '#e8bb91');
+    }
+    if (p.actionT > 0 && (p.action === 'wave' || p.action === 'stretch')) {
+      const arm = p.look && p.look.skin || '#e8bb91';
+      R(ctx, p.x + 5, p.y - 22, 2, 7, arm);
+      R(ctx, p.x + 5, p.y - 24, 2, 2, arm);
+      if (p.action === 'stretch') {
+        R(ctx, p.x - 7, p.y - 22, 2, 7, arm);
+        R(ctx, p.x - 7, p.y - 24, 2, 2, arm);
+      }
+    }
+    if (p.actionT > 0 && p.action === 'talk') {
+      const arm = p.look && p.look.skin || '#e8bb91';
+      const sway = Math.sin(t * 7) * 1.5;
+      R(ctx, p.x - 7, p.y - 16 + sway, 2, 5, arm);
     }
     if (p.actionT > 0 && p.action === 'laugh') {
       ctx.globalAlpha = 0.7 + 0.3 * Math.sin(t * 18);
@@ -719,18 +826,138 @@
     if (p.chatT > 0 && p.chat) {
       ctx.font = '700 7px "Golos Text", sans-serif';
       const tw = ctx.measureText(p.chat).width;
-      const bw = Math.min(120, tw + 10);
+      const bw = Math.min(130, tw + 10);
       const bx = Math.max(4, Math.min(W - bw - 4, p.x - bw / 2));
       const by = p.y - 34 - (p.action === 'talk' ? 2 : 0);
-      R(ctx, bx, by, bw, 12, 'rgba(8,12,16,.85)');
-      R(ctx, bx, by, bw, 1, 'rgba(255,217,138,.5)');
-      R(ctx, p.x - 2, by + 12, 4, 2, 'rgba(8,12,16,.85)');
-      ctx.fillStyle = '#ffe8b0';
+      R(ctx, bx, by, bw, 12, 'rgba(8,12,16,.88)');
+      R(ctx, bx, by, bw, 1, p.staff ? 'rgba(159,224,168,.6)' : 'rgba(255,217,138,.5)');
+      R(ctx, p.x - 2, by + 12, 4, 2, 'rgba(8,12,16,.88)');
+      ctx.fillStyle = p.staff ? '#bff0c8' : '#ffe8b0';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(p.chat, bx + bw / 2, by + 6);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
+    }
+  }
+
+  /* ------------------------------ автобус и метро ------------------------------ */
+  const TRANSIT_POINTS = [
+    { id: 'busstop', mode: 'bus', x: 12, y: 45, name: 'Остановка', nameEn: 'Bus stop' },
+    { id: 'metro', mode: 'metro', x: 54, y: 29, name: 'Метро «Центр»', nameEn: 'Centre Metro' }
+  ];
+  const BUS_DESTS = [
+    { id: 'home', x: 23, y: 29 }, { id: 'salon', x: 47, y: 29 }, { id: 'cafe', x: 71, y: 29 },
+    { id: 'store', x: 92, y: 29 }, { id: 'bakery', x: 71, y: 20 }, { id: 'bar', x: 70, y: 50 },
+    { id: 'club', x: 43, y: 48 }, { id: 'gym', x: 22, y: 50 }, { id: 'park', x: 44, y: 44 },
+    { id: 'embankment', x: 114, y: 50 }
+  ];
+  const METRO_DESTS = [
+    { id: 'metro', x: 54, y: 29, name: 'Центр', nameEn: 'Centre' },
+    { id: 'home', x: 23, y: 29 }, { id: 'park', x: 44, y: 44 },
+    { id: 'embankment', x: 114, y: 50 },
+    { id: 'oktyabr', x: 80, y: 50, name: 'Октябрь', nameEn: 'Oktyabr' }
+  ];
+  function transitPointNear() {
+    for (const tp of TRANSIT_POINTS) {
+      const d = Math.hypot(player.x - (tp.x * TILE + 8), player.y - (tp.y * TILE + 14));
+      if (d < 34) return tp;
+    }
+    return null;
+  }
+  function transitDestList(list) {
+    return list.map(d => {
+      const poi = D.POIS.find(p => p.id === d.id);
+      const name = I.lang === 'en' ? (d.nameEn || (poi && poi.nameEn) || d.name) : (d.name || (poi && poi.name) || d.id);
+      const dist = Math.hypot(d.x * TILE - player.x, d.y * TILE - player.y);
+      return Object.assign({}, d, {
+        name,
+        eta: clamp(Math.round(dist / (TILE * 6)), 2, 18),
+        sub: D.districtAt(d.x * TILE, d.y * TILE, I.lang)
+      });
+    });
+  }
+  function safeSpotNear(x, y) {
+    if (canStand(x, y)) return { x, y };
+    for (let r = 1; r <= 5; r++) {
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const nx = x + dx * TILE, ny = y + dy * TILE;
+        if (canStand(nx, ny)) return { x: nx, y: ny };
+      }
+    }
+    return { x: player.x, y: player.y };
+  }
+  function transitArrive(p) {
+    const spot = safeSpotNear(p.x * TILE + 8, p.y * TILE + 16);
+    player.x = spot.x; player.y = spot.y; player.dir = 'down';
+    player.moving = false; player.frame = 0;
+    cam.x = clamp(player.x - W / 2, 0, Math.max(0, scene.w * TILE - W));
+    cam.y = clamp(player.y - H / 2, 0, Math.max(0, scene.h * TILE - H));
+    addTime(12);
+    updateHUD(); findTarget(); save();
+    toast(T('transit.arrived', { name: p.name }), 'ok', '➤');
+    if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('travel');
+  }
+  function openTransit(mode) {
+    if (!window.GAME_TRANSIT || state.loc !== 'street' || driving) return;
+    hideSheets();
+    overlay = 'transit';
+    els.body.classList.add('modal-open');
+    window.GAME_TRANSIT.open({
+      mode: mode === 'metro' ? 'metro' : 'bus',
+      getMoney: () => state.money,
+      points: { bus: transitDestList(BUS_DESTS), metro: transitDestList(METRO_DESTS) },
+      onPay: fare => spend(fare),
+      onArrive: transitArrive,
+      onClose: () => { overlay = null; els.body.classList.remove('modal-open'); updateHint(); }
+    });
+    updateHint();
+  }
+  function drawTransitSign(tp, t) {
+    const x = tp.x * TILE + 8, y = tp.y * TILE + 14;
+    if (tp.mode === 'bus') {
+      R(ctx, x - 1, y - 26, 2, 26, '#5a6470');
+      R(ctx, x - 10, y - 39, 20, 13, '#2f6a8a');
+      R(ctx, x - 9, y - 38, 18, 11, '#3d86ad');
+      R(ctx, x - 9, y - 38, 18, 1, '#7fc6e8');
+      ctx.fillStyle = '#eaf6ff';
+      ctx.font = '700 9px "Golos Text", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('A', x, y - 32.5);
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'left';
+      R(ctx, x - 11, y - 5, 22, 3, '#6a4a2a');
+      R(ctx, x - 9, y - 2, 2, 4, '#4a3320');
+      R(ctx, x + 7, y - 2, 2, 4, '#4a3320');
+    } else {
+      R(ctx, x - 12, y - 8, 24, 8, '#1f2a36');
+      R(ctx, x - 8, y - 12, 16, 4, '#2a3744');
+      R(ctx, x - 12, y - 8, 24, 1, '#456072');
+      R(ctx, x - 1, y - 34, 2, 22, '#5a6470');
+      R(ctx, x - 10, y - 49, 20, 15, '#8a2a2a');
+      R(ctx, x - 9, y - 48, 18, 13, '#c8443b');
+      ctx.fillStyle = '#ffe8e0';
+      ctx.font = '700 10px "Golos Text", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('М', x, y - 41);
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'left';
+    }
+    const near = Math.hypot(player.x - x, player.y - y) < 44;
+    if (near && !overlay) {
+      const bob = Math.sin(t * 4) * 1.5;
+      R(ctx, x - 8, y - 60 + bob, 16, 12, 'rgba(8,12,16,.9)');
+      R(ctx, x - 8, y - 60 + bob, 16, 1, 'rgba(255,217,138,.7)');
+      ctx.fillStyle = '#ffe8b0';
+      ctx.font = '700 8px "Golos Text", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('E', x, y - 54 + bob);
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'left';
     }
   }
 
@@ -1588,6 +1815,7 @@
   }
   function update(dt) {
     navPulse = (navPulse + dt) % 10;
+    if (COMBAT) COMBAT.update(dt);
     updateSms(dt);
     updateClubTips(dt);
     updateClubStaff(dt);
@@ -1636,8 +1864,8 @@
         player, car: state.carActive ? car : null, driving,
         night: phaseOf() === 'night', wanted: state.wanted,
         crimeEnabled: state.wanted === 0,
-        onCarHit: () => damagePlayer(12),
-        onWalkerHit: () => damagePlayer(6)
+        onCarHit: () => damagePlayer(12, 'car'),
+        onWalkerHit: () => damagePlayer(6, 'melee')
       });
       const cr = window.GAME_TRAFFIC.crime;
       if (cr && !cr.announced) {
@@ -1661,7 +1889,7 @@
     if (state.loc === 'street' && state.wanted > 0 && !sleeping && canInput() && window.GAME_POLICE) {
       window.GAME_POLICE.update(dt, {
         player, car, driving,
-        onCarHit: () => damagePlayer(16),
+        onCarHit: () => damagePlayer(16, 'car'),
         onCaught: onCaught,
         onEscape: onEscape,
         onResist: () => {
@@ -1691,6 +1919,21 @@
       updateHint();
       return;
     }
+    if (COMBAT && COMBAT.dodging) {
+      const v = COMBAT.dodgeVel();
+      const nx = player.x + v.vx * dt;
+      if (canStand(nx, player.y)) player.x = nx;
+      const ny = player.y + v.vy * dt;
+      if (canStand(player.x, ny)) player.y = ny;
+      player.moving = true;
+      player.anim += dt * 15;
+      player.frame = Math.floor(player.anim) % 2;
+      updateCamera(dt);
+      updateDistrict();
+      if (waypoint) checkWaypoint();
+      findTarget();
+      return;
+    }
     let dx = 0, dy = 0;
     if (keys.KeyA || keys.ArrowLeft || touchKeys.left) dx--;
     if (keys.KeyD || keys.ArrowRight || touchKeys.right) dx++;
@@ -1700,6 +1943,7 @@
       const len = Math.hypot(dx, dy);
       let speed = (keys.ShiftLeft || keys.ShiftRight) ? 128 : 78;
       if (merchShift) speed *= 0.8;
+      if (COMBAT) speed *= COMBAT.speedFactor();
       if (state.drunk > 0) speed *= 1 - Math.min(0.22, state.drunk / 400);
       dx /= len; dy /= len;
       player.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
@@ -1860,6 +2104,16 @@
       if (!inView(p.x - 10, p.y - 26, 20, 30)) continue;
       list.push({ kind: 'patron', ref: p, base: p.y });
     }
+    for (const s of staff) {
+      if (!inView(s.x - 10, s.y - 26, 20, 30)) continue;
+      list.push({ kind: 'patron', ref: s, base: s.y });
+    }
+    if (state.loc === 'street') {
+      for (const tp of TRANSIT_POINTS) {
+        if (!inView(tp.x * TILE - 16, tp.y * TILE - 52, 32, 70)) continue;
+        list.push({ kind: 'transitSign', ref: tp, base: (tp.y + 1) * TILE });
+      }
+    }
     if (state.carActive) list.push({ kind: 'car', base: car.y });
     if (state.loc === 'street') {
       for (const g of state.garage) {
@@ -1949,7 +2203,16 @@
         if (w.down > 0) {
           if (w.blood) ellipsePx(ctx, w.x, w.y + 5, 11, 4, 'rgba(150,32,36,.55)');
           ART.drawDownedPerson(ctx, w.x, w.y, w.look);
-        } else ART.drawPerson(ctx, w.x, w.y, w.look, w.dir, w.frame, 1);
+        } else {
+          ART.drawPerson(ctx, w.x, w.y, w.look, w.dir, w.frame, 1);
+          if (w.windup > 0) {
+            const a = 0.6 + 0.4 * Math.sin(t * 22);
+            ctx.globalAlpha = a;
+            R(ctx, w.x - 1, w.y - 36, 2, 8, '#ffd24a');
+            R(ctx, w.x - 1, w.y - 26, 2, 2, '#ffd24a');
+            ctx.globalAlpha = 1;
+          }
+        }
       } else if (it.kind === 'cash') {
         ART.drawMoneyDrop(ctx, it.ref.x, it.ref.y, it.ref.value, it.ref.age, t);
       } else if (it.kind === 'weaponDrop') {
@@ -1959,9 +2222,12 @@
         ART.drawPerson(ctx, s.x, s.y, s.look, s.dir, s.frame, 1);
       } else if (it.kind === 'patron') {
         const p = it.ref;
-        const bob = p.actionT > 0 && p.action === 'laugh' ? Math.sin(t * 12) * 1.1 : 0;
+        const bob = p.actionT > 0 && p.action === 'laugh' ? Math.sin(t * 12) * 1.1
+          : p.phase === 'idle' ? Math.sin(t * 2.1 + (p.anim || 0)) * 0.6 : 0;
         ART.drawPerson(ctx, p.x, p.y + bob, p.look, p.dir, p.frame, 1);
         drawPatronFx(p, t);
+      } else if (it.kind === 'transitSign') {
+        drawTransitSign(it.ref, t);
       } else if (it.kind === 'handcart') {
         ART.drawHandCart(ctx, it.ref.x, it.ref.y, player.dir, t);
       } else if (it.kind === 'garageCar') {
@@ -2008,6 +2274,19 @@
       } else {
         const punchP = attackAnim > 0 && attackKind === 'punch' ? 1 - attackAnim / 0.25 : 0;
         ART.drawPerson(ctx, player.x, player.y, PLAYER_LOOK, player.dir, player.frame, 1, { punch: punchP });
+        if (COMBAT) COMBAT.drawWorld(ctx, player, t);
+        if (attackKind === 'kick' && attackAnim > 0) {
+          const k = 1 - attackAnim / 0.38;
+          const dx = player.dir === 'left' ? -1 : player.dir === 'right' ? 1 : 0;
+          const dy = player.dir === 'up' ? -1 : player.dir === 'down' ? 1 : 0;
+          ctx.globalAlpha = Math.sin(k * Math.PI) * 0.8;
+          ctx.strokeStyle = '#ffe8b0';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(player.x + dx * 8, player.y - 7 + dy * 6, 7, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
         if (attackKind === 'stomp' && attackAnim > 0) {
           const k = 1 - attackAnim / 0.34;
           const sy = player.y + (player.dir === 'up' ? -4 : 8);
@@ -2416,7 +2695,7 @@
     const dist = Math.round(Math.hypot(nav.x - hero.x, nav.y - hero.y) / TILE * 4);
     drawWorldLabel(dist + (I.lang === 'en' ? ' m' : ' м'), ax, ay + (ay > H / 2 ? -13 : 15), '#ffe8b0');
   }
-  const PLAYER_LOOK = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', glasses: 'white', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'none', pants: '#2f3d4d', pin: 'heart', noStar: true, backpack: false };
+  const PLAYER_LOOK = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'none', pants: '#2f3d4d', pin: 'heart', noStar: true, backpack: false };
   const OUTFITS = [
     { coat: '#e08aa8', scarf: '#fff0d8', pants: '#2f3d4d', hair: '#241a18' },
     { coat: '#7fb8d8', scarf: '#f4ead6', pants: '#e8dcc8', hair: '#241a18' },
@@ -2497,6 +2776,10 @@
       if (courierNear(car.x, car.y, 48)) { courierInteract(); return; }
       if (inParking(car.x, car.y) && garageFreeSlot() >= 0) { parkCar(); return; }
       exitCar(); return;
+    }
+    if (state.loc === 'street') {
+      const tp = transitPointNear();
+      if (tp) { openTransit(tp.mode); return; }
     }
     if (!target) return;
     if (target.kind === 'car') { enterCar(); return; }
@@ -4602,6 +4885,25 @@
     }
     findTarget();
   }
+  function tryDodge() {
+    if (!canInput() || driving || sleeping || dying || !COMBAT) return;
+    let dx = 0, dy = 0;
+    if (keys.KeyA || keys.ArrowLeft || touchKeys.left) dx--;
+    if (keys.KeyD || keys.ArrowRight || touchKeys.right) dx++;
+    if (keys.KeyW || keys.ArrowUp || touchKeys.up) dy--;
+    if (keys.KeyS || keys.ArrowDown || touchKeys.down) dy++;
+    if (!dx && !dy) {
+      if (player.dir === 'left') dx = -1;
+      else if (player.dir === 'right') dx = 1;
+      else if (player.dir === 'up') dy = -1;
+      else dy = 1;
+    }
+    if (COMBAT.dodge(dx, dy)) {
+      AUDIO.sfx('skid');
+      player.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    }
+  }
+
   function attack() {
     if (!canInput() || driving || sleeping || dying) return;
     if (attackCool > 0) return;
@@ -4644,7 +4946,16 @@
     }
     if (!best) return;
     const w = best.w;
-    const res = window.GAME_TRAFFIC.hitWalker(w, 1, player.x, player.y);
+    let dmg = 1, heavy = false;
+    if (COMBAT) {
+      COMBAT.registerHit();
+      dmg = COMBAT.hitDamage();
+      heavy = COMBAT.isHeavy();
+    }
+    attackKind = heavy ? 'kick' : 'punch';
+    attackAnim = heavy ? 0.38 : 0.25;
+    if (heavy && window.GAME_AUDIO) window.GAME_AUDIO.sfx('bodyHit');
+    const res = window.GAME_TRAFFIC.hitWalker(w, dmg, player.x, player.y);
     if (res === 'knock' || res === 'dead') dropWalkerCash(w, res === 'dead');
     if (res === 'dead') scheduleAmbulance(w);
     if (w.robber) {
@@ -4662,13 +4973,19 @@
       toast(T('crime.attackedVictim'), '', '!');
     } else {
       if (state.wanted === 0) startWanted(player.x, player.y);
-      toast(res === 'dead' ? T('walker.killed') : T('walker.knocked'), '', '!');
+      if (res === 'dead' || res === 'knock') toast(res === 'dead' ? T('walker.killed') : T('walker.knocked'), '', '!');
     }
     findTarget();
   }
 
-  function damagePlayer(n) {
+  function damagePlayer(n, type) {
     if (invuln > 0 || mode !== 'play' || sleeping || dying || jobIntroActive) return;
+    if (COMBAT) {
+      const res = COMBAT.absorb(n || 10, type || 'other');
+      if (res.dodged) { AUDIO.sfx('skid'); return; }
+      if (res.blocked) { AUDIO.sfx('punch'); }
+      n = res.amount;
+    }
     invuln = 1.1;
     damageFlash = 0.5;
     state.health = clamp(state.health - (n || 10), 0, 100);
@@ -4852,7 +5169,8 @@
     if (overlay === 'ring' && window.GAME_RING && window.GAME_RING.active) window.GAME_RING.abort();
     if (overlay === 'slots' && window.GAME_SLOTS && window.GAME_SLOTS.active) window.GAME_SLOTS.abort();
     if (overlay === 'roach' && window.GAME_ROACH && window.GAME_ROACH.active) { window.GAME_ROACH.abort(); roachBusy = false; }
-    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen')].forEach(e => { if (e) e.hidden = true; });
+    if (overlay === 'transit' && window.GAME_TRANSIT && window.GAME_TRANSIT.active) window.GAME_TRANSIT.abort();
+    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen')].forEach(e => { if (e) e.hidden = true; });
     overlay = null; els.body.classList.remove('modal-open');
     AUDIO.sfx('close');
     updateHint();
@@ -5185,7 +5503,7 @@
       const work = ['terminal', 'school', 'police', 'mine', 'gym'];
       const food = ['cafe', 'bakery', 'bar'];
       const shop = ['salon', 'store', 'pharmacy'];
-      const fun = ['park', 'embankment', 'club', 'busstop'];
+      const fun = ['park', 'embankment', 'club', 'busstop', 'metro'];
       if (mapFilter === 'work') return work.includes(p.id);
       if (mapFilter === 'food') return food.includes(p.id);
       if (mapFilter === 'shop') return shop.includes(p.id);
@@ -5325,13 +5643,49 @@
     if (!isTouch) return;
     els.body.classList.add('using-touch');
     els.touchPad.hidden = false;
-    document.querySelectorAll('[data-move]').forEach(btn => {
-      const dir = btn.dataset.move;
-      const on = e => { e.preventDefault(); touchKeys[dir] = true; btn.classList.add('pressed'); };
-      const off = e => { if (e) e.preventDefault(); touchKeys[dir] = false; btn.classList.remove('pressed'); };
-      btn.addEventListener('pointerdown', on); btn.addEventListener('pointerup', off);
-      btn.addEventListener('pointercancel', off); btn.addEventListener('pointerleave', off);
-    });
+    if (els.joystick && els.joystickKnob) {
+      const joy = els.joystick, knob = els.joystickKnob;
+      let joyOn = false, joyId = null, cx = 0, cy = 0, maxR = 36;
+      const clearJoy = () => { touchKeys.up = touchKeys.down = touchKeys.left = touchKeys.right = false; };
+      const applyJoy = e => {
+        if (!joyOn || (joyId != null && e.pointerId !== joyId)) return;
+        e.preventDefault();
+        let dx = e.clientX - cx, dy = e.clientY - cy;
+        const len = Math.hypot(dx, dy);
+        if (len > maxR) { dx = dx / len * maxR; dy = dy / len * maxR; }
+        knob.style.transform = 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px)';
+        const dead = maxR * 0.24;
+        const nx = Math.abs(dx) < dead ? 0 : dx;
+        const ny = Math.abs(dy) < dead ? 0 : dy;
+        touchKeys.left = nx < 0;
+        touchKeys.right = nx > 0;
+        touchKeys.up = ny < 0;
+        touchKeys.down = ny > 0;
+      };
+      const endJoy = e => {
+        if (e && joyId != null && e.pointerId !== joyId) return;
+        joyOn = false; joyId = null;
+        knob.style.transform = 'translate(0px,0px)';
+        clearJoy();
+        joy.classList.remove('active');
+      };
+      joy.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        const r = joy.getBoundingClientRect();
+        cx = r.left + r.width / 2;
+        cy = r.top + r.height / 2;
+        maxR = r.width * 0.34;
+        joyOn = true; joyId = e.pointerId;
+        joy.classList.add('active');
+        try { joy.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        applyJoy(e);
+      });
+      joy.addEventListener('pointermove', applyJoy);
+      joy.addEventListener('pointerup', endJoy);
+      joy.addEventListener('pointercancel', endJoy);
+      joy.addEventListener('lostpointercapture', endJoy);
+      window.addEventListener('blur', () => endJoy());
+    }
     els.touchAction.addEventListener('pointerdown', e => {
       e.preventDefault();
       if (dialog.active) advanceDialog();
@@ -5348,6 +5702,19 @@
       e.preventDefault();
       cycleWeapon();
       setTimeout(() => els.touchWeapon.classList.remove('pressed'), 120);
+    });
+    if (els.touchBlock) {
+      const down = e => { e.preventDefault(); if (COMBAT) COMBAT.setBlock(true); els.touchBlock.classList.add('pressed'); };
+      const up = e => { if (e) e.preventDefault(); if (COMBAT) COMBAT.setBlock(false); els.touchBlock.classList.remove('pressed'); };
+      els.touchBlock.addEventListener('pointerdown', down);
+      els.touchBlock.addEventListener('pointerup', up);
+      els.touchBlock.addEventListener('pointercancel', up);
+      els.touchBlock.addEventListener('pointerleave', up);
+    }
+    if (els.touchDodge) els.touchDodge.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      tryDodge();
+      setTimeout(() => els.touchDodge.classList.remove('pressed'), 120);
     });
   }
   window.addEventListener('keydown', e => {
@@ -5375,13 +5742,28 @@
     if (code === 'KeyL') { I.toggleLang(); return; }
     if (code === 'KeyP') { e.preventDefault(); if (mode !== 'title' && !overlay) openActivity('phone'); return; }
     if (code === 'KeyF') { e.preventDefault(); attack(); return; }
+    if (code === 'KeyK') { e.preventDefault(); if (COMBAT) COMBAT.setBlock(true); return; }
+    if (code === 'KeyC') { e.preventDefault(); tryDodge(); return; }
     if (code === 'KeyQ') { e.preventDefault(); cycleWeapon(); return; }
     if (code === 'Space' || code === 'KeyE' || code === 'Enter') { tryInteract(); return; }
     keys[code] = true;
   });
-  window.addEventListener('keyup', e => { keys[e.code] = false; });
-  window.addEventListener('blur', () => { keys = {}; Object.keys(touchKeys).forEach(k => touchKeys[k] = false); });
+  window.addEventListener('keyup', e => {
+    keys[e.code] = false;
+    if (e.code === 'KeyK' && COMBAT) COMBAT.setBlock(false);
+  });
+  window.addEventListener('blur', () => {
+    keys = {};
+    Object.keys(touchKeys).forEach(k => touchKeys[k] = false);
+    if (COMBAT) COMBAT.setBlock(false);
+  });
   window.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('#stage,#hudBar,.touch-pad')) e.preventDefault(); });
+  els.canvas.addEventListener('pointerdown', e => {
+    if (e.button === 2 && COMBAT && canInput()) { e.preventDefault(); COMBAT.setBlock(true); }
+  });
+  window.addEventListener('pointerup', e => {
+    if (e.button === 2 && COMBAT) COMBAT.setBlock(false);
+  });
   document.addEventListener('gesturestart', e => e.preventDefault());
 
   /* ------------------------------ UI events ------------------------------ */
@@ -5395,6 +5777,45 @@
   els.btnLang.addEventListener('click', () => I.toggleLang());
   els.btnLangTitle.addEventListener('click', () => I.toggleLang());
   els.btnSound.addEventListener('click', () => { AUDIO.toggleMute(); updateHUD(); });
+  function fullscreenActive() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  function updateFullscreenBtn() {
+    if (!els.btnFull) return;
+    const on = fullscreenActive();
+    els.btnFull.classList.toggle('active', on);
+    if (els.fullIcon) els.fullIcon.textContent = on ? '⤡' : '⛶';
+    const label = on ? T('hud.fullscreenExit') : T('hud.fullscreen');
+    els.btnFull.title = label;
+    els.btnFull.setAttribute('aria-label', label);
+  }
+  async function toggleFullscreen() {
+    const doc = document;
+    const el = document.documentElement;
+    try {
+      if (fullscreenActive()) {
+        if (doc.exitFullscreen) await doc.exitFullscreen();
+        else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+      } else if (doc.fullscreenEnabled === false && !el.webkitRequestFullscreen) {
+        toast(T('toast.fullscreenUnsupported'), '', '!');
+        return;
+      } else if (el.requestFullscreen) {
+        await el.requestFullscreen();
+      } else if (el.webkitRequestFullscreen) {
+        el.webkitRequestFullscreen();
+      } else {
+        toast(T('toast.fullscreenUnsupported'), '', '!');
+        return;
+      }
+    } catch (e) {
+      toast(T('toast.fullscreenUnsupported'), '', '!');
+    }
+    setTimeout(updateFullscreenBtn, 60);
+  }
+  if (els.btnFull) els.btnFull.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', updateFullscreenBtn);
+  document.addEventListener('webkitfullscreenchange', updateFullscreenBtn);
+  updateFullscreenBtn();
   const volMusic = document.getElementById('volMusic');
   const volSfx = document.getElementById('volSfx');
   function syncVolumes() {
@@ -5468,6 +5889,7 @@
     if (dialog.active) closeDialog();
     if (scene) { build(state.loc); player.x = keep.x; player.y = keep.y; player.dir = keep.dir; }
     updateHUD();
+    updateFullscreenBtn();
     if (overlay === 'ending') showEnding();
   });
   function boot() {
@@ -5489,7 +5911,14 @@
     get courier() { return courier; }, get waypoint() { return waypoint; },
     get cam() { return cam; }, get storeShoppers() { return storeShoppers; },
     get patrons() { return patrons; },
+    get staff() { return staff; },
+    stepPatrons: (dt) => updatePatrons(dt),
+    get combat() { return COMBAT; },
+    get touchKeys() { return touchKeys; },
+    damagePlayer, tryDodge,
+    setAttackCooldown: v => { attackCool = Math.max(0, Number(v) || 0); },
     saveToSlot, loadSlotData, renderSlots,
+    openTransit,
     get taxi() { return taxi; }, get ambulance() { return ambulance; }, get arrest() { return arrest; },
     giveWeapon: (k, n) => grantWeapon(k, n || 8), cycleWeapon, attack,
     get shots() { return playerShots; }, get weaponDrops() { return weaponDrops; },

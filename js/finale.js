@@ -13,9 +13,9 @@
   const textEl = document.getElementById('finaleText');
   const nextBtn = document.getElementById('finaleNext');
 
-  const ALICE = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', glasses: 'white', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', build: 'slim', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'none', pants: '#2f3d4d', noStar: true };
-  const ALICE_DARK = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', glasses: 'white', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', build: 'slim', coat: '#5a3f63', scarf: '#2f3d4d', hatType: 'hood', pants: '#24242c', noStar: true };
-  const ALICE_ROAD = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', glasses: 'white', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', build: 'slim', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'hood', pants: '#2f3d4d', noStar: true, backpack: true };
+  const ALICE = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', build: 'slim', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'none', pants: '#2f3d4d', noStar: true };
+  const ALICE_DARK = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', build: 'slim', coat: '#5a3f63', scarf: '#2f3d4d', hatType: 'hood', pants: '#24242c', noStar: true };
+  const ALICE_ROAD = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', build: 'slim', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'hood', pants: '#2f3d4d', noStar: true, backpack: true };
 
   const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   const ellipse = (x, y, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); };

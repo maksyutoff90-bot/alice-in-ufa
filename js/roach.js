@@ -35,7 +35,7 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   const ALICE = {
-    skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', glasses: 'white', eyes: 'almond',
+    skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond',
     lips: '#c85a6a', blush: '#e8a0a8', build: 'slim', coat: '#d97a2a', scarf: '#b85f1e',
     hatType: 'none', pants: '#c46a1e', noStar: true
   };

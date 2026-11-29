@@ -72,7 +72,7 @@
   let mask = false, lockpick = 0, drill = 0, noise = 0, lockType = 'dial', drillProgress = 0;
   const TARGETS = 3;
 
-  const ALICE = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', glasses: 'white', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'none', pants: '#2f3d4d', noStar: true };
+  const ALICE = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'none', pants: '#2f3d4d', noStar: true };
   const CASHIER = { skin: '#e8bb91', hair: '#3b2a20', coat: '#5b6b4a', hat: '#f4ead6', hatType: 'cap', pants: '#33414f' };
   const TELLER = { skin: '#e3b48d', hair: '#2e211b', coat: '#2f4a7a', hat: '#f4ead6', hatType: 'cap', pants: '#2a3442' };
 

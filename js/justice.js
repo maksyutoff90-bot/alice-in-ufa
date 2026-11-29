@@ -15,8 +15,8 @@
 
   const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   const ellipse = (x, y, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
-  const ALICE = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', glasses: 'white', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'none', pants: '#2f3d4d', noStar: true };
-  const ALICE_PRISON = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', glasses: 'white', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', build: 'slim', coat: '#d97a2a', scarf: '#b85f1e', hatType: 'none', pants: '#c46a1e', noStar: true };
+  const ALICE = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'none', pants: '#2f3d4d', noStar: true };
+  const ALICE_PRISON = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', build: 'slim', coat: '#d97a2a', scarf: '#b85f1e', hatType: 'none', pants: '#c46a1e', noStar: true };
   const GUARD = { skin: '#e8bb91', hair: '#241a18', build: 'stocky', hairStyle: 'buzz', coat: '#2f4a7a', hat: '#2f3a52', hatType: 'cap', pants: '#2a3442', beard: '#3a2a20', noStar: true };
   const JUDGE = { skin: '#dda87e', hair: '#6a6a6a', coat: '#2a2530', hatType: 'none', pants: '#1e1a20', expression: 'angry', noStar: true };
 

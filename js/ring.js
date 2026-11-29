@@ -21,7 +21,7 @@
   const aliceEl = document.getElementById('ringAlice');
   const enemyEl = document.getElementById('ringEnemy');
 
-  const ALICE = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', glasses: 'white', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', build: 'slim', coat: '#d97a2a', scarf: '#b85f1e', hatType: 'none', pants: '#c46a1e', noStar: true };
+  const ALICE = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', build: 'slim', coat: '#d97a2a', scarf: '#b85f1e', hatType: 'none', pants: '#c46a1e', noStar: true };
   const ENEMY = { skin: '#a8703f', hair: '#1a1210', hairStyle: 'buzz', build: 'hulk', coat: '#d97a2a', scarf: '#a04a1e', hatType: 'scarf', hat: '#8a2a2a', pants: '#c46a1e', beard: '#2e211a', sleeveless: true, tattoo: 'spider', scar: 'brow', noStar: true };
   const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   const ellipse = (x, y, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); };

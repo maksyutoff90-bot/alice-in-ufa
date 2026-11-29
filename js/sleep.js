@@ -13,7 +13,7 @@
 
   const T = (k, v) => window.UFA_I18N ? window.UFA_I18N.t(k, v) : k;
   const ALICE = {
-    skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', glasses: 'white', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8',
+    skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8',
     coat: '#d9a64f', scarf: '#c8443b', hatType: 'none',
     pants: '#2f3d4d', pin: 'heart', noStar: true, backpack: false
   };

@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node tests/smoke.js",
-    "test:mobile": "node tests/mobile.js"
+    "test:mobile": "node tests/mobile.js",
+    "test:gameplay": "node tests/gameplay.js"
   },
   "keywords": [],
   "author": "",

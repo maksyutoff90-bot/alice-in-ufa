@@ -34,6 +34,7 @@
       <button class="hbtn" type="button" id="btnMap" aria-label="Карта Уфы"><span class="hbtn-ico">M</span><span class="hbtn-txt" data-i18n="hud.map">Карта</span></button>
       <button class="hbtn" type="button" id="btnPhone" aria-label="Телефон"><span class="hbtn-ico">P</span><span class="hbtn-txt" data-i18n="hud.phone">Телефон</span><span class="phone-badge" id="phoneBadge" hidden>0</span></button>
       <button class="hbtn hbtn-lang" type="button" id="btnLang" aria-label="Switch language">RU</button>
+      <button class="hbtn hbtn-icon" type="button" id="btnFull" aria-label="Полный экран" data-i18n-aria="hud.fullscreen"><span id="fullIcon">⛶</span></button>
       <button class="hbtn hbtn-icon" type="button" id="btnSound" aria-label="Звук"><span id="soundIcon">♪</span></button>
       <button class="hbtn hbtn-icon" type="button" id="btnHelp" aria-label="Как играть">?</button>
     </nav>
@@ -81,13 +82,13 @@
         </div>
       </section>
       <div id="touchPad" class="touch-pad" hidden>
-        <div class="dpad">
-          <button type="button" class="dpad-btn up" data-move="up">▲</button>
-          <button type="button" class="dpad-btn left" data-move="left">◀</button>
-          <button type="button" class="dpad-btn right" data-move="right">▶</button>
-          <button type="button" class="dpad-btn down" data-move="down">▼</button>
+        <div class="joystick" id="joystick" data-i18n-aria="touch.joystick">
+          <div class="joystick-ring"></div>
+          <div class="joystick-knob" id="joystickKnob"></div>
         </div>
         <div class="touch-actions">
+          <button type="button" class="action-btn block-btn" id="touchBlock">K</button>
+          <button type="button" class="action-btn dodge-btn" id="touchDodge">C</button>
           <button type="button" class="action-btn attack-btn" id="touchAttack">F</button>
           <button type="button" class="action-btn weapon-btn" id="touchWeapon">Q</button>
           <button type="button" class="action-btn" id="touchAction">A</button>
@@ -214,7 +215,7 @@
           <div class="save-slots" id="saveSlots"></div>
           <p class="vol-hint" data-i18n="slots.hint">Три независимых слота. Загрузка вернёт тебя в сохранённый день.</p>
         </div>
-        <div class="help-card"><h3 data-i18n="help.controlsTitle">Управление</h3><ul class="keys"><li><kbd>WASD</kbd> / <kbd>↑←↓→</kbd><span data-i18n="help.keyWalk">идти</span></li><li><kbd>E</kbd> / <kbd>Пробел</kbd><span data-i18n="help.keyTalk">взаимодействовать</span></li><li><kbd>J</kbd><span data-i18n="help.keyJournal">дневник</span> · <kbd>M</kbd><span data-i18n="help.keyMap">карта</span></li><li><kbd>Esc</kbd><span data-i18n="help.keyClose">закрыть окно</span></li></ul></div>
+        <div class="help-card"><h3 data-i18n="help.controlsTitle">Управление</h3><ul class="keys"><li><kbd>WASD</kbd> / <kbd>↑←↓→</kbd><span data-i18n="help.keyWalk">идти</span></li><li><kbd>E</kbd> / <kbd>Пробел</kbd><span data-i18n="help.keyTalk">взаимодействовать</span></li><li><kbd>F</kbd> / <kbd>K</kbd> / <kbd>C</kbd><span data-i18n="help.keyCombat">удар · блок · уклон</span></li><li><kbd>J</kbd><span data-i18n="help.keyJournal">дневник</span> · <kbd>M</kbd><span data-i18n="help.keyMap">карта</span></li><li><kbd>Esc</kbd><span data-i18n="help.keyClose">закрыть окно</span></li></ul></div>
       </div>
       <footer class="sheet-foot"><span class="passport-hint" data-i18n="help.hint">На iPhone управление появляется автоматически; лучше играть в горизонтальном положении.</span><button class="btn small ghost" type="button" data-close data-i18n="help.close">Понятно</button></footer>
     </section>
@@ -332,6 +333,24 @@
         <button class="btn primary" type="button" id="roachNext" hidden>Дальше</button>
         <button class="btn ghost" type="button" id="roachLeave">Закрыть</button>
       </div>
+    </section>
+  </div>
+
+  <!-- ТРАНСПОРТ -->
+  <div id="transitScreen" class="overlay transit-overlay" hidden>
+    <section class="transit-card">
+      <header class="transit-head">
+        <div><p class="eyebrow" id="transitKicker">ТРАНСПОРТ · УФА</p><h2 id="transitTitle">Куда поедем?</h2></div>
+        <span id="transitMoney">$0</span>
+        <button class="xbtn" type="button" id="transitClose">✕</button>
+      </header>
+      <div class="transit-tabs">
+        <button class="transit-tab active" type="button" data-mode="bus">Автобус · $20</button>
+        <button class="transit-tab" type="button" data-mode="metro">Метро · $15</button>
+      </div>
+      <canvas id="transitCanvas" width="560" height="180"></canvas>
+      <div id="transitList" class="transit-list"></div>
+      <footer class="transit-foot"><span id="transitHint">Выбери остановку — оплата при посадке.</span><button class="btn small ghost" type="button" id="transitSkip" hidden>Пропустить</button></footer>
     </section>
   </div>
 
@@ -561,7 +580,9 @@
 <script src="js/justice.js"></script>
 <script src="js/finale.js"></script>
 <script src="js/slots.js"></script>
+<script src="js/transit.js"></script>
 <script src="js/roach.js"></script>
+<script src="js/combat.js"></script>
 <script src="js/resist.js"></script>
 <script src="js/ring.js"></script>
 <script src="js/console.js"></script>

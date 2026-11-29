@@ -320,7 +320,8 @@
     { id: 'pharmacy', x: 101, y: 28, name: 'Аптека', nameEn: 'Pharmacy', address: 'ул. Гоголя, 3', addressEn: '3 Gogol St', kind: 'drop' },
     { id: 'park', x: 44, y: 44, name: 'Парк Салавата', nameEn: 'Salavat Park', address: 'Парк Салавата', addressEn: 'Salavat Park', kind: 'drop' },
     { id: 'embankment', x: 114, y: 50, name: 'Набережная', nameEn: 'Embankment', address: 'Набережная Белой', addressEn: 'Belaya Embankment', kind: 'drop' },
-    { id: 'busstop', x: 12, y: 45, name: 'Остановка', nameEn: 'Bus stop', address: 'ул. Ленина, 1', addressEn: '1 Lenina St', kind: 'drop' }
+    { id: 'busstop', x: 12, y: 45, name: 'Остановка', nameEn: 'Bus stop', address: 'ул. Ленина, 1', addressEn: '1 Lenina St', kind: 'drop' },
+    { id: 'metro', x: 54, y: 29, name: 'Метро «Центр»', nameEn: 'Centre Metro', address: 'пр. Октября, 1', addressEn: '1 Oktyabrya Ave', kind: 'drop' }
   ];
 
   const DISTRICTS = [
