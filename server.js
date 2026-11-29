@@ -64,11 +64,36 @@ try {
 try {
   if (fs.existsSync(SAVES_FILE)) cloudSaves = JSON.parse(fs.readFileSync(SAVES_FILE, 'utf8')) || {};
 } catch (e) { cloudSaves = {}; }
+function writeAtomic(file, data) {
+  try {
+    const tmp = file + '.tmp';
+    fs.writeFileSync(tmp, data);
+    fs.renameSync(tmp, file);
+  } catch (e) { /* ignore */ }
+}
+let persistTimer = 0, accountsDirty = false, savesDirty = false;
+function schedulePersist() {
+  if (persistTimer) return;
+  persistTimer = setTimeout(flushPersist, 350);
+}
+function flushPersist() {
+  if (persistTimer) { clearTimeout(persistTimer); persistTimer = 0; }
+  if (accountsDirty) {
+    accountsDirty = false;
+    writeAtomic(ACCOUNTS_FILE, JSON.stringify(accounts, null, 2));
+  }
+  if (savesDirty) {
+    savesDirty = false;
+    writeAtomic(SAVES_FILE, JSON.stringify(cloudSaves));
+  }
+}
 function saveAccounts() {
-  try { fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accounts, null, 2)); } catch (e) { /* ignore */ }
+  accountsDirty = true;
+  schedulePersist();
 }
 function saveCloudSaves() {
-  try { fs.writeFileSync(SAVES_FILE, JSON.stringify(cloudSaves)); } catch (e) { /* ignore */ }
+  savesDirty = true;
+  schedulePersist();
 }
 function accountCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -271,7 +296,11 @@ const server = http.createServer(async (req, res) => {
     if (err || !st.isFile()) { res.writeHead(404); res.end('Not found'); return; }
     cors(res);
     const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
-    const cacheControl = /\.(mp3|ogg|wav|m4a)$/i.test(file) ? 'public, max-age=86400' : 'no-store';
+    const cacheControl = /\.(mp3|ogg|wav|m4a)$/i.test(file)
+      ? 'public, max-age=86400'
+      : /\.(js|css|woff2?|png|jpg|jpeg|svg|webp)$/i.test(file)
+        ? 'public, max-age=600'
+        : 'no-cache';
     const range = req.headers.range;
     if (range) {
       const m = /^bytes=(\d*)-(\d*)$/.exec(range);
@@ -661,4 +690,5 @@ server.listen(PORT, HOST, () => {
   console.log('SMTP:', getTransport() ? 'configured' : 'not configured (set SMTP_HOST/SMTP_USER/SMTP_PASS)');
 });
 
-process.on('SIGINT', () => { clearInterval(); server.close(() => process.exit(0)); });
+process.on('SIGINT', () => { flushPersist(); clearInterval(); server.close(() => process.exit(0)); });
+process.on('SIGTERM', () => { flushPersist(); clearInterval(); server.close(() => process.exit(0)); });

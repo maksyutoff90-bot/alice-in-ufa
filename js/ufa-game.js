@@ -253,7 +253,8 @@
     if (!d) return null;
     return { money: d.money || 0, earned: d.earned || 0, day: d.day || 1, loc: d.loc || 'apartment' };
   }
-  function save() {
+  let saveTimer = 0;
+  function writeSave() {
     if (!state.started) return;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
     const dot = document.getElementById('saveDot');
@@ -262,6 +263,16 @@
       clearTimeout(saveDotT);
       saveDotT = setTimeout(() => dot.classList.remove('on'), 800);
     }
+  }
+  function save() {
+    if (!state.started || saveTimer) return;
+    saveTimer = setTimeout(() => { saveTimer = 0; writeSave(); }, 250);
+  }
+  function flushSave() {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer);
+    saveTimer = 0;
+    writeSave();
   }
   function load() {
     try {
@@ -7922,6 +7933,8 @@
   els.dlgNext.addEventListener('click', e => { e.stopPropagation(); advanceDialog(); });
   els.dialogue.addEventListener('click', e => { if (!e.target.closest('button')) advanceDialog(); });
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => hideSheets()));
+  window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
   document.querySelectorAll('.overlay').forEach(ov => {
     ov.addEventListener('click', e => { if (e.target === ov && ov.id !== 'endingScreen') hideSheets(); });
   });
@@ -7988,7 +8001,7 @@
     setAttackCooldown: v => { attackCool = Math.max(0, Number(v) || 0); },
     saveToSlot, loadSlotData, renderSlots,
     openTransit, cycleRadio, openActivity, openCourt,
-    saveNow: save,
+    saveNow: writeSave,
     get taxi() { return taxi; }, get ambulance() { return ambulance; }, get arrest() { return arrest; },
     giveWeapon: (k, n) => grantWeapon(k, n || 8), cycleWeapon, attack,
     get shots() { return playerShots; }, get weaponDrops() { return weaponDrops; },
