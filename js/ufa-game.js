@@ -2192,115 +2192,29 @@
     c.fillStyle = col;
     c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   }
-  function drawHeartIcon(x, y, t) {
-    const low = state.health < 30;
-    const pulse = low && Math.sin(t * 9) < 0 ? 0.55 : 1;
-    const heart = [
-      '.##...##.',
-      '#########',
-      '#########',
-      '#########',
-      '.#######.',
-      '..#####..',
-      '...###...',
-      '....#....'
-    ];
-    const cols = heart[0].length, rows = heart.length;
-    ctx.save();
-    if (pulse < 1) ctx.globalAlpha *= pulse;
-    // тёмный контур
-    for (let r = -1; r <= rows; r++) {
-      for (let q = -1; q <= cols; q++) {
-        let edge = false;
-        for (let dr = -1; dr <= 1 && !edge; dr++) {
-          for (let dq = -1; dq <= 1; dq++) {
-            const rr = r + dr, qq = q + dq;
-            if (rr >= 0 && rr < rows && qq >= 0 && qq < cols && heart[rr][qq] === '#') { edge = true; break; }
-          }
-        }
-        if (edge) R(ctx, x + q, y + r, 1, 1, '#2a0d12');
-      }
-    }
-    // сердце
-    for (let r = 0; r < rows; r++) {
-      for (let q = 0; q < cols; q++) {
-        if (heart[r][q] !== '#') continue;
-        const shade = r <= 1 && q <= 2 ? '#ff8a8a' : r >= 5 ? '#e84848' : '#ff5a5a';
-        R(ctx, x + q, y + r, 1, 1, shade);
-      }
-    }
-    // белый медицинский крест
-    R(ctx, x + 4, y + 2, 1, 3, '#f4f8f6');
-    R(ctx, x + 3, y + 3, 3, 1, '#f4f8f6');
-    R(ctx, x + 4, y + 5, 1, 1, '#d8e0dc');
-    ctx.restore();
-  }
-  function drawBoltIcon(x, y, t) {
-    const low = state.energy < 25;
-    const pulse = low && Math.sin(t * 9) < 0 ? 0.55 : 1;
-    const bolt = [
-      '.....###',
-      '....####',
-      '...####.',
-      '..####..',
-      '.#######',
-      '########',
-      '....####',
-      '...####.',
-      '..###...',
-      '.##.....'
-    ];
-    const cols = bolt[0].length, rows = bolt.length;
-    ctx.save();
-    if (pulse < 1) ctx.globalAlpha *= pulse;
-    for (let r = 0; r < rows; r++) {
-      for (let q = 0; q < cols; q++) {
-        if (bolt[r][q] !== '#') continue;
-        const shade = r <= 2 ? '#ffe45c' : r >= 7 ? '#f0b81a' : '#ffd21e';
-        R(ctx, x + q, y + r, 1, 1, shade);
-      }
-    }
-    // блик
-    R(ctx, x + 5, y + 1, 1, 2, '#fff6b8');
-    R(ctx, x + 4, y + 3, 2, 1, '#fff6b8');
-    ctx.restore();
-  }
-  function drawFoodIcon(x, y, t) {
-    const low = state.hunger < 12;
-    const col = low ? (Math.sin(t * 8) > 0 ? '#d9583f' : '#8a2a20') : '#b5713c';
-    const px = (cx, cy, c2) => R(ctx, x + cx * 2, y + cy * 2, 2, 2, c2);
-    px(0, 0, col); px(1, 0, col); px(2, 0, col);
-    for (let i = 0; i < 3; i++) { px(i, 1, col); px(i, 2, col); }
-    px(1, 1, '#d99a60');
-    px(3, 2, '#f4ead6'); px(3, 3, '#d9cfba');
-  }
-  function drawBar(x, y, w, h, ratio, fill, border) {
-    R(ctx, x - 1, y - 1, w + 2, h + 2, 'rgba(6,10,16,.8)');
-    R(ctx, x, y, w, h, 'rgba(255,255,255,.08)');
-    const ww = Math.max(0, Math.round(w * clamp(ratio, 0, 1)));
-    if (ww > 0) R(ctx, x, y, ww, h, fill);
-    R(ctx, x, y, w, 1, 'rgba(255,255,255,.18)');
-    R(ctx, x - 1, y - 1, w + 2, 1, border);
-  }
   function drawPlayerStatus(t) {
     if (!state.started || !scene || mode !== 'play' || sleeping || dying || overlay || dialog.active) return;
+    const hungry = state.hunger < 35;
+    const w = 30, h = 4, gap = 2;
+    const x = Math.round(player.x) - 15;
+    const base = Math.round(player.y) - (hungry ? 50 : 44);
+    const rows = hungry ? 3 : 2;
+    const total = rows * h + (rows - 1) * gap;
     const low = state.health < 30 || state.energy < 25;
-    const full = state.health >= 100 && state.energy >= 100 && state.hunger >= 35;
     ctx.save();
-    ctx.globalAlpha = low ? 1 : (full ? 0.6 : 0.9);
-    const left = Math.round(player.x) - 17;
-    const base = Math.round(player.y) - 50;
-    const hunger = state.hunger < 35;
-    R(ctx, left - 2, base - 2, hunger ? 46 : 36, 20, 'rgba(8,12,18,.55)');
-    R(ctx, left - 2, base - 2, hunger ? 46 : 36, 1, 'rgba(255,255,255,.12)');
-    // здоровье
-    drawHeartIcon(left, base, t);
-    drawBar(left + 13, base + 3, 19, 4, state.health / 100, state.health < 30 ? '#ff4a4a' : '#ff7070', 'rgba(255,120,120,.4)');
-    // энергия
-    drawBoltIcon(left + 2, base + 8, t);
-    drawBar(left + 13, base + 13, 19, 3, state.energy / 100, state.energy < 25 ? '#ffb84a' : '#ffa53a', 'rgba(255,180,70,.45)');
-    if (hunger) drawFoodIcon(left + 36, base + 5, t);
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = low ? 1 : 0.85;
+    R(ctx, x - 3, base - 3, w + 6, total + 6, 'rgba(8,12,18,.62)');
+    R(ctx, x - 3, base - 3, w + 6, 1, 'rgba(255,255,255,.14)');
+    const bar = (y, ratio, col, danger) => {
+      ctx.globalAlpha = (danger && Math.sin(t * 9) < 0) ? 0.55 : (low ? 1 : 0.85);
+      R(ctx, x, y, w, h, 'rgba(0,0,0,.5)');
+      const ww = Math.round(w * clamp(ratio, 0, 1));
+      if (ww > 0) R(ctx, x, y, ww, h, col);
+      R(ctx, x, y, w, 1, 'rgba(255,255,255,.16)');
+    };
+    bar(base, state.health / 100, '#ff6a6a', state.health < 30);
+    bar(base + h + gap, state.energy / 100, '#ffb03a', state.energy < 25);
+    if (hungry) bar(base + (h + gap) * 2, state.hunger / 100, '#c98a52', state.hunger < 12);
     ctx.restore();
   }
 
