@@ -310,6 +310,22 @@
     </section>
   </div>
 
+  <!-- ТАРАКАНЬИ БЕГА -->
+  <div id="roachScreen" class="overlay roach-overlay" hidden>
+    <section class="roach-card">
+      <header class="roach-head">
+        <div><p class="eyebrow" id="roachKicker">ТЮРЬМА · БЕГА</p><h2 id="roachTitle">Тараканьи бега</h2></div>
+        <span id="roachBet">$50</span>
+      </header>
+      <canvas id="roachCanvas" width="640" height="360"></canvas>
+      <p class="roach-comment" id="roachComment"></p>
+      <div class="roach-actions">
+        <button class="btn primary" type="button" id="roachNext" hidden>Дальше</button>
+        <button class="btn ghost" type="button" id="roachLeave">Закрыть</button>
+      </div>
+    </section>
+  </div>
+
   <!-- ФРУКТОВЫЙ АВТОМАТ -->
   <div id="slotsScreen" class="overlay slots-overlay" hidden>
     <section class="slots-card">
@@ -536,6 +552,7 @@
 <script src="js/justice.js"></script>
 <script src="js/finale.js"></script>
 <script src="js/slots.js"></script>
+<script src="js/roach.js"></script>
 <script src="js/resist.js"></script>
 <script src="js/ring.js"></script>
 <script src="js/console.js"></script>

@@ -2006,6 +2006,18 @@ body.in-dialogue #hudBar .hbtn{opacity:.35;pointer-events:none}
 .finale-copy p{margin:6px 0 0;font-size:12px;line-height:1.45;color:#9fb0b0}
 #finaleNext{min-width:140px}
 
+/* ---------- ТАРАКАНЬИ БЕГА ---------- */
+.roach-overlay{z-index:95;background:rgba(4,6,8,.95);display:flex;align-items:center;justify-content:center;padding:12px}
+.roach-card{width:min(860px,100%);background:#15130f;border:2px solid #6a5a3a;box-shadow:0 0 0 3px #050403,0 30px 80px rgba(0,0,0,.85)}
+.roach-head{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #3a3020}
+.roach-head>div{flex:1 1 auto}
+.roach-head h2{margin:0;font-family:var(--font-pixel);font-size:24px;color:#ffe8c0}
+.roach-head>span{font-family:var(--font-ui);font-weight:700;color:#ffd98a}
+#roachCanvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:#141210}
+.roach-comment{min-height:20px;margin:0;padding:8px 14px 0;text-align:center;font-family:var(--font-ui);font-size:12px;color:#ffe8b0}
+.roach-actions{display:flex;gap:8px;justify-content:center;padding:10px 14px 14px}
+.roach-actions .btn{min-width:130px}
+
 /* ---------- ФРУКТОВЫЙ АВТОМАТ ---------- */
 .slots-overlay{z-index:94;background:rgba(4,4,10,.94);display:flex;align-items:center;justify-content:center;padding:12px}
 .slots-card{width:min(760px,100%);background:#140f1e;border:2px solid #5a3a8a;box-shadow:0 0 0 3px #05040a,0 30px 80px rgba(0,0,0,.85)}

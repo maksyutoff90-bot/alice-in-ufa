@@ -3650,20 +3650,27 @@
     });
   }
   function startRoachRace(choice) {
-    if (roachBusy) return;
+    if (roachBusy || !window.GAME_ROACH) return;
     if (!spend(50)) return;
     roachBusy = true;
+    hideSheets();
+    overlay = 'roach';
+    els.body.classList.add('modal-open');
     const names = [T('prison.roach1'), T('prison.roach2'), T('prison.roach3')];
-    renderActivity('roachRace');
-    els.actText.textContent = T('prison.roachRun', { a: names[0], b: names[1], c: names[2] });
-    const winner = Math.floor(Math.random() * 3);
-    setTimeout(() => {
+    window.GAME_ROACH.open(choice, (winner) => {
       roachBusy = false;
-      if (els.activity.hidden) return;
-      if (winner === choice) { earn(150, T('prison.roach')); toast(T('prison.roachWin', { name: names[choice] }), 'ok', '★'); }
-      else toast(T('prison.roachLose', { name: names[choice] }), '', '!');
-      if (!els.activity.hidden) renderActivity('roachRace');
-    }, 1200);
+      overlay = null;
+      els.body.classList.remove('modal-open');
+      if (winner === choice) {
+        earn(150, T('prison.roach'));
+        toast(T('prison.roachWin', { name: names[choice] }), 'ok', '★');
+      } else {
+        toast(T('prison.roachLose', { name: names[choice] }), '', '!');
+      }
+      updateHUD(); save(); updateHint();
+      openActivity('roachRace');
+    });
+    updateHint();
   }
   function escapePrison(method) {
     if (!state.inPrison) return;
@@ -4610,7 +4617,8 @@
     if (overlay === 'resist' && window.GAME_RESIST && window.GAME_RESIST.active) window.GAME_RESIST.abort();
     if (overlay === 'ring' && window.GAME_RING && window.GAME_RING.active) window.GAME_RING.abort();
     if (overlay === 'slots' && window.GAME_SLOTS && window.GAME_SLOTS.active) window.GAME_SLOTS.abort();
-    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen')].forEach(e => { if (e) e.hidden = true; });
+    if (overlay === 'roach' && window.GAME_ROACH && window.GAME_ROACH.active) { window.GAME_ROACH.abort(); roachBusy = false; }
+    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen')].forEach(e => { if (e) e.hidden = true; });
     overlay = null; els.body.classList.remove('modal-open');
     AUDIO.sfx('close');
     updateHint();

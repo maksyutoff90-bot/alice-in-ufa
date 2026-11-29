@@ -764,19 +764,19 @@
         P(c, 0, -18 + bob, shade(L.lips, 0.3));
       }
       if (L.glasses) {
-        const g = L.glasses === 'white' ? '#f4f8ff' : '#2a2a2a';
-        const gd = L.glasses === 'white' ? '#c8d0dc' : '#101014';
-        R(c, -4, -23 + bob, 3, 1, g);
-        R(c, -4, -23 + bob, 1, 2, g);
-        R(c, -2, -23 + bob, 1, 2, g);
-        R(c, -4, -22 + bob, 3, 1, gd);
-        R(c, 2, -23 + bob, 3, 1, g);
-        R(c, 2, -23 + bob, 1, 2, g);
-        R(c, 4, -23 + bob, 1, 2, g);
-        R(c, 2, -22 + bob, 3, 1, gd);
-        R(c, -1, -22 + bob, 1, 1, g);
-        R(c, -5, -22 + bob, 1, 1, gd);
-        R(c, 5, -22 + bob, 1, 1, gd);
+        const g = L.glasses === 'white' ? '#eef4fc' : '#2a2a2a';
+        const gd = L.glasses === 'white' ? '#9aa8b8' : '#101014';
+        R(c, -5, -23 + bob, 5, 1, g);
+        R(c, -5, -20 + bob, 5, 1, g);
+        R(c, -5, -23 + bob, 1, 4, g);
+        R(c, -1, -23 + bob, 1, 4, g);
+        R(c, 1, -23 + bob, 5, 1, g);
+        R(c, 1, -20 + bob, 5, 1, g);
+        R(c, 1, -23 + bob, 1, 4, g);
+        R(c, 5, -23 + bob, 1, 4, g);
+        R(c, -1, -22 + bob, 3, 1, gd);
+        R(c, -6, -22 + bob, 1, 1, gd);
+        R(c, 6, -22 + bob, 1, 1, gd);
       }
     } else if (dir === 'left') {
       R(c, -4, -23 + bob, 1, 2, sclera);
@@ -786,6 +786,15 @@
       if (L.beard) R(c, -4, -20 + bob, 4, 2, L.beard);
       if (expr === 'angry' || expr === 'sad') R(c, -4, -19 + bob, 2, 1, mouthCol);
       if (expr === 'happy') R(c, -4, -19 + bob, 2, 1, mouthCol);
+      if (L.glasses) {
+        const g = L.glasses === 'white' ? '#eef4fc' : '#2a2a2a';
+        const gd = L.glasses === 'white' ? '#9aa8b8' : '#101014';
+        R(c, -6, -23 + bob, 4, 1, g);
+        R(c, -6, -20 + bob, 4, 1, g);
+        R(c, -6, -23 + bob, 1, 4, g);
+        R(c, -3, -23 + bob, 1, 4, g);
+        R(c, -7, -22 + bob, 1, 1, gd);
+      }
     } else if (dir === 'right') {
       R(c, 3, -23 + bob, 1, 2, sclera);
       P(c, 3, -22 + bob, eyeCol);
@@ -794,6 +803,15 @@
       if (L.beard) R(c, 0, -20 + bob, 4, 2, L.beard);
       if (expr === 'angry' || expr === 'sad') R(c, 2, -19 + bob, 2, 1, mouthCol);
       if (expr === 'happy') R(c, 2, -19 + bob, 2, 1, mouthCol);
+      if (L.glasses) {
+        const g = L.glasses === 'white' ? '#eef4fc' : '#2a2a2a';
+        const gd = L.glasses === 'white' ? '#9aa8b8' : '#101014';
+        R(c, 2, -23 + bob, 4, 1, g);
+        R(c, 2, -20 + bob, 4, 1, g);
+        R(c, 2, -23 + bob, 1, 4, g);
+        R(c, 5, -23 + bob, 1, 4, g);
+        R(c, 6, -22 + bob, 1, 1, gd);
+      }
     }
 
     if (L.scar === 'face') {
@@ -1032,6 +1050,21 @@
     } else if (expr === 'determined') {
       R(c, 11, 16, 4, 1, shade(skin, -0.3));
       R(c, 17, 16, 4, 1, shade(skin, -0.3));
+    }
+    if (look.glasses) {
+      const g = look.glasses === 'white' ? '#eef4fc' : '#2a2a2a';
+      const gd = look.glasses === 'white' ? '#9aa8b8' : '#101014';
+      R(c, 10, 16, 5, 1, g);
+      R(c, 10, 19, 5, 1, g);
+      R(c, 10, 16, 1, 4, g);
+      R(c, 14, 16, 1, 4, g);
+      R(c, 17, 16, 5, 1, g);
+      R(c, 17, 19, 5, 1, g);
+      R(c, 17, 16, 1, 4, g);
+      R(c, 21, 16, 1, 4, g);
+      R(c, 15, 17, 2, 1, gd);
+      R(c, 9, 17, 1, 1, gd);
+      R(c, 22, 17, 1, 1, gd);
     }
     if (look.beard) {
       R(c, 11, 21, 10, 3, look.beard);
