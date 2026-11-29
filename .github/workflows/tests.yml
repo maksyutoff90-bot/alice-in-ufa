@@ -1,1 +1,49 @@
-Get-Content E:\AliceLife\.github\workflows\tests.yml | Set-Clipboard
+name: tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: server + coop smoke
+        run: npm test
+      - name: start game server
+        run: |
+          nohup npm start > server.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -sf http://localhost:8790/api/health > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf http://localhost:8790/api/health
+      - name: mobile layout
+        run: npm run test:mobile
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - name: gameplay (transit, combat, saves, joystick)
+        run: npm run test:gameplay
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - name: co-op (mini-game + open world)
+        run: npm run test:coop
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - name: upload screenshots and server log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-artifacts
+          path: |
+            tests/*.png
+            server.log
+          if-no-files-found: ignore
