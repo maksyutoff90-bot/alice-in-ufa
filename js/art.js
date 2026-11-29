@@ -861,6 +861,17 @@
         R(c, 5, -11 + bob, 4, 1, '#b08a5a');
         R(c, 4, -16 + bob, 1, 6, '#6f5130');
         break;
+      case 'cup':
+        R(c, 5, -12 + bob, 4, 5, '#f4ead6');
+        R(c, 5, -12 + bob, 4, 1, '#fff8ea');
+        R(c, 6, -13 + bob, 2, 1, '#8a6242');
+        R(c, 5, -13 + bob, 1, 1, '#c8443b');
+        break;
+      case 'glass':
+        R(c, 5, -13 + bob, 4, 6, 'rgba(214,236,255,.75)');
+        R(c, 5, -13 + bob, 4, 1, 'rgba(255,255,255,.9)');
+        R(c, 6, -11 + bob, 2, 3, '#e8b45a');
+        break;
       case 'shell':
         R(c, 6, -11 + bob, 4, 3, '#e8c9c1');
         P(c, 6, -10 + bob, '#c99a92');
@@ -1028,7 +1039,21 @@
     const expr = look.expression || 'neutral';
     const eye = '#211810';
     const sclera = '#f4efe2';
-    if (expr === 'ko') {
+    if (look.eyes === 'almond' && expr !== 'ko' && expr !== 'hurt' && expr !== 'sad') {
+      // миндалевидные глаза: стрелка, радужка, блик
+      R(c, 11, 17, 4, 1, eye);
+      R(c, 17, 17, 4, 1, eye);
+      P(c, 10, 16, eye);
+      P(c, 21, 16, eye);
+      R(c, 12, 18, 2, 1, '#6a4a34');
+      R(c, 18, 18, 2, 1, '#6a4a34');
+      P(c, 13, 18, '#1a1008');
+      P(c, 19, 18, '#1a1008');
+      P(c, 12, 18, '#f8f2e6');
+      P(c, 18, 18, '#f8f2e6');
+      R(c, 11, 16, 4, 1, 'rgba(30,20,16,.35)');
+      R(c, 17, 16, 4, 1, 'rgba(30,20,16,.35)');
+    } else if (expr === 'ko') {
       R(c, 12, 17, 2, 2, sclera);
       R(c, 18, 17, 2, 2, sclera);
       R(c, 12, 17, 1, 1, eye); R(c, 13, 18, 1, 1, eye);
@@ -1042,6 +1067,10 @@
       R(c, 18, 17, 2, 2, sclera);
       R(c, 13, 18, 1, 1, eye);
       R(c, 19, 18, 1, 1, eye);
+    }
+    if (look.blush) {
+      R(c, 9, 19, 2, 1, look.blush);
+      R(c, 21, 19, 2, 1, look.blush);
     }
     if (expr === 'angry') {
       R(c, 11, 15, 4, 1, look.hair || '#2a201a');
@@ -1081,6 +1110,12 @@
       R(c, 13, 20, 1, 1, '#6a3a32');
       R(c, 14, 21, 4, 1, '#6a3a32');
       R(c, 18, 20, 1, 1, '#6a3a32');
+    } else if (look.lips) {
+      R(c, 14, 20, 4, 1, look.lips);
+      P(c, 13, 20, shade(look.lips, -0.28));
+      P(c, 18, 20, shade(look.lips, -0.28));
+      P(c, 15, 20, shade(look.lips, 0.35));
+      P(c, 16, 21, shade(look.lips, -0.4));
     } else {
       R(c, 15, 20, 2, 1, '#6a3a32');
     }

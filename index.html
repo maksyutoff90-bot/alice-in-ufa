@@ -205,6 +205,15 @@
         <div class="help-card"><h3 data-i18n="help.workTitle">Работа</h3><p data-i18n="help.workText">Компьютер дома и терминал на улице открывают вакансии: салон, фриланс, хакерство, курьер, касса, бар, шахта, такси и полиция.</p></div>
         <div class="help-card"><h3 data-i18n="help.licenseTitle">Лицензии и машина</h3><p data-i18n="help.licenseText">Автошкола и экзамен дают права, стрельбище — оружейную лицензию. Машину и оружие можно купить в магазине.</p></div>
         <div class="help-card"><h3 data-i18n="help.craftTitle">Крафт</h3><p data-i18n="help.craftText">Собирай металлолом и мастери оружие на верстаке. Или купи настоящее — но сначала сдай тест на стрельбу.</p></div>
+        <div class="help-card"><h3 data-i18n="settings.title">Звук</h3>
+          <label class="vol-row"><span data-i18n="settings.music">Музыка</span><input type="range" id="volMusic" min="0" max="100" step="1" value="16"></label>
+          <label class="vol-row"><span data-i18n="settings.sfx">Эффекты</span><input type="range" id="volSfx" min="0" max="100" step="1" value="50"></label>
+          <p class="vol-hint" data-i18n="settings.hint">Настройки сохраняются автоматически.</p>
+        </div>
+        <div class="help-card"><h3 data-i18n="slots.title">Сохранения</h3>
+          <div class="save-slots" id="saveSlots"></div>
+          <p class="vol-hint" data-i18n="slots.hint">Три независимых слота. Загрузка вернёт тебя в сохранённый день.</p>
+        </div>
         <div class="help-card"><h3 data-i18n="help.controlsTitle">Управление</h3><ul class="keys"><li><kbd>WASD</kbd> / <kbd>↑←↓→</kbd><span data-i18n="help.keyWalk">идти</span></li><li><kbd>E</kbd> / <kbd>Пробел</kbd><span data-i18n="help.keyTalk">взаимодействовать</span></li><li><kbd>J</kbd><span data-i18n="help.keyJournal">дневник</span> · <kbd>M</kbd><span data-i18n="help.keyMap">карта</span></li><li><kbd>Esc</kbd><span data-i18n="help.keyClose">закрыть окно</span></li></ul></div>
       </div>
       <footer class="sheet-foot"><span class="passport-hint" data-i18n="help.hint">На iPhone управление появляется автоматически; лучше играть в горизонтальном положении.</span><button class="btn small ghost" type="button" data-close data-i18n="help.close">Понятно</button></footer>
@@ -402,7 +411,7 @@
           <div id="onlineGameOver" hidden><strong id="onlineFinal">0</strong><button class="btn small primary" type="button" id="onlineRestart" hidden>Ещё партию</button></div>
         </div>
       </div>
-      <footer class="online-foot"><span>Сервер: <code id="onlineServer"></code></span><button class="btn small ghost" type="button" id="onlineLeave">Выйти из комнаты</button></footer>
+      <footer class="online-foot"><span><span id="onlineServerLabel">Сервер:</span> <code id="onlineServer"></code></span><button class="btn small ghost" type="button" id="onlineLeave">Выйти из комнаты</button></footer>
     </section>
   </div>
 
@@ -457,9 +466,9 @@
         <aside class="robbery-side">
           <h3 id="robberyPhase">УГРОЗА</h3>
           <p id="robberyHint"></p>
-          <div class="robbery-meter"><span>УГРОЗА</span><div><i id="robberyThreat"></i></div></div>
-          <div class="robbery-meter danger"><span>ТРЕВОГА</span><div><i id="robberyAlarmBar"></i></div></div>
-          <div class="robbery-meter noise"><span>ШУМ</span><div><i id="robberyNoiseBar"></i></div></div>
+          <div class="robbery-meter"><span id="robberyThreatLabel">УГРОЗА</span><div><i id="robberyThreat"></i></div></div>
+          <div class="robbery-meter danger"><span id="robberyAlarmLabel">ТРЕВОГА</span><div><i id="robberyAlarmBar"></i></div></div>
+          <div class="robbery-meter noise"><span id="robberyNoiseLabel">ШУМ</span><div><i id="robberyNoiseBar"></i></div></div>
           <strong id="robberyLoot">$0</strong>
         </aside>
       </div>

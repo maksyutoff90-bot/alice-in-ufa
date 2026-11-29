@@ -34,7 +34,8 @@
       noise: 'ШУМ', lockDial: 'Кодовый замок', lockPick: 'Замок с отмычкой', lockDrill: 'Бронезамок',
       needPick: 'Нет отмычек — замок сопротивляется.', needDrill: 'Нет дрели — сверлить придётся вручную.',
       drillHint: 'Удерживай кнопку — сверли замок. Тревога растёт.', pickHint: 'Лови щелчок и фиксируй отмычку.',
-      guardSee: 'Охрана заметила лицо!', guardMask: 'Маска скрывает лицо.'
+      guardSee: 'Охрана заметила лицо!', guardMask: 'Маска скрывает лицо.',
+      alarmLabel: 'ТРЕВОГА', noiseLabel: 'ШУМ', storeShort: 'МАГАЗИН', bankShort: 'БАНК · СЕЙФ'
     },
     en: {
       store: 'STORE · TILL', bank: 'BANK · SAFE', final: 'THE BIG JOB · BANK', robbery: 'ROBBERY',
@@ -48,7 +49,8 @@
       noise: 'NOISE', lockDial: 'Dial lock', lockPick: 'Pick lock', lockDrill: 'Armoured lock',
       needPick: 'No lockpicks — the lock resists.', needDrill: 'No drill — you must drill by hand.',
       drillHint: 'Hold the button to drill the lock. The alarm grows.', pickHint: 'Catch the click and set the pick.',
-      guardSee: 'Security saw your face!', guardMask: 'The mask hides your face.'
+      guardSee: 'Security saw your face!', guardMask: 'The mask hides your face.',
+      alarmLabel: 'ALARM', noiseLabel: 'NOISE', storeShort: 'STORE', bankShort: 'BANK · SAFE'
     }
   };
   const L = () => STR[window.UFA_I18N && window.UFA_I18N.lang === 'en' ? 'en' : 'ru'];
@@ -95,6 +97,12 @@
     titleEl.textContent = finalJob ? S('final') : kind === 'bank' ? S('bank') : S('store');
     kickerEl.textContent = S('robbery');
     holdBtn.textContent = S('hold');
+    const alarmLabelEl = document.getElementById('robberyAlarmLabel');
+    const noiseLabelEl = document.getElementById('robberyNoiseLabel');
+    const threatLabelEl = document.getElementById('robberyThreatLabel');
+    if (alarmLabelEl) alarmLabelEl.textContent = S('alarmLabel');
+    if (noiseLabelEl) noiseLabelEl.textContent = S('noiseLabel');
+    if (threatLabelEl) threatLabelEl.textContent = S('threat');
     updateHud();
     if (raf) cancelAnimationFrame(raf);
     last = 0; raf = requestAnimationFrame(loop);
@@ -311,7 +319,7 @@
     c.textAlign = 'center';
     c.font = '700 8px "Golos Text", sans-serif';
     c.fillStyle = 'rgba(255,232,176,.7)';
-    c.fillText(kind === 'bank' ? 'БАНК УФА' : 'МАГАЗИН', 180, 212);
+    c.fillText(kind === 'bank' ? S('bankShort') : S('storeShort'), 180, 212);
     c.textAlign = 'left';
   }
   function drawStore(time) {
@@ -424,7 +432,7 @@
     holding = false;
     holdBtn.classList.remove('pressed');
   });
-  if (window.UFA_I18N) window.UFA_I18N.onChange(() => { if (active) { titleEl.textContent = kind === 'bank' ? S('bank') : S('store'); kickerEl.textContent = S('robbery'); updateHud(); } });
+  if (window.UFA_I18N) window.UFA_I18N.onChange(() => { if (active) { titleEl.textContent = kind === 'bank' ? S('bank') : S('store'); kickerEl.textContent = S('robbery'); const al = document.getElementById('robberyAlarmLabel'); const nl = document.getElementById('robberyNoiseLabel'); const tl = document.getElementById('robberyThreatLabel'); if (al) al.textContent = S('alarmLabel'); if (nl) nl.textContent = S('noiseLabel'); if (tl) tl.textContent = S('threat'); updateHud(); } });
 
   window.GAME_ROBBERY = { open, abort, get active() { return active; }, get debug() { return { phase, threat, alarm, loot, dialStep, near }; } };
 })();

@@ -34,6 +34,118 @@
   const ALICE = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', glasses: 'white', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'none', pants: '#2f3d4d', pin: 'heart', noStar: true };
   const ROBERT = { skin: '#e3b48d', hair: '#3b2a20', coat: '#c8443b', scarf: '#a83232', hatType: 'none', pants: '#315f8f', noStar: true };
 
+  const STR = {
+    ru: {
+      connecting: 'Подключение…',
+      serverDown: 'Сервер недоступен. Запусти npm start.',
+      online: 'Онлайн',
+      closed: 'Соединение закрыто. Перезапусти сервер.',
+      created: 'Комната создана. Ждём второго игрока.',
+      joined: 'Ты в комнате. Ждём старта.',
+      peerJoined: 'Второй игрок подключился. Можно начинать.',
+      playing: 'Игра идёт',
+      youAlice: 'Ты — Элис (A/D/W)',
+      youRobert: 'Ты — Роберт (A/D/W)',
+      gameOver: 'Игра окончена',
+      scoreLabel: 'Счёт',
+      stopped: 'Игра остановлена.',
+      peerLeft: 'Напарник вышел.',
+      notFound: 'Комната не найдена.',
+      full: 'Комната заполнена.',
+      serverErr: 'Ошибка сервера.',
+      offline: 'Оффлайн',
+      noConn: 'Нет соединения с сервером.',
+      code4: 'Введи 4-значный код комнаты.',
+      inviteSending: 'Отправляю приглашение…',
+      mailSent: 'Письмо отправлено на maksyutoff90@gmail.com',
+      mailSmtp: 'SMTP не настроен на сервере. Добавь SMTP_HOST/USER/PASS в .env.',
+      mailFail: 'Не удалось отправить письмо: ',
+      mailDown: 'Сервер недоступен для отправки письма.',
+      copied: 'Код скопирован.',
+      code: 'Код: ',
+      leftRoom: 'Ты вышел из комнаты.',
+      alice: 'ЭЛИС',
+      robert: 'РОБЕРТ',
+      you: 'ТЫ',
+      seconds: 'с',
+      emailSubject: 'Alice in Ufa — онлайн-кооп, комната ',
+      emailBody: 'Привет!\n\nПриглашаю тебя в онлайн-кооператив Alice in Ufa.\nКомната: ',
+      emailBody2: '\nОткрой игру на сервере ',
+      emailBody3: ' и введи код комнаты.\n\n— Элис',
+      nameAlice: 'Элис',
+      nameRobert: 'Роберт',
+      kicker: 'КОМНАТА · КООПЕРАТИВ',
+      title: 'Играем вдвоём',
+      nameLabel: 'Твоё имя',
+      codeLabel: 'Код комнаты',
+      create: 'Создать комнату',
+      join: 'Войти',
+      roomLabel: 'Комната:',
+      copy: 'Скопировать',
+      start: 'Начать игру',
+      invite: 'Пригласить по email',
+      hint: 'Создай комнату и отправь код Роберту. Или введи код, чтобы присоединиться.',
+      serverLabel: 'Сервер:',
+      leave: 'Выйти из комнаты',
+      restart: 'Ещё раз'
+    },
+    en: {
+      connecting: 'Connecting…',
+      serverDown: 'Server is offline. Run npm start.',
+      online: 'Online',
+      closed: 'Connection closed. Restart the server.',
+      created: 'Room created. Waiting for the second player.',
+      joined: 'You are in the room. Waiting to start.',
+      peerJoined: 'The second player joined. Ready to start.',
+      playing: 'Game on',
+      youAlice: 'You — Alice (A/D/W)',
+      youRobert: 'You — Robert (A/D/W)',
+      gameOver: 'Game over',
+      scoreLabel: 'Score',
+      stopped: 'Game stopped.',
+      peerLeft: 'Your partner left.',
+      notFound: 'Room not found.',
+      full: 'Room is full.',
+      serverErr: 'Server error.',
+      offline: 'Offline',
+      noConn: 'No connection to the server.',
+      code4: 'Enter a 4-digit room code.',
+      inviteSending: 'Sending an invite…',
+      mailSent: 'Invite sent to maksyutoff90@gmail.com',
+      mailSmtp: 'SMTP is not configured on the server. Add SMTP_HOST/USER/PASS to .env.',
+      mailFail: 'Could not send the email: ',
+      mailDown: 'Server is unavailable for email.',
+      copied: 'Code copied.',
+      code: 'Code: ',
+      leftRoom: 'You left the room.',
+      alice: 'ALICE',
+      robert: 'ROBERT',
+      you: 'YOU',
+      seconds: 's',
+      emailSubject: 'Alice in Ufa — online co-op, room ',
+      emailBody: 'Hi!\n\nI invite you to Alice in Ufa online co-op.\nRoom: ',
+      emailBody2: '\nOpen the game on the server ',
+      emailBody3: ' and enter the room code.\n\n— Alice',
+      nameAlice: 'Alice',
+      nameRobert: 'Robert',
+      kicker: 'ROOM · CO-OP',
+      title: 'Playing together',
+      nameLabel: 'Your name',
+      codeLabel: 'Room code',
+      create: 'Create a room',
+      join: 'Join',
+      roomLabel: 'Room:',
+      copy: 'Copy',
+      start: 'Start game',
+      invite: 'Invite by email',
+      hint: 'Create a room and send the code to Robert. Or enter a code to join.',
+      serverLabel: 'Server:',
+      leave: 'Leave the room',
+      restart: 'Again'
+    }
+  };
+  const L = () => STR[window.UFA_I18N && window.UFA_I18N.lang === 'en' ? 'en' : 'ru'];
+
   let active = false, ws = null, role = null, room = null, state = null, started = false;
   let raf = 0, keys = {}, peerReady = false, closeCb = null;
 
@@ -44,49 +156,76 @@
     statusEl.textContent = text;
     statusEl.classList.toggle('bad', !!bad);
   }
+  function roleLine() {
+    return role === 'p1' ? L().youAlice : L().youRobert;
+  }
+  function applyLabels() {
+    const q = sel => screen.querySelector(sel);    const eyebrow = q('.online-head .eyebrow');
+    const h2 = q('.online-head h2');
+    const serverLabel = document.getElementById('onlineServerLabel');
+    if (eyebrow) eyebrow.textContent = L().kicker;
+    if (h2) h2.textContent = L().title;
+    const nameSpan = nameEl.closest('label') && nameEl.closest('label').querySelector('span');
+    const codeSpan = codeEl.closest('label') && codeEl.closest('label').querySelector('span');
+    if (nameSpan) nameSpan.textContent = L().nameLabel;
+    if (codeSpan) codeSpan.textContent = L().codeLabel;
+    createBtn.textContent = L().create;
+    joinBtn.textContent = L().join;
+    const roomSpan = roomEl.querySelector('span');
+    if (roomSpan) roomSpan.textContent = L().roomLabel;
+    copyBtn.textContent = L().copy;
+    startBtn.textContent = L().start;
+    inviteBtn.textContent = L().invite;
+    hintEl.textContent = L().hint;
+    if (serverLabel) serverLabel.textContent = L().serverLabel;
+    leaveBtn.textContent = L().leave;
+    restartBtn.textContent = L().restart;
+    if (!nameEl.value || nameEl.value === 'Элис' || nameEl.value === 'Alice') nameEl.value = L().nameAlice;
+  }
   function open(onClose) {
     active = true;
     closeCb = onClose || null;
     screen.hidden = false;
+    applyLabels();
     serverEl.textContent = base();
-    setStatus('Подключение…');
+    setStatus(L().connecting);
     lobbyEl.hidden = false; gameWrap.hidden = true; overEl.hidden = true;
     roomEl.hidden = true; startBtn.hidden = true; inviteBtn.hidden = true;
     connect();
   }
   function connect() {
     if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
-    try { ws = new WebSocket(wsUrl()); } catch (e) { setStatus('Сервер недоступен. Запусти npm start.', true); return; }
+    try { ws = new WebSocket(wsUrl()); } catch (e) { setStatus(L().serverDown, true); return; }
     ws.onopen = () => {
-      setStatus('Онлайн');
+      setStatus(L().online);
       createBtn.disabled = false; joinBtn.disabled = false;
     };
     ws.onclose = () => {
-      setStatus('Соединение закрыто. Перезапусти сервер.', true);
+      setStatus(L().closed, true);
       started = false; state = null; role = null; room = null;
     };
-    ws.onerror = () => setStatus('Сервер недоступен. Запусти npm start.', true);
+    ws.onerror = () => setStatus(L().serverDown, true);
     ws.onmessage = e => {
       let m; try { m = JSON.parse(e.data); } catch (err) { return; }
-      if (m.type === 'hello') { setStatus('Онлайн'); return; }
+      if (m.type === 'hello') { setStatus(L().online); return; }
       if (m.type === 'created' || m.type === 'joined') {
         room = m.room; role = m.role; peerReady = false;
         roomEl.hidden = false; roomCodeEl.textContent = room;
         inviteBtn.hidden = false;
         startBtn.hidden = role !== 'p1';
-        setStatus(role === 'p1' ? 'Комната создана. Ждём второго игрока.' : 'Ты в комнате. Ждём старта.');
+        setStatus(role === 'p1' ? L().created : L().joined);
         return;
       }
       if (m.type === 'ready') {
         peerReady = true;
-        setStatus('Второй игрок подключился. Можно начинать.');
+        setStatus(L().peerJoined);
         return;
       }
       if (m.type === 'started') {
         started = true; state = m.state; keys = {};
         lobbyEl.hidden = true; gameWrap.hidden = false; overEl.hidden = true;
-        roleEl.textContent = role === 'p1' ? 'Ты — Элис (A/D/W)' : 'Ты — Роберт (A/D/W)';
-        setStatus('Игра идёт');
+        roleEl.textContent = roleLine();
+        setStatus(L().playing);
         if (!raf) raf = requestAnimationFrame(renderLoop);
         return;
       }
@@ -94,27 +233,27 @@
         state = m.state;
         if (!started) {
           started = true; lobbyEl.hidden = true; gameWrap.hidden = false; overEl.hidden = true;
-          roleEl.textContent = role === 'p1' ? 'Ты — Элис (A/D/W)' : 'Ты — Роберт (A/D/W)';
+          roleEl.textContent = roleLine();
           if (!raf) raf = requestAnimationFrame(renderLoop);
         }
         return;
       }
       if (m.type === 'gameover') {
         started = false; state = null;
-        overEl.hidden = false; finalEl.textContent = 'Счёт: ' + m.score;
+        overEl.hidden = false; finalEl.textContent = L().scoreLabel + ': ' + m.score;
         restartBtn.hidden = role !== 'p1';
-        setStatus('Игра окончена');
+        setStatus(L().gameOver);
         return;
       }
       if (m.type === 'stopped' || m.type === 'peer_left') {
         started = false; state = null;
         gameWrap.hidden = true; lobbyEl.hidden = false; overEl.hidden = true;
         startBtn.hidden = role !== 'p1';
-        setStatus(m.type === 'peer_left' ? 'Напарник вышел.' : 'Игра остановлена.', true);
+        setStatus(m.type === 'peer_left' ? L().peerLeft : L().stopped, true);
         return;
       }
       if (m.type === 'error') {
-        const text = m.error === 'room_not_found' ? 'Комната не найдена.' : m.error === 'room_full' ? 'Комната заполнена.' : 'Ошибка сервера.';
+        const text = m.error === 'room_not_found' ? L().notFound : m.error === 'room_full' ? L().full : L().serverErr;
         setStatus(text, true);
       }
     };
@@ -127,39 +266,39 @@
     screen.hidden = true;
     const f = closeCb; closeCb = null;
     if (f) f();
-    if (!silent) setStatus('Оффлайн');
+    if (!silent) setStatus(L().offline);
   }
   function abort() { close(true); }
 
   function createRoom() {
-    if (!ws || ws.readyState !== 1) return setStatus('Нет соединения с сервером.', true);
-    ws.send(JSON.stringify({ type: 'create', name: nameEl.value || 'Элис' }));
+    if (!ws || ws.readyState !== 1) return setStatus(L().noConn, true);
+    ws.send(JSON.stringify({ type: 'create', name: nameEl.value || L().nameAlice }));
   }
   function joinRoom() {
     const code = (codeEl.value || '').trim().toUpperCase();
-    if (code.length !== 4) return setStatus('Введи 4-значный код комнаты.', true);
-    if (!ws || ws.readyState !== 1) return setStatus('Нет соединения с сервером.', true);
-    ws.send(JSON.stringify({ type: 'join', room: code, name: nameEl.value || 'Роберт' }));
+    if (code.length !== 4) return setStatus(L().code4, true);
+    if (!ws || ws.readyState !== 1) return setStatus(L().noConn, true);
+    ws.send(JSON.stringify({ type: 'join', room: code, name: nameEl.value || L().nameRobert }));
   }
   async function invite() {
     if (!room) return;
-    setStatus('Отправляю приглашение…');
+    setStatus(L().inviteSending);
     try {
       const res = await fetch(base() + '/api/invite', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           to: 'maksyutoff90@gmail.com',
-          subject: 'Alice in Ufa — онлайн-кооп, комната ' + room,
-          text: 'Привет!\n\nПриглашаю тебя в онлайн-кооператив Alice in Ufa.\nКомната: ' + room + '\nОткрой игру на сервере ' + base() + ' и введи код комнаты.\n\n— Элис'
+          subject: L().emailSubject + room,
+          text: L().emailBody + room + L().emailBody2 + base() + L().emailBody3
         })
       });
       const data = await res.json().catch(() => ({}));
-      if (res.ok && data.ok) setStatus('Письмо отправлено на maksyutoff90@gmail.com');
-      else if (data.error === 'smtp_not_configured') setStatus('SMTP не настроен на сервере. Добавь SMTP_HOST/USER/PASS в .env.', true);
-      else setStatus('Не удалось отправить письмо: ' + (data.error || res.status), true);
+      if (res.ok && data.ok) setStatus(L().mailSent);
+      else if (data.error === 'smtp_not_configured') setStatus(L().mailSmtp, true);
+      else setStatus(L().mailFail + (data.error || res.status), true);
     } catch (e) {
-      setStatus('Сервер недоступен для отправки письма.', true);
+      setStatus(L().mailDown, true);
     }
   }
 
@@ -213,12 +352,12 @@
     }
     c.fillStyle = 'rgba(8,14,21,.68)'; c.fillRect(8, 8, 150, 22); c.fillRect(330, 8, 142, 22);
     c.font = '700 8px "Golos Text", sans-serif'; c.textAlign = 'left';
-    c.fillStyle = '#9fe0a8'; c.fillText('ЭЛИС ' + (role === 'p1' ? '· ТЫ' : ''), 14, 22);
-    c.fillStyle = '#ffd98a'; c.fillText('СЧЁТ ' + (st.score || 0), 168, 22);
-    c.fillStyle = '#cfe6ff'; c.fillText(Math.ceil(st.time || 0) + 's', 342, 22);
-    c.fillStyle = '#9fd0e8'; c.fillText('РОБЕРТ ' + (role === 'p2' ? '· ТЫ' : ''), 394, 22);
-    scoreEl.textContent = 'Счёт: ' + (st.score || 0);
-    timeEl.textContent = Math.ceil(st.time || 0) + 'с';
+    c.fillStyle = '#9fe0a8'; c.fillText(L().alice + (role === 'p1' ? ' · ' + L().you : ''), 14, 22);
+    c.fillStyle = '#ffd98a'; c.fillText(L().scoreLabel.toUpperCase() + ' ' + (st.score || 0), 168, 22);
+    c.fillStyle = '#cfe6ff'; c.fillText(Math.ceil(st.time || 0) + L().seconds, 342, 22);
+    c.fillStyle = '#9fd0e8'; c.fillText(L().robert + (role === 'p2' ? ' · ' + L().you : ''), 394, 22);
+    scoreEl.textContent = L().scoreLabel + ': ' + (st.score || 0);
+    timeEl.textContent = Math.ceil(st.time || 0) + L().seconds;
   }
   function heart(x, y, s) {
     c.beginPath();
@@ -234,18 +373,24 @@
   restartBtn.addEventListener('click', () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'restart' })); });
   inviteBtn.addEventListener('click', invite);
   copyBtn.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(room || ''); setStatus('Код скопирован.'); } catch (e) { setStatus('Код: ' + room); }
+    try { await navigator.clipboard.writeText(room || ''); setStatus(L().copied); } catch (e) { setStatus(L().code + room); }
   });
   leaveBtn.addEventListener('click', () => {
     if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'leave' }));
     started = false; state = null; role = null; room = null;
     roomEl.hidden = true; startBtn.hidden = true; inviteBtn.hidden = true;
     lobbyEl.hidden = false; gameWrap.hidden = true; overEl.hidden = true;
-    setStatus('Ты вышел из комнаты.');
+    setStatus(L().leftRoom);
   });
   closeBtn.addEventListener('click', () => close(false));
   window.addEventListener('keydown', keyDown);
   window.addEventListener('keyup', keyUp);
+  if (window.UFA_I18N) window.UFA_I18N.onChange(() => {
+    if (!active) return;
+    applyLabels();
+    if (!started) setStatus(role ? (role === 'p1' ? L().created : L().joined) : L().connecting);
+    else { roleEl.textContent = roleLine(); if (state) draw(state); }
+  });
 
   window.GAME_ONLINE = { open, abort, get active() { return active; } };
 })();

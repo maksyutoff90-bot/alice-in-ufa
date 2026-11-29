@@ -104,6 +104,8 @@
   let playerShots = [];
   let attackKind = 'punch';
   let storeShoppers = [], storeSpawnT = 0, storeRestockT = 0, storeScanFx = 0;
+  let patrons = [];
+  let chaseThemeOn = false;
   let merchShift = null;
   let postShift = null;
   let navPulse = 0;
@@ -151,6 +153,25 @@
   }
 
   /* ------------------------------ save ------------------------------ */
+  const SLOT_PREFIX = 'alice-ufa-slot-';
+  function slotKey(n) { return SLOT_PREFIX + n; }
+  function saveToSlot(n) {
+    if (!state.started) return false;
+    try { localStorage.setItem(slotKey(n), JSON.stringify(state)); return true; } catch (e) { return false; }
+  }
+  function loadSlotData(n) {
+    try {
+      const raw = localStorage.getItem(slotKey(n));
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      return d && d.started ? d : null;
+    } catch (e) { return null; }
+  }
+  function slotInfo(n) {
+    const d = loadSlotData(n);
+    if (!d) return null;
+    return { money: d.money || 0, earned: d.earned || 0, day: d.day || 1, loc: d.loc || 'apartment' };
+  }
   function save() {
     if (!state.started) return;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
@@ -247,7 +268,8 @@
   function build(id, spawn) {
     const loc = cities.find(c => c.id === id) || cities[0];
     state.loc = id;
-    if (window.GAME_AUDIO && window.GAME_AUDIO.playLocationTheme) window.GAME_AUDIO.playLocationTheme(id);
+    chaseThemeOn = id === 'street' && state.wanted > 0;
+    if (window.GAME_AUDIO && window.GAME_AUDIO.playLocationTheme) window.GAME_AUDIO.playLocationTheme(chaseThemeOn ? 'chase' : id);
     if (!state.visits.includes(id)) state.visits.push(id);
     const mw = loc.map[0].length, mh = loc.map.length;
     deliverFurniture();
@@ -293,6 +315,7 @@
     } else {
       storeShoppers = [];
     }
+    initPatrons(loc.id);
     robertAI = loc.id === 'apartment' && !state.robertLeft ? { state: 'idle', timer: 1.2, target: null, bubble: '', moving: false, dir: 'down', faceDir: 'down', speed: 0.75 } : null;
     catAI = loc.id === 'apartment' && loc.cat ? { x: loc.cat[0] + 0.5, y: loc.cat[1] + 0.5, target: null, timer: 2.5, moving: false, purr: 0, purrT: 0.4, dir: 1, frame: 0 } : null;
     const sp = spawn || loc.spawn;
@@ -564,6 +587,150 @@
       }
     }
     if (storeShoppers.length > 10) storeShoppers = storeShoppers.filter(s => s.active);
+  }
+
+  /* ------------------------------ посетители кафе, бара, салона, клуба ------------------------------ */
+  const PATRON_PLANS = {
+    cafe: { count: 4, aisle: [10, 9], spots: [[3, 8], [7, 8], [17, 8], [21, 8], [4, 10], [12, 10]] },
+    bar: { count: 5, aisle: [10, 10], spots: [[5, 5], [8, 5], [11, 5], [3, 10], [15, 10], [16, 5]] },
+    salon: { count: 3, aisle: [10, 8], spots: [[3, 7], [6, 7], [18, 7], [21, 7], [13, 10]] },
+    club: { count: 3, aisle: [10, 8], spots: [[2, 5], [4, 5], [6, 5], [8, 6], [10, 6]] }
+  };
+  const PATRON_CHAT = {
+    cafe: ['patron.cafe1', 'patron.cafe2', 'patron.cafe3'],
+    bar: ['patron.bar1', 'patron.bar2', 'patron.bar3'],
+    salon: ['patron.salon1', 'patron.salon2', 'patron.salon3'],
+    club: ['patron.club1', 'patron.club2', 'patron.club3']
+  };
+  function patronLook(room) {
+    const look = shopperLook();
+    look.build = Math.random() < 0.2 ? 'stocky' : 'normal';
+    if (room === 'cafe') {
+      look.coat = ['#8a5a4a', '#5b6b4a', '#c8443b', '#3d6c99', '#d9a64f'][Math.floor(Math.random() * 5)];
+      look.item = Math.random() < 0.75 ? 'cup' : 'bag';
+      look.hatType = Math.random() < 0.2 ? 'beanie' : 'none';
+    } else if (room === 'bar') {
+      look.coat = ['#3a3a4a', '#4a3a3a', '#2f3a4a', '#4a2a3a'][Math.floor(Math.random() * 4)];
+      look.item = Math.random() < 0.7 ? 'glass' : 'none';
+      look.hatType = Math.random() < 0.15 ? 'cap' : 'none';
+      look.noStar = true;
+    } else if (room === 'salon') {
+      look.coat = ['#b06a7a', '#5b6b8a', '#8a5a7a', '#c9a24f'][Math.floor(Math.random() * 4)];
+      look.item = 'none';
+      look.hatType = 'none';
+    } else if (room === 'club') {
+      look.coat = ['#5a2a6a', '#2a4a6a', '#6a2a4a', '#2a2a3a'][Math.floor(Math.random() * 4)];
+      look.item = 'glass';
+      look.hatType = 'none';
+      look.hairStyle = Math.random() < 0.5 ? 'long' : 'short';
+    }
+    return look;
+  }
+  function initPatrons(room) {
+    patrons = [];
+    const plan = PATRON_PLANS[room];
+    if (!plan) return;
+    const picks = plan.spots.slice().sort(() => Math.random() - 0.5).slice(0, plan.count);
+    for (const [sx, sy] of picks) {
+      patrons.push({
+        x: (sx + 0.5) * TILE, y: (sy + 0.5) * TILE + 6,
+        spot: [sx, sy], targetSpot: [sx, sy], route: [],
+        phase: 'idle', timer: 1 + Math.random() * 4,
+        action: '', actionT: 0, chat: '', chatT: 0,
+        dir: Math.random() < 0.5 ? 'down' : 'up',
+        frame: 0, anim: Math.random() * 4, look: patronLook(room), room
+      });
+    }
+  }
+  function patronChat(room) {
+    const keys = PATRON_CHAT[room] || PATRON_CHAT.cafe;
+    return T(keys[Math.floor(Math.random() * keys.length)]);
+  }
+  function patronWalkTo(p, sx, sy) {
+    const plan = PATRON_PLANS[p.room];
+    if (!plan) return;
+    p.route = [
+      { x: (plan.aisle[0] + 0.5) * TILE, y: (plan.aisle[1] + 0.5) * TILE + 6 },
+      { x: (sx + 0.5) * TILE, y: (sy + 0.5) * TILE + 6 }
+    ];
+    p.targetSpot = [sx, sy];
+    p.phase = 'walk';
+  }
+  function updatePatrons(dt) {
+    const plan = PATRON_PLANS[state.loc];
+    if (!plan) { patrons = []; return; }
+    for (const p of patrons) {
+      if (p.actionT > 0) p.actionT -= dt;
+      if (p.chatT > 0) p.chatT -= dt;
+      if (p.phase === 'walk') {
+        const n = p.route[0];
+        if (!n) { p.phase = 'idle'; p.timer = 2 + Math.random() * 4; continue; }
+        const dx = n.x - p.x, dy = n.y - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 2.2) {
+          p.route.shift();
+          if (!p.route.length) {
+            p.spot = p.targetSpot; p.phase = 'idle'; p.timer = 3 + Math.random() * 5;
+            p.dir = 'down'; p.frame = 0;
+          }
+          continue;
+        }
+        p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        const sp = 26;
+        p.x += dx / d * sp * dt;
+        p.y += dy / d * sp * dt;
+        p.anim += dt * 7;
+        p.frame = Math.floor(p.anim) % 2;
+        continue;
+      }
+      p.timer -= dt;
+      if (p.timer > 0) continue;
+      const roll = Math.random();
+      if (roll < 0.34) {
+        p.action = 'sip'; p.actionT = 1.4; p.timer = 2.2 + Math.random() * 3;
+      } else if (roll < 0.62) {
+        p.action = 'talk'; p.actionT = 2; p.chat = patronChat(p.room); p.chatT = 2.6; p.timer = 4 + Math.random() * 4;
+      } else if (roll < 0.74) {
+        p.action = 'laugh'; p.actionT = 1.2; p.timer = 3 + Math.random() * 3;
+      } else if (roll < 0.9) {
+        const spots = plan.spots.filter(s => s[0] !== p.spot[0] || s[1] !== p.spot[1]);
+        if (spots.length) {
+          const [sx, sy] = spots[Math.floor(Math.random() * spots.length)];
+          patronWalkTo(p, sx, sy);
+        } else p.timer = 2 + Math.random() * 3;
+      } else {
+        p.timer = 2 + Math.random() * 3;
+      }
+    }
+  }
+  function drawPatronFx(p, t) {
+    if (p.actionT > 0 && p.action === 'sip') {
+      const drink = p.room === 'bar' || p.room === 'club' ? 'rgba(206,232,255,.95)' : '#f4ead6';
+      R(ctx, p.x + 4, p.y - 15, 3, 4, drink);
+      R(ctx, p.x + 4, p.y - 15, 3, 1, '#c8443b');
+    }
+    if (p.actionT > 0 && p.action === 'laugh') {
+      ctx.globalAlpha = 0.7 + 0.3 * Math.sin(t * 18);
+      R(ctx, p.x - 1, p.y - 24, 2, 1, '#ffe8b0');
+      R(ctx, p.x + 2, p.y - 26, 1, 1, '#ffe8b0');
+      ctx.globalAlpha = 1;
+    }
+    if (p.chatT > 0 && p.chat) {
+      ctx.font = '700 7px "Golos Text", sans-serif';
+      const tw = ctx.measureText(p.chat).width;
+      const bw = Math.min(120, tw + 10);
+      const bx = Math.max(4, Math.min(W - bw - 4, p.x - bw / 2));
+      const by = p.y - 34 - (p.action === 'talk' ? 2 : 0);
+      R(ctx, bx, by, bw, 12, 'rgba(8,12,16,.85)');
+      R(ctx, bx, by, bw, 1, 'rgba(255,217,138,.5)');
+      R(ctx, p.x - 2, by + 12, 4, 2, 'rgba(8,12,16,.85)');
+      ctx.fillStyle = '#ffe8b0';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.chat, bx + bw / 2, by + 6);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+    }
   }
 
   function resetWeather() {
@@ -1477,10 +1644,18 @@
         toast(T('crime.help'), '', '!');
       }
     }
+    if (state.loc === 'street' && window.GAME_AUDIO) {
+      const chasing = state.wanted > 0;
+      if (chasing !== chaseThemeOn) {
+        chaseThemeOn = chasing;
+        window.GAME_AUDIO.playLocationTheme(chasing ? 'chase' : 'street');
+      }
+    }
     if (state.loc === 'street' && !sleeping) updateCashDrops(dt);
     if (state.loc === 'street' && !sleeping) updateWeaponDrops(dt);
     if (state.loc === 'street' && !sleeping) updatePlayerShots(dt);
     if (state.loc === 'store' && !sleeping && canInput()) updateStoreShoppers(dt);
+    if (PATRON_PLANS[state.loc] && !sleeping && canInput()) updatePatrons(dt);
     if (state.loc === 'store' && !sleeping && canInput() && merchShift) updateMerch(dt);
     if (state.loc === 'street' && state.wanted > 0 && !sleeping && canInput() && window.GAME_POLICE) {
       window.GAME_POLICE.update(dt, {
@@ -1680,6 +1855,10 @@
       }
       if (merchShift) list.push({ kind: 'handcart', ref: merchShift.cart, base: merchShift.cart.y });
     }
+    for (const p of patrons) {
+      if (!inView(p.x - 10, p.y - 26, 20, 30)) continue;
+      list.push({ kind: 'patron', ref: p, base: p.y });
+    }
     if (state.carActive) list.push({ kind: 'car', base: car.y });
     if (state.loc === 'street') {
       for (const g of state.garage) {
@@ -1777,6 +1956,11 @@
       } else if (it.kind === 'shopper') {
         const s = it.ref;
         ART.drawPerson(ctx, s.x, s.y, s.look, s.dir, s.frame, 1);
+      } else if (it.kind === 'patron') {
+        const p = it.ref;
+        const bob = p.actionT > 0 && p.action === 'laugh' ? Math.sin(t * 12) * 1.1 : 0;
+        ART.drawPerson(ctx, p.x, p.y + bob, p.look, p.dir, p.frame, 1);
+        drawPatronFx(p, t);
       } else if (it.kind === 'handcart') {
         ART.drawHandCart(ctx, it.ref.x, it.ref.y, player.dir, t);
       } else if (it.kind === 'garageCar') {
@@ -1842,6 +2026,7 @@
     if (state.loc === 'street' && window.GAME_POLICE) window.GAME_POLICE.drawShots(ctx, t);
     drawPlayerShots(t);
     if (state.loc === 'club') drawClubTips();
+    drawRoomAmbience(t);
     if (state.loc === 'store' && storeScanFx > 0) {
       const sx = 10 * TILE + 8, sy = 9 * TILE + 5;
       ctx.globalAlpha = 0.35 + 0.3 * Math.sin(t * 30);
@@ -1966,6 +2151,52 @@
     ctx.fillText('🍺 ' + Math.round(state.drunk) + '%', 10, H - 10);
     ctx.restore();
   }
+  function drawRoomAmbience(t) {
+    if (state.loc === 'cafe') {
+      const x0 = 7.5 * TILE, y0 = 1.4 * TILE;
+      for (let i = 0; i < 5; i++) {
+        const ph = (t * 0.32 + i * 0.21) % 1;
+        const x = x0 + i * 16 + Math.sin(t * 1.3 + i * 1.7) * 3;
+        const y = y0 - ph * 32;
+        ctx.globalAlpha = (1 - ph) * 0.18;
+        ctx.fillStyle = '#e8f4f4';
+        ctx.beginPath(); ctx.ellipse(x, y, 3 + ph * 5, 2 + ph * 3.5, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (state.loc === 'bar') {
+      for (let i = 0; i < 4; i++) {
+        const ph = (t * 0.2 + i * 0.27) % 1;
+        const x = 3 * TILE + 18 + i * 30 + Math.sin(t * 0.9 + i * 1.4) * 7;
+        const y = 9 * TILE - ph * 30;
+        ctx.globalAlpha = (1 - ph) * 0.1;
+        ctx.fillStyle = '#cfd8e0';
+        ctx.beginPath(); ctx.ellipse(x, y, 4 + ph * 7, 3 + ph * 4, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (state.loc === 'salon') {
+      for (let i = 0; i < 5; i++) {
+        const a = 0.28 + 0.28 * Math.sin(t * 3 + i * 2.1);
+        if (a <= 0.22) continue;
+        const x = (3 + i * 4) * TILE + Math.sin(t * 1.7 + i) * 4;
+        const y = (5 + (i % 2)) * TILE + 4;
+        ctx.globalAlpha = a;
+        R(ctx, x, y, 2, 2, '#ffe8b0');
+        R(ctx, x + 2, y - 2, 1, 1, '#fff8ea');
+      }
+      ctx.globalAlpha = 1;
+    } else if (state.loc === 'club') {
+      for (let i = 0; i < 3; i++) {
+        const ph = t * 0.35 + i * 2.1;
+        const x = (9 + i * 2) * TILE + Math.sin(ph) * 22;
+        const y = (8 + Math.cos(ph * 0.7) * 2) * TILE;
+        ctx.globalAlpha = 0.07 + 0.03 * Math.sin(t * 2 + i);
+        ctx.fillStyle = ['#5ad8ff', '#e05a8f', '#ffd98a'][i];
+        ctx.beginPath(); ctx.ellipse(x, y, 30, 12, 0.3, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
   function drawSteam(t) {
     for (const p of particles) {
       const r = 5 + p.s * 4;
@@ -2290,23 +2521,24 @@
     }
     if (target.kind === 'npc') {
       const n = target.npc;
+      const npcRole = I.lang === 'en' ? (n.roleEn || n.role) : n.role;
       if (n.name === 'Стас' && state.loc === 'prison') { openActivity('prisonRival'); return; }
       const lines = (n.greeting || (n.hello ? [n.hello].concat(n.lines || []) : n.lines || [])).slice();
       if (n.name === 'Роберт' || n.name === 'Robert') {
         const step = Number(state.storyStep) || 0;
         if (step === 0) {
-          openDialog(n.name, n.role, n.look, [T('story.robert0a'), T('story.robert0b'), T('story.robert0c')], () => storyAdvance(1, 150), T('dialogue.badge'));
+          openDialog(n.name, npcRole, n.look, [T('story.robert0a'), T('story.robert0b'), T('story.robert0c')], () => storyAdvance(1, 150), T('dialogue.badge'));
           return;
         }
         if (step === 4) {
           if (state.earned >= GOAL) {
-            openDialog(n.name, n.role, n.look, [T('story.robertFinal1'), T('story.robertFinal2'), T('story.robertFinal3')], () => {
+            openDialog(n.name, npcRole, n.look, [T('story.robertFinal1'), T('story.robertFinal2'), T('story.robertFinal3')], () => {
               state.storyStep = 5;
               state.finished = true;
               save(); showEnding();
             }, T('dialogue.badge'));
           } else {
-            openDialog(n.name, n.role, n.look, [T('story.robert4a'), T('story.robert4b'), T('story.s4d')], null, T('dialogue.badge'));
+            openDialog(n.name, npcRole, n.look, [T('story.robert4a'), T('story.robert4b'), T('story.s4d')], null, T('dialogue.badge'));
           }
           return;
         }
@@ -2322,10 +2554,10 @@
         lines.push(T('story.aigul2'));
         lines.push(storyInfo().progress);
       } else if (state.loc === 'cafe' && (Number(state.storyStep) || 0) === 3) {
-        openDialog(n.name, n.role, n.look, [T('story.cafe3a'), T('story.cafe3b')], () => storyAdvance(4, 120), T('dialogue.badge'));
+        openDialog(n.name, npcRole, n.look, [T('story.cafe3a'), T('story.cafe3b')], () => storyAdvance(4, 120), T('dialogue.badge'));
         return;
       }
-      openDialog(n.name, n.role, n.look, lines, null, T('dialogue.badge'));
+      openDialog(n.name, npcRole, n.look, lines, null, T('dialogue.badge'));
       return;
     }
     const p = target.prop;
@@ -4603,6 +4835,7 @@
     if (name === 'hub') renderHub();
     if (name === 'journal') renderJournal();
     if (name === 'map') renderMap();
+    if (name === 'help') renderSlots();
     Object.keys(keys).forEach(k => keys[k] = false);
     Object.keys(touchKeys).forEach(k => touchKeys[k] = false);
     AUDIO.sfx('open');
@@ -5047,8 +5280,8 @@
       setTimeout(() => openDialog(I.lang === 'en' ? 'Robert' : 'Роберт', I.lang === 'en' ? 'your boyfriend' : 'твой парень', current().npc.look, current().npc.greeting, null, T('dialogue.badge')), 700);
     }, 350);
   }
-  function startContinue() {
-    const d = load(); if (!d) { startNew(); return; }
+  function startContinue(loaded) {
+    const d = loaded || load(); if (!d) { startNew(); return; }
     applySave(d);
     smsTimer = 90; smsNagTimer = 0;
     hideSheets(); els.ending.hidden = true;
@@ -5132,6 +5365,56 @@
   els.btnLang.addEventListener('click', () => I.toggleLang());
   els.btnLangTitle.addEventListener('click', () => I.toggleLang());
   els.btnSound.addEventListener('click', () => { AUDIO.toggleMute(); updateHUD(); });
+  const volMusic = document.getElementById('volMusic');
+  const volSfx = document.getElementById('volSfx');
+  function syncVolumes() {
+    if (!window.GAME_AUDIO || !volMusic || !volSfx) return;
+    const v = AUDIO.volumes;
+    volMusic.value = Math.round(v.music * 100);
+    volSfx.value = Math.round(v.sfx * 100);
+  }
+  if (volMusic) volMusic.addEventListener('input', () => { AUDIO.setMusicVolume(volMusic.value / 100); });
+  if (volSfx) volSfx.addEventListener('input', () => { AUDIO.setSfxVolume(volSfx.value / 100); if (volSfx.value > 0) AUDIO.sfx('select'); });
+  syncVolumes();
+
+  const saveSlotsEl = document.getElementById('saveSlots');
+  function renderSlots() {
+    if (!saveSlotsEl) return;
+    saveSlotsEl.innerHTML = '';
+    for (let n = 1; n <= 3; n++) {
+      const info = slotInfo(n);
+      const row = document.createElement('div');
+      row.className = 'save-slot';
+      const label = document.createElement('b');
+      label.textContent = T('slots.slot', { n });
+      const text = document.createElement('span');
+      text.textContent = info
+        ? ('$' + Math.round(info.money) + ' · ' + T('slots.day') + ' ' + info.day)
+        : T('slots.empty');
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'btn small ghost';
+      saveBtn.textContent = T('slots.save');
+      saveBtn.disabled = !state.started;
+      saveBtn.addEventListener('click', () => {
+        if (saveToSlot(n)) { toast(T('slots.saved', { n }), 'ok', '💾'); renderSlots(); }
+      });
+      const loadBtn = document.createElement('button');
+      loadBtn.type = 'button';
+      loadBtn.className = 'btn small ghost';
+      loadBtn.textContent = T('slots.load');
+      loadBtn.disabled = !info;
+      loadBtn.addEventListener('click', () => {
+        const data = loadSlotData(n);
+        if (!data) return;
+        hideSheets();
+        startContinue(data);
+        toast(T('slots.loaded', { n }), 'ok', '💾');
+      });
+      row.appendChild(label); row.appendChild(text); row.appendChild(saveBtn); row.appendChild(loadBtn);
+      saveSlotsEl.appendChild(row);
+    }
+  }
   els.btnCertJournal.addEventListener('click', () => { closeEnding(); openSheet('journal'); });
   els.btnCertContinue.addEventListener('click', closeEnding);
   els.dlgNext.addEventListener('click', e => { e.stopPropagation(); advanceDialog(); });
@@ -5175,6 +5458,8 @@
     get car() { return car; }, get driving() { return driving; },
     get courier() { return courier; }, get waypoint() { return waypoint; },
     get cam() { return cam; }, get storeShoppers() { return storeShoppers; },
+    get patrons() { return patrons; },
+    saveToSlot, loadSlotData, renderSlots,
     get taxi() { return taxi; }, get ambulance() { return ambulance; }, get arrest() { return arrest; },
     giveWeapon: (k, n) => grantWeapon(k, n || 8), cycleWeapon, attack,
     get shots() { return playerShots; }, get weaponDrops() { return weaponDrops; },

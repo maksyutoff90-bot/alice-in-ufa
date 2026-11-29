@@ -748,6 +748,32 @@
       'help.close': 'Понятно',
       'help.journal': 'Дневник',
       'help.map': 'Карта',
+      'settings.title': 'Звук',
+      'settings.music': 'Музыка',
+      'settings.sfx': 'Эффекты',
+      'settings.hint': 'Настройки сохраняются автоматически.',
+      'settings.saved': 'Звук настроен',
+      'patron.cafe1': 'Кофе тут просто чудо.',
+      'patron.cafe2': 'Мне с собой, пожалуйста.',
+      'patron.cafe3': 'Тише, я слушаю город.',
+      'patron.bar1': 'Ещё по одной!',
+      'patron.bar2': 'Слышала новости с блока?',
+      'patron.bar3': 'Уфа не спит.',
+      'patron.salon1': 'Тебе очень идёт эта стрижка.',
+      'patron.salon2': 'Чуть-чуть короче, да?',
+      'patron.salon3': 'Хочу такой же макияж.',
+      'patron.club1': 'Этот бит — огонь!',
+      'patron.club2': 'Танцуй до утра!',
+      'patron.club3': 'Ещё трек, диджей!',
+      'slots.title': 'Сохранения',
+      'slots.hint': 'Три независимых слота. Загрузка вернёт тебя в сохранённый день.',
+      'slots.slot': 'Слот {n}',
+      'slots.day': 'день',
+      'slots.empty': 'пусто',
+      'slots.save': 'Сохранить',
+      'slots.load': 'Загрузить',
+      'slots.saved': 'Сохранено в слот {n}',
+      'slots.loaded': 'Загружен слот {n}',
 
       'cert.eyebrow': 'МЕЧТА СБЫЛАСЬ',
       'cert.title': 'КВАРТИРА В ТАИЛАНДЕ',
@@ -1570,6 +1596,32 @@
       'help.close': 'Got it',
       'help.journal': 'Journal',
       'help.map': 'Map',
+      'settings.title': 'Sound',
+      'settings.music': 'Music',
+      'settings.sfx': 'Effects',
+      'settings.hint': 'Settings are saved automatically.',
+      'settings.saved': 'Sound updated',
+      'patron.cafe1': 'The coffee here is a miracle.',
+      'patron.cafe2': 'To go, please.',
+      'patron.cafe3': 'Quiet — I’m listening to the city.',
+      'patron.bar1': 'One more round!',
+      'patron.bar2': 'Heard the news from the block?',
+      'patron.bar3': 'Ufa never sleeps.',
+      'patron.salon1': 'That haircut really suits you.',
+      'patron.salon2': 'A little shorter, right?',
+      'patron.salon3': 'I want makeup like that.',
+      'patron.club1': 'This beat is fire!',
+      'patron.club2': 'Dance till morning!',
+      'patron.club3': 'One more track, DJ!',
+      'slots.title': 'Saves',
+      'slots.hint': 'Three independent slots. Loading returns you to the saved day.',
+      'slots.slot': 'Slot {n}',
+      'slots.day': 'day',
+      'slots.empty': 'empty',
+      'slots.save': 'Save',
+      'slots.load': 'Load',
+      'slots.saved': 'Saved to slot {n}',
+      'slots.loaded': 'Loaded slot {n}',
 
       'cert.eyebrow': 'DREAM COME TRUE',
       'cert.title': 'A FLAT IN THAILAND',
@@ -1650,7 +1702,7 @@
       name: 'Apartment', tag: 'Home sweet home',
       welcome: 'Your flat in Ufa with Robert.',
       npc: {
-        name: 'Robert', role: 'your boyfriend',
+        name: 'Robert', roleEn: 'your boyfriend',
         greeting: [
           'Good morning, Alice! How do you like our flat in Ufa?',
           'We just moved in. Your goal is to earn $50,000 for your own makeup studio.',
@@ -1668,13 +1720,13 @@
       name: 'Ufa', tag: 'A big city, big dreams',
       welcome: 'A noisy city of roads, blocks and signs. Work and deliveries are here.',
       npc: {
-        name: 'Gulnara', role: 'neighbour',
+        name: 'Gulnara', roleEn: 'neighbour',
         greeting: ['İsänmesez! You must be Alice, Robert’s girlfriend?', 'Ufa is a big city. You can work and rest here.', 'Courier orders are at the city terminal on the square. Pick the parcel up and take it to the address.'],
         after: ['Good luck with work, dear! I’m nearby.']
       },
       visitors: [
         {
-          name: 'Mark', role: 'photographer',
+          name: 'Mark', roleEn: 'photographer',
           hello: 'Hi! I’m Mark, a photographer. I shoot everything in Ufa — from sunrises to weddings.',
           lines: [
             'If you need makeup jobs for shoots, check the computer. I sometimes look for a makeup artist.',
@@ -1683,7 +1735,7 @@
           ]
         },
         {
-          name: 'Lina', role: 'student',
+          name: 'Lina', roleEn: 'student',
           hello: 'Hi! I’m Lina, I study at the Ufa university.',
           lines: [
             'Ufa has over a million people. And almost everyone knows where the best coffee is.',
@@ -1698,7 +1750,7 @@
       name: 'Aigul Salon', tag: 'Beauty, light and confidence',
       welcome: 'Smells of polish and flowers. A career as a makeup artist starts here.',
       npc: {
-        name: 'Aigul', role: 'salon owner',
+        name: 'Aigul', roleEn: 'salon owner',
         greeting: [
           'İsänmesez! I’m Aigul, the salon owner.',
           'You’re Alice? We need a makeup artist. Start with a trial look — if the client likes it, you’re in.',
@@ -1712,7 +1764,7 @@
       name: 'Kumys Cafe', tag: 'Coffee, pastry and warm talks',
       welcome: 'A cosy cafe. Smells of cinnamon and fresh bread.',
       npc: {
-        name: 'Timur', role: 'barista & owner',
+        name: 'Timur', roleEn: 'barista & owner',
         greeting: ['Hi! I’m Timur. I brew coffee here and sometimes look for helpers.', 'Need energy? Take coffee. Need money? Work a shift at the counter.'],
         after: ['Come again, Alice. Coffee and good company are always here.']
       },
@@ -1722,7 +1774,7 @@
       name: 'Ufa Store', tag: 'Groceries, checkout and shelves',
       welcome: 'Bright, cool and smelling of fresh bread. Marat is waiting.',
       npc: {
-        name: 'Marat', role: 'store manager',
+        name: 'Marat', roleEn: 'store manager',
         greeting: [
           'Hello! I’m Marat, the store manager.',
           'There is always work: at the till scan barcodes and serve customers, on the floor restock the shelves.',
@@ -1735,7 +1787,7 @@
       name: 'Ufa Bar', tag: 'Drinks, talks and night life',
       welcome: 'A dark bar, neon and the smell of coffee and cinnamon.',
       npc: {
-        name: 'Rustam', role: 'bartender',
+        name: 'Rustam', roleEn: 'bartender',
         greeting: [
           'Good evening! I’m Rustam, behind the counter.',
           'Want a drink — the menu is at the counter. Want to earn — check the quest board.',
@@ -1748,7 +1800,7 @@
       name: 'Ufa Bakery', tag: 'Fresh pastry and cakes',
       welcome: 'Smells of cinnamon, vanilla and hot bread.',
       npc: {
-        name: 'Gulnaz', role: 'pastry chef & owner',
+        name: 'Gulnaz', roleEn: 'pastry chef & owner',
         greeting: [
           'İsänmesez! I’m Gulnaz, I bake cakes and buns here.',
           'Need a pastry chef? It only looks easy: mix the ingredients, knead the dough, bake and decorate.',
@@ -1756,6 +1808,45 @@
         ],
         after: ['Come to the table or the oven — we’ll start a shift.']
       }
+    },
+    club: {
+      name: 'Neon Nightclub', tag: 'Bar, dance floor and fruit machine',
+      welcome: 'The bass hits your chest, neon cuts your eyes. The night is just starting.',
+      npc: {
+        name: 'Rustam', roleEn: 'bartender',
+        greeting: [
+          'Welcome to Neon. I’m Rustam, behind the counter.',
+          'The Ufa cocktail hits hard, but dancing is easier with it.',
+          'And yes, the fruit machine is no joke. The jackpot is real.'
+        ],
+        after: ['Make yourself at home, darling. The night is long.']
+      },
+      visitors: [
+        { name: 'DJ', roleEn: 'DJ', greeting: ['Feel this beat? It’s for you.', 'Dance while your legs hold.'], after: ['Another track?'] },
+        { name: 'Liza', roleEn: 'pole dancer', greeting: ['New here? Get on stage if you’re brave.', 'Men watch but don’t touch. Club rules.'], after: ['The stage is waiting.'] },
+        { name: 'Mia', roleEn: 'pole dancer', greeting: ['Hold the pole and smile. The rest is technique.', 'Good dancing pays well here.'], after: ['Show them, darling.'] },
+        { name: 'Dancer', roleEn: 'regular', greeting: ['This is my dance floor. But you’re allowed.', 'Don’t think — just move.'], after: ['Nice!'] },
+        { name: 'Nika', roleEn: 'dancer', greeting: ['I’m Nika. Everyone dances here to forget.', 'Keep the rhythm and the city can’t reach you.'], after: ['One more track!'] },
+        { name: 'Eva', roleEn: 'dancer', greeting: ['Eva. If you’re tired — just dance.', 'The club lives at night. So do we.'], after: ['Dance, darling.'] },
+        { name: 'Player', roleEn: 'slot machine fan', greeting: ['Golden bananas are the real jackpot.', 'I’ve been here since last night. One more spin and I’ll hit it.'], after: ['One more spin. Definitely the last one.'] },
+        { name: 'Client', roleEn: 'club guest', greeting: ['Hey, darling, come here.', 'Want to earn? The stage is right there.'], after: ['Go on, don’t be shy.'] },
+        { name: 'Client', roleEn: 'club guest', greeting: ['The club is on fire tonight.', 'The DJ is killing it, right?'], after: ['One more.'] },
+        { name: 'Client', roleEn: 'club guest', greeting: ['Hey, the stage is hot tonight.', 'The girls are on fire, huh?'], after: ['Another round!'] },
+        { name: 'Client', roleEn: 'club guest', greeting: ['I’m just here for a drink.', 'The cocktails here are strong.'], after: ['To Ufa!'] }
+      ]
+    },
+    prisonShower: {
+      name: 'Shower room', tag: 'Steam, tiles and talks',
+      welcome: 'Hot steam, running water and the echo of other people’s talks.',
+      npc: {
+        name: 'Guard', roleEn: 'prison guard',
+        greeting: ['Don’t linger. Five minutes and you’re out.', 'No talking in here. This is for washing.'],
+        after: ['Move it.']
+      },
+      visitors: [
+        { name: 'Mila', roleEn: 'inmate', greeting: ['Steam, finally. After the block you can at least breathe.', 'Heard someone whispering in the shower again last night.'], after: ['Don’t linger or the guard will come.'] },
+        { name: 'Zoya', roleEn: 'inmate', greeting: ['The water is cold today. As always.', 'Want news? Listen to what they say by the third shower.'], after: ['Steam hides everything.'] }
+      ]
     }
   };
 
