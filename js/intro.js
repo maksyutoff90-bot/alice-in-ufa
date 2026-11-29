@@ -1,0 +1,582 @@
+/* =========================================================
+   ВСТУПЛЕНИЕ: Гонконг → Уфа
+   Пиксельная заставка с оригинальной 8-битной темой.
+   ========================================================= */
+(function () {
+  'use strict';
+
+  const W = 384, H = 240;
+  const canvas = document.getElementById('introCanvas');
+  const ctx = canvas.getContext('2d');
+  const screen = document.getElementById('introScreen');
+  const caption = document.getElementById('introCaption');
+  const kickerEl = document.getElementById('introKicker');
+  const lineEl = document.getElementById('introLine');
+  const skipBtn = document.getElementById('introSkip');
+  const langBtn = document.getElementById('introLang');
+  const card = document.getElementById('introCard');
+  const cardKicker = document.getElementById('introCardKicker');
+  const cardTitle = document.getElementById('introCardTitle');
+  const cardSub = document.getElementById('introCardSub');
+  const startBtn = document.getElementById('introStart');
+
+  const MEI = {
+    skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', glasses: 'white', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8',
+    coat: '#e08aa8', scarf: '#fff0d8', hat: '#e8b45a', hatType: 'none',
+    pants: '#2f3d4d', backpack: true, pin: 'heart', noStar: true
+  };
+  const ROBERT = {
+    skin: '#e3b48d', hair: '#3b2a20', coat: '#c8443b',
+    hat: '#c8443b', hatType: 'none', scarf: '#a83232',
+    pants: '#315f8f', noStar: true
+  };
+
+  let active = false;
+  let raf = 0;
+  let started = 0;
+  let cb = null;
+  let currentScene = -1;
+  let cardShown = false;
+  let snow = [];
+  let stars = [];
+  let hkLights = [];
+
+  // у вступления свой язык: по умолчанию английский, переключается кнопкой EN/RU
+  const LANG_KEY = 'alice-ufa-intro-lang';
+  let introLang = 'en';
+  try {
+    const savedLang = localStorage.getItem(LANG_KEY);
+    if (savedLang === 'ru' || savedLang === 'en') introLang = savedLang;
+  } catch (e) { /* ignore */ }
+
+  function T(key) {
+    if (window.UFA_I18N) return window.UFA_I18N.tIn(introLang, key);
+    return window.I18N ? window.I18N.t(key) : key;
+  }
+  function updateLangBtn() {
+    if (!langBtn) return;
+    langBtn.textContent = introLang.toUpperCase();
+    langBtn.title = introLang === 'en' ? 'Переключить на русский' : 'Switch to English';
+  }
+  function setIntroLang(next) {
+    introLang = next === 'ru' ? 'ru' : 'en';
+    try { localStorage.setItem(LANG_KEY, introLang); } catch (e) { /* ignore */ }
+    updateLangBtn();
+    const span = skipBtn.querySelector('span');
+    if (span) span.textContent = T('intro.skip');
+    if (cardShown) {
+      cardKicker.textContent = T('intro.subtitle');
+      cardTitle.textContent = T('intro.title');
+      cardSub.textContent = T('intro.cardSub') || T('title.sub');
+      startBtn.textContent = T('intro.start');
+    } else {
+      drawCaptionScene(currentScene < 0 ? 0 : Math.min(3, currentScene));
+    }
+  }
+
+  function initParticles() {
+    stars = [];
+    for (let i = 0; i < 70; i++) {
+      stars.push({ x: Math.random() * W, y: Math.random() * 130, a: 0.15 + Math.random() * 0.65, p: Math.random() * 6 });
+    }
+    snow = [];
+    for (let i = 0; i < 80; i++) {
+      snow.push({ x: Math.random() * W, y: Math.random() * H, s: Math.random() > 0.7 ? 2 : 1, sp: 0.5 + Math.random(), a: 0.4 + Math.random() * 0.5 });
+    }
+    hkLights = [];
+    for (let i = 0; i < 120; i++) {
+      hkLights.push({ x: Math.random(), y: Math.random(), w: Math.random() > 0.7 ? 2 : 1, c: Math.random() > 0.6 ? '#ffd98a' : (Math.random() > 0.5 ? '#9fd0e8' : '#f4ead6') });
+    }
+  }
+
+  function R(x, y, w, h, col) {
+    ctx.fillStyle = col;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+  function P(x, y, col) { R(x, y, 1, 1, col); }
+
+  function drawStars(t, maxY) {
+    for (const s of stars) {
+      if (s.y > (maxY || H)) continue;
+      const tw = 0.55 + 0.45 * Math.sin(t * 2 + s.p);
+      ctx.globalAlpha = s.a * tw;
+      P(s.x, s.y, '#f4ead6');
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawSky(c1, c2) {
+    const bands = 22;
+    for (let i = 0; i < bands; i++) {
+      const t = i / (bands - 1);
+      ctx.fillStyle = mixHex(c1, c2, t);
+      ctx.fillRect(0, Math.floor(H * i / bands), W, Math.ceil(H / bands) + 1);
+    }
+  }
+
+  function mixHex(a, b, t) {
+    const pa = a.match(/\w\w/g).map(x => parseInt(x, 16));
+    const pb = b.match(/\w\w/g).map(x => parseInt(x, 16));
+    const c = pa.map((v, i) => Math.round(v + (pb[i] - v) * t));
+    return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  function drawMoon(x, y, r) {
+    ctx.globalAlpha = 0.14;
+    for (let i = 3; i >= 1; i--) {
+      ctx.fillStyle = '#ffe2a0';
+      ctx.beginPath();
+      ctx.arc(x, y, r + i * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#ffe9b8';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f4d49a';
+    ctx.beginPath();
+    ctx.arc(x - r * 0.3, y - r * 0.2, r * 0.18, 0, Math.PI * 2);
+    ctx.arc(x + r * 0.3, y + r * 0.3, r * 0.12, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawPlane(x, y, s, blink) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    // хвост
+    R(-4, -9, 4, 9, '#c8443b');
+    R(-4, -9, 4, 2, '#e0675c');
+    R(-6, -3, 7, 2, '#f4f9fc');
+    // дальнее крыло
+    R(5, -5, 9, 2, '#cfdbe4');
+    // фюзеляж
+    R(0, -4, 35, 8, '#f4f9fc');
+    R(0, 3, 35, 2, '#c4d2dc');
+    R(31, -3, 6, 6, '#f4f9fc');
+    R(35, -2, 2, 4, '#e8eef2');
+    // красная полоса
+    R(1, 1, 33, 1, '#c8443b');
+    // кабина
+    R(29, -2, 4, 3, '#33546b');
+    P(30, -2, '#9fd0e8');
+    // иллюминаторы
+    for (let i = 0; i < 7; i++) P(5 + i * 3, -1, '#33546b');
+    // ближнее крыло
+    R(8, 4, 15, 3, '#dfe8ef');
+    R(10, 7, 10, 2, '#b8c4cc');
+    // двигатель
+    R(14, 5, 7, 2, '#9fb0bd');
+    R(15, 7, 5, 1, '#6f7f8a');
+    // огни
+    if (blink) {
+      P(-5, -4, '#ff6b5e');
+      P(37, -1, '#ffd98a');
+    }
+    ctx.restore();
+    // след
+    ctx.globalAlpha = 0.16;
+    ctx.fillStyle = '#dfe8ef';
+    ctx.fillRect(x - 26 * s, y + 2, 20 * s, 1);
+    ctx.globalAlpha = 1;
+  }
+
+  function drawHK(t) {
+    drawSky('#071321', '#264b6b');
+    drawStars(t, 120);
+    drawMoon(310, 42, 13);
+
+    // далёкие холмы
+    ctx.fillStyle = '#0a1a26';
+    ctx.beginPath();
+    ctx.moveTo(0, 128);
+    ctx.lineTo(38, 92); ctx.lineTo(70, 116); ctx.lineTo(104, 86);
+    ctx.lineTo(140, 118); ctx.lineTo(180, 96); ctx.lineTo(220, 120);
+    ctx.lineTo(260, 90); ctx.lineTo(310, 118); ctx.lineTo(350, 100);
+    ctx.lineTo(384, 124); ctx.lineTo(384, 160); ctx.lineTo(0, 160);
+    ctx.closePath();
+    ctx.fill();
+
+    // небоскрёбы Гонконга
+    const buildings = [
+      [6, 92, 24, 80], [32, 74, 18, 98], [52, 100, 26, 72],
+      [80, 62, 22, 110], [104, 88, 30, 84], [136, 70, 20, 102],
+      [158, 96, 34, 76], [194, 78, 24, 94], [220, 104, 26, 68],
+      [248, 66, 22, 106], [272, 92, 30, 80], [304, 76, 24, 96],
+      [330, 104, 28, 68], [360, 88, 20, 84]
+    ];
+    for (const [bx, by, bw, bh] of buildings) {
+      R(bx, by, bw, bh, '#0c1a27');
+      R(bx, by, bw, 1, '#173247');
+      for (let wy = by + 5; wy < by + bh - 4; wy += 6) {
+        for (let wx = bx + 3; wx < bx + bw - 3; wx += 5) {
+          if ((wx * 7 + wy * 13 + Math.floor(t * 0.7)) % 11 < 5) {
+            R(wx, wy, 2, 3, (wx + wy) % 3 === 0 ? '#ffd98a' : '#7fc0d9');
+          }
+        }
+      }
+    }
+
+    // неоновые вывески
+    const neons = [
+      [58, 112, 12, 15, '#e05a8f'], [112, 124, 8, 22, '#5bd1c8'],
+      [188, 104, 14, 10, '#ffd36a'], [230, 118, 9, 18, '#b56bff'],
+      [286, 108, 12, 14, '#ff7a5e'], [346, 120, 8, 16, '#6ee7a8']
+    ];
+    for (let i = 0; i < neons.length; i++) {
+      const [nx, ny, nw, nh, col] = neons[i];
+      const flick = Math.sin(t * 3.1 + i * 2) > -0.75 ? 1 : 0.45;
+      ctx.globalAlpha = 0.16 * flick;
+      R(nx - 4, ny - 4, nw + 8, nh + 8, col);
+      ctx.globalAlpha = 0.9 * flick;
+      R(nx, ny, nw, nh, col);
+      R(nx + 2, ny + 3, 2, nh - 6, 'rgba(8,14,21,.55)');
+      R(nx + nw - 4, ny + 3, 2, nh - 6, 'rgba(8,14,21,.55)');
+    }
+    ctx.globalAlpha = 1;
+
+    // набережная и гавань
+    R(0, 158, W, 10, '#0b1a25');
+    R(0, 158, W, 1, '#2f4d5c');
+    for (let i = 0; i < 18; i++) {
+      const x = i * 22 + 3;
+      R(x, 160, 1, 8, '#12242f');
+    }
+    const waterTop = 168;
+    R(0, waterTop, W, H - waterTop, '#0a1c2b');
+    for (let i = 0; i < 26; i++) {
+      const wx = (i * 41 + t * 10 * (i % 3 + 1)) % (W + 20) - 10;
+      R(wx, waterTop + 4 + (i % 7) * 9, 12, 1, 'rgba(127,192,217,.25)');
+      if (i % 4 === 0) R(wx + 20, waterTop + 10 + (i % 5) * 8, 6, 1, 'rgba(255,217,138,.22)');
+    }
+    // отражения неона
+    for (let i = 0; i < 8; i++) {
+      const nx = 30 + i * 46;
+      ctx.globalAlpha = 0.12 + 0.06 * Math.sin(t * 2 + i);
+      R(nx, waterTop + 3, 3, 38, i % 2 ? '#e05a8f' : '#ffd98a');
+      ctx.globalAlpha = 1;
+    }
+
+    // пирс
+    R(0, 222, W, 18, '#0c151d');
+    R(0, 222, W, 2, '#2a3b46');
+    for (let i = 0; i < 20; i++) R(i * 20, 224, 1, 16, '#12222c');
+
+    // Элис с чемоданом
+    window.GAME_ART.drawPerson(ctx, 292, 222, MEI, 'right', 0, 1.9, {});
+    R(309, 206, 13, 11, '#7b4b3a');
+    R(309, 206, 13, 2, '#a06a50');
+    R(312, 208, 2, 8, '#5e382c');
+    R(318, 209, 2, 6, '#5e382c');
+    R(309, 217, 3, 2, '#2a201a');
+    R(319, 217, 3, 2, '#2a201a');
+    // сердечко-фонарик
+    const hx = 272, hy = 196 + Math.sin(t * 2) * 2;
+    P(hx, hy, '#e05a63'); P(hx + 2, hy, '#e05a63');
+    P(hx, hy + 1, '#e05a63'); P(hx + 1, hy + 1, '#e05a63'); P(hx + 2, hy + 1, '#e05a63');
+    P(hx + 1, hy + 2, '#e05a63');
+
+    if (t > 1.6) drawPlane(230 + (t - 1.6) * 22, 64 - (t - 1.6) * 4, 0.9, Math.sin(t * 5) > 0);
+  }
+
+  function drawFlight(t) {
+    drawSky('#050b15', '#1b3a57');
+    drawStars(t, H);
+    drawMoon(70, 52, 17);
+    // облака
+    for (let i = 0; i < 7; i++) {
+      const cy = 190 + (i % 3) * 15;
+      const cx = ((i * 61 + t * 8) % (W + 80)) - 40;
+      ellipse(cx, cy, 34, 8, i % 2 ? '#16293a' : '#1d3448');
+      ellipse(cx - 12, cy - 5, 16, 5, i % 2 ? '#1a3042' : '#203a50');
+    }
+    // маршрут
+    ctx.strokeStyle = 'rgba(232,180,90,.4)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    ctx.moveTo(20, 190);
+    ctx.quadraticCurveTo(180, 70, 360, 130);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // самолёт
+    const p = Math.min(1, t / 5.2);
+    const px = 24 + p * 280;
+    const py = 190 + p * (130 - 190) + Math.sin(p * Math.PI) * -60;
+    drawPlane(px, py, 1.05, Math.sin(t * 6) > 0);
+    // сердечки
+    for (let i = 0; i < 3; i++) {
+      const ht = (t * 0.35 + i * 0.33) % 1;
+      const hx = px - 10 - ht * 60;
+      const hy = py + 12 + ht * 26;
+      ctx.globalAlpha = 1 - ht;
+      P(hx, hy, '#e05a63'); P(hx + 2, hy, '#e05a63');
+      P(hx, hy + 1, '#e05a63'); P(hx + 1, hy + 1, '#e05a63'); P(hx + 2, hy + 1, '#e05a63');
+      P(hx + 1, hy + 2, '#e05a63');
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function ellipse(cx, cy, rx, ry, col) {
+    ctx.fillStyle = col;
+    for (let y = -ry; y <= ry; y++) {
+      const w = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry + 0.001))));
+      ctx.fillRect(Math.round(cx - w), Math.round(cy + y), Math.round(w * 2 + 1), 1);
+    }
+  }
+
+  function drawUfa(t) {
+    drawSky('#091527', '#3a5675');
+    drawStars(t, 96);
+    drawMoon(316, 38, 12);
+
+    // далёкие холмы и река Белая
+    ctx.fillStyle = '#0a1a26';
+    ctx.beginPath();
+    ctx.moveTo(0, 132); ctx.lineTo(52, 108); ctx.lineTo(104, 126);
+    ctx.lineTo(168, 104); ctx.lineTo(232, 124); ctx.lineTo(300, 106);
+    ctx.lineTo(384, 126); ctx.lineTo(384, 160); ctx.lineTo(0, 160);
+    ctx.closePath(); ctx.fill();
+    R(0, 152, W, 10, '#0b1c29');
+    for (let i = 0; i < 20; i++) {
+      const wx = (i * 37 + t * 6 * (i % 3 + 1)) % (W + 16) - 8;
+      R(wx, 155 + (i % 3) * 2, 9, 1, 'rgba(127,192,217,.18)');
+    }
+
+    // панельные девятиэтажки
+    const blocks = [
+      [4, 118, 34, 46], [42, 126, 26, 38], [250, 120, 30, 44],
+      [284, 128, 26, 36], [314, 114, 34, 50], [352, 126, 32, 38]
+    ];
+    for (const [bx, by, bw, bh] of blocks) {
+      R(bx, by, bw, bh, '#0d1d2b');
+      R(bx, by, bw, 1, '#1b3448');
+      for (let wy = by + 4; wy < by + bh - 3; wy += 5) {
+        for (let wx = bx + 2; wx < bx + bw - 3; wx += 4) {
+          if ((wx * 5 + wy * 11) % 13 < 6) R(wx, wy, 2, 2, (wx + wy) % 4 ? '#ffd98a' : '#9fd0e8');
+        }
+      }
+    }
+
+    // мечеть Ляля-Тюльпан
+    R(230, 128, 14, 36, '#102232');
+    R(233, 120, 8, 9, '#102232');
+    ellipse(237, 120, 7, 5, '#173148');
+    R(218, 106, 2, 58, '#122536');
+    R(216, 104, 6, 3, '#173148');
+    P(218, 101, '#e8d9a8'); P(216, 102, '#e8d9a8'); P(220, 102, '#e8d9a8'); P(218, 103, '#e8d9a8');
+    R(217, 112, 4, 3, '#ffd98a'); R(217, 128, 4, 3, '#ffd98a'); R(217, 144, 4, 3, '#ffd98a');
+
+    // памятник Салавату Юлаеву на холме
+    ctx.globalAlpha = 0.06;
+    ellipse(98, 132, 42, 34, '#e8b45a');
+    ctx.globalAlpha = 1;
+    ellipse(96, 178, 84, 20, '#0d1c29');
+    R(18, 172, 156, 9, '#0e1e2c');
+    R(72, 150, 52, 22, '#10202e');
+    R(68, 168, 60, 7, '#0c1925');
+    R(78, 148, 40, 3, '#173148');
+    const HORSE = '#081420';
+    // корпус и круп
+    R(80, 122, 32, 15, HORSE);
+    R(76, 124, 8, 13, HORSE);
+    // шея и голова
+    R(108, 114, 9, 12, HORSE);
+    R(112, 107, 8, 9, HORSE);
+    R(117, 102, 9, 7, HORSE);
+    R(124, 104, 6, 4, HORSE);
+    R(119, 100, 2, 3, HORSE);
+    // ноги: задние стоят, передние вскинуты
+    R(84, 136, 4, 14, HORSE);
+    R(92, 136, 4, 12, HORSE);
+    R(101, 136, 4, 14, HORSE);
+    R(110, 135, 4, 9, HORSE);
+    R(114, 132, 4, 8, HORSE);
+    R(117, 136, 10, 3, HORSE);
+    R(113, 141, 8, 3, HORSE);
+    // хвост
+    R(72, 120, 9, 4, HORSE);
+    R(69, 124, 5, 9, HORSE);
+    R(67, 131, 4, 9, HORSE);
+    // всадник и поднятая рука с мечом
+    R(92, 116, 5, 9, HORSE);
+    R(96, 105, 10, 13, HORSE);
+    R(98, 96, 7, 8, HORSE);
+    R(104, 101, 4, 8, HORSE);
+    R(107, 97, 3, 6, HORSE);
+    R(109, 91, 3, 8, HORSE);
+    R(111, 86, 3, 7, HORSE);
+    R(113, 84, 2, 3, HORSE);
+    // контур подсветки
+    ctx.globalAlpha = 0.55;
+    R(80, 122, 32, 1, '#c99a4e');
+    R(76, 124, 8, 1, '#c99a4e');
+    R(117, 102, 9, 1, '#c99a4e');
+    R(124, 104, 6, 1, '#c99a4e');
+    R(98, 96, 7, 1, '#c99a4e');
+    R(113, 84, 2, 1, '#c99a4e');
+    ctx.globalAlpha = 1;
+
+    // снежная земля
+    R(0, 160, W, H - 160, '#dfeaf2');
+    R(0, 160, W, 4, '#f4f9fc');
+    for (let i = 0; i < 44; i++) {
+      const x = (i * 53) % W;
+      const y = 170 + (i * 17) % 62;
+      P(x, y, i % 2 ? '#ffffff' : '#c9d9e4');
+    }
+    // дорожка к аэропорту
+    R(0, 208, W, 20, '#aebbc7');
+    R(0, 208, W, 2, '#c8d4de');
+    for (let i = 0; i < 12; i++) R(6 + i * 34, 218, 16, 1, '#e4edf4');
+
+    // фонарь
+    R(276, 156, 2, 54, '#2b3a46');
+    R(272, 152, 10, 2, '#2b3a46');
+    ctx.globalAlpha = 0.22;
+    ellipse(277, 156, 20, 16, '#ffe2a0');
+    ctx.globalAlpha = 1;
+    R(274, 150, 6, 7, '#3a2a20');
+    R(275, 151, 4, 5, '#ffd98a');
+
+    // Роберт и Элис с чемоданом
+    window.GAME_ART.drawPerson(ctx, 208, 226, ROBERT, 'left', 0, 1.7, {});
+    window.GAME_ART.drawPerson(ctx, 160, 226, MEI, 'right', 0, 1.7, {});
+    R(181, 212, 11, 9, '#7b4b3a');
+    R(181, 212, 11, 2, '#a06a50');
+    R(185, 214, 2, 6, '#5e382c');
+    // сердечко
+    const hx = 184, hy = 190 + Math.sin(t * 2.4) * 2;
+    P(hx, hy, '#e05a63'); P(hx + 2, hy, '#e05a63'); P(hx + 4, hy, '#e05a63');
+    P(hx, hy + 1, '#e05a63'); P(hx + 1, hy + 1, '#e05a63'); P(hx + 2, hy + 1, '#e05a63'); P(hx + 3, hy + 1, '#e05a63'); P(hx + 4, hy + 1, '#e05a63');
+    P(hx + 1, hy + 2, '#e05a63'); P(hx + 3, hy + 2, '#e05a63');
+    P(hx + 2, hy + 3, '#e05a63');
+
+    // снег
+    for (const s of snow) {
+      s.y += s.sp * 0.6;
+      s.x += Math.sin(t + s.y * 0.03) * 0.2;
+      if (s.y > H) { s.y = -3; s.x = Math.random() * W; }
+      ctx.globalAlpha = s.a;
+      R(s.x, s.y, s.s, s.s, '#ffffff');
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawCaptionScene(index) {
+    const k = document.getElementById('introKicker');
+    const l = document.getElementById('introLine');
+    const map = [
+      ['intro.kicker1', 'intro.line1'],
+      ['intro.kicker2', 'intro.line2'],
+      ['intro.kicker3', 'intro.line3'],
+      ['intro.kicker4', 'intro.line4']
+    ];
+    const pair = map[index];
+    if (!pair) return;
+    caption.classList.remove('show');
+    // перезапуск анимации
+    void caption.offsetWidth;
+    k.textContent = T(pair[0]);
+    l.textContent = T(pair[1]);
+    caption.classList.add('show');
+  }
+
+  function showCard() {
+    if (cardShown) return;
+    cardShown = true;
+    card.hidden = false;
+    cardKicker.textContent = T('intro.subtitle');
+    cardTitle.textContent = T('intro.title');
+    cardSub.textContent = T('intro.cardSub') || T('title.sub');
+    startBtn.textContent = T('intro.start');
+    skipBtn.hidden = true;
+    caption.classList.remove('show');
+    caption.style.display = 'none';
+    caption.style.visibility = 'hidden';
+  }
+
+  function frame(now) {
+    if (!active) return;
+    const t = (now - started) / 1000;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, W, H);
+
+    if (t < 4.6) {
+      if (currentScene !== 0) { currentScene = 0; drawCaptionScene(0); }
+      drawHK(t);
+    } else if (t < 9.4) {
+      if (currentScene !== 1) { currentScene = 1; drawCaptionScene(1); }
+      drawFlight(t - 4.6);
+    } else {
+      if (currentScene !== 2) { currentScene = 2; drawCaptionScene(2); }
+      drawUfa(t);
+      if (t > 14.6 && currentScene === 2) {
+        currentScene = 3;
+        drawCaptionScene(3);
+      }
+      if (t > 17.4) showCard();
+    }
+    raf = requestAnimationFrame(frame);
+  }
+
+  function start(onDone) {
+    if (active) return;
+    active = true;
+    cb = onDone;
+    started = performance.now();
+    currentScene = -1;
+    cardShown = false;
+    caption.classList.remove('show');
+    caption.style.display = '';
+    caption.style.visibility = '';
+    card.hidden = true;
+    skipBtn.hidden = false;
+    updateLangBtn();
+    const skipSpan = skipBtn.querySelector('span');
+    if (skipSpan) skipSpan.textContent = T('intro.skip');
+    screen.hidden = false;
+    initParticles();
+    if (window.GAME_AUDIO) window.GAME_AUDIO.startIntroMusic();
+    raf = requestAnimationFrame(frame);
+    setTimeout(() => { if (active) drawCaptionScene(0); }, 350);
+  }
+
+  function finish() {
+    if (!active) return;
+    active = false;
+    cancelAnimationFrame(raf);
+    if (window.GAME_AUDIO) window.GAME_AUDIO.stopIntroMusic();
+    screen.hidden = true;
+    card.hidden = true;
+    caption.classList.remove('show');
+    const done = cb;
+    cb = null;
+    if (done) done();
+  }
+
+  skipBtn.addEventListener('click', finish);
+  startBtn.addEventListener('click', finish);
+  if (langBtn) langBtn.addEventListener('click', () => setIntroLang(introLang === 'en' ? 'ru' : 'en'));
+  window.addEventListener('keydown', (e) => {
+    if (!active) return;
+    if (e.code === 'Escape' || e.key === 'Escape') { e.preventDefault(); finish(); }
+    if ((e.code === 'Enter' || e.key === 'Enter') && cardShown) { e.preventDefault(); finish(); }
+  });
+
+  window.I18N.onChange(() => {
+    if (!active) return;
+    if (cardShown) {
+      cardKicker.textContent = T('intro.subtitle');
+      cardTitle.textContent = T('intro.title');
+      cardSub.textContent = T('intro.cardSub') || T('title.sub');
+      startBtn.textContent = T('intro.start');
+      skipBtn.querySelector('span').textContent = T('intro.skip');
+    } else {
+      drawCaptionScene(currentScene < 0 ? 0 : Math.min(3, currentScene));
+    }
+  });
+
+  window.GAME_INTRO = { start, finish, get active() { return active; } };
+})();

@@ -1,0 +1,287 @@
+/* =========================================================
+   Alice in Ufa — локальный сервер
+   - статика игры
+   - WebSocket-комнаты онлайн-кооператива
+   - POST /api/invite — автоматическая отправка email через SMTP
+   ========================================================= */
+'use strict';
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { WebSocketServer } = require('ws');
+const nodemailer = require('nodemailer');
+
+const ROOT = __dirname;
+loadEnv();
+const PORT = Number(process.env.PORT) || 8790;
+const HOST = process.env.HOST || '0.0.0.0';
+const ALLOWED_EMAIL = (process.env.ALLOWED_EMAIL || 'maksyutoff90@gmail.com').toLowerCase();
+
+let transporter = null;
+function getTransport() {
+  if (transporter) return transporter;
+  const host = process.env.SMTP_HOST;
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  if (!host || !user || !pass) return null;
+  const port = Number(process.env.SMTP_PORT) || 587;
+  transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    auth: { user, pass }
+  });
+  return transporter;
+}
+
+function loadEnv() {
+  try {
+    const file = path.join(ROOT, '.env');
+    if (!fs.existsSync(file)) return;
+    for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+      if (!m) continue;
+      let v = m[2].trim();
+      if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+      if (!(m[1] in process.env)) process.env[m[1]] = v;
+    }
+  } catch (e) { /* ignore */ }
+}
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml',
+  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
+  '.woff': 'font/woff', '.woff2': 'font/woff2', '.ico': 'image/x-icon'
+};
+
+function cors(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+}
+function json(res, code, obj) {
+  cors(res);
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(obj));
+}
+function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => {
+      size += c.length;
+      if (size > (limit || 64 * 1024)) { reject(new Error('too_large')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (req.method === 'OPTIONS') { cors(res); res.writeHead(204); res.end(); return; }
+
+  if (url.pathname === '/api/health') {
+    json(res, 200, { ok: true, smtp: !!getTransport(), allowedEmail: ALLOWED_EMAIL });
+    return;
+  }
+
+  if (url.pathname === '/api/invite' && req.method === 'POST') {
+    try {
+      const body = JSON.parse(await readBody(req) || '{}');
+      const to = String(body.to || ALLOWED_EMAIL).trim().toLowerCase();
+      if (to !== ALLOWED_EMAIL) return json(res, 403, { ok: false, error: 'recipient_not_allowed' });
+      const tr = getTransport();
+      if (!tr) return json(res, 503, { ok: false, error: 'smtp_not_configured' });
+      const from = process.env.SMTP_FROM || process.env.SMTP_USER;
+      const info = await tr.sendMail({
+        from,
+        to,
+        subject: String(body.subject || 'Alice in Ufa — приглашение в кооператив').slice(0, 160),
+        text: String(body.text || '').slice(0, 8000)
+      });
+      json(res, 200, { ok: true, id: info.messageId || null });
+    } catch (e) {
+      json(res, 500, { ok: false, error: String(e && e.message || e) });
+    }
+    return;
+  }
+
+  // static
+  let pathname = decodeURIComponent(url.pathname);
+  if (pathname === '/') pathname = '/index.html';
+  const file = path.normalize(path.join(ROOT, pathname));
+  if (!file.startsWith(ROOT) || file.includes('node_modules') || file.includes('.env')) {
+    res.writeHead(403); res.end('Forbidden'); return;
+  }
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) { res.writeHead(404); res.end('Not found'); return; }
+    cors(res);
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    fs.createReadStream(file).pipe(res);
+  });
+});
+
+/* ----------------------------- online rooms ----------------------------- */
+const rooms = new Map();
+const wss = new WebSocketServer({ server, path: '/ws' });
+
+function code() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return rooms.has(s) ? code() : s;
+}
+function send(ws, obj) { try { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); } catch (e) {} }
+function broadcast(room, obj) { for (const p of room.players) send(p.ws, obj); }
+function newPlayer(x, y) { return { x, y, vy: 0, onGround: true, dir: 'right', frame: 0 }; }
+function makeRoom() {
+  return {
+    code: code(), players: [], started: false, tick: null,
+    state: null, inputs: { p1: { left: false, right: false }, p2: { left: false, right: false } },
+    createdAt: Date.now()
+  };
+}
+function startGame(room) {
+  if (room.players.length < 2) return;
+  clearInterval(room.tick);
+  room.started = true;
+  room.state = {
+    p1: newPlayer(110, 228), p2: newPlayer(190, 228),
+    items: [], score: 0, time: 45, spawnT: 0, over: false, started: true
+  };
+  broadcast(room, { type: 'started', state: room.state });
+  room.tick = setInterval(() => tick(room), 50);
+}
+function tick(room) {
+  const st = room.state;
+  if (!st || st.over) return;
+  const dt = 0.05;
+  st.time -= dt;
+  if (st.time <= 0) { st.time = 0; st.over = true; clearInterval(room.tick); room.tick = null; broadcast(room, { type: 'gameover', score: st.score }); return; }
+  const players = [['p1', st.p1], ['p2', st.p2]];
+  for (const [role, p] of players) {
+    const inp = room.inputs[role];
+    if (inp.left) { p.x -= 155 * dt; p.dir = 'left'; }
+    if (inp.right) { p.x += 155 * dt; p.dir = 'right'; }
+    p.x = Math.max(28, Math.min(452, p.x));
+    p.vy += 620 * dt;
+    p.y += p.vy * dt;
+    if (p.y >= 228) { p.y = 228; p.vy = 0; p.onGround = true; }
+    p.frame = p.onGround ? (Math.floor(Date.now() / 120) % 2) : 0;
+  }
+  st.spawnT -= dt;
+  if (st.spawnT <= 0) {
+    st.spawnT = 0.55;
+    const r = Math.random();
+    st.items.push({
+      x: 42 + Math.random() * 396, y: 24 + Math.random() * 18,
+      vy: 72 + Math.random() * 38,
+      kind: r < 0.2 ? 'heart' : r < 0.45 ? 'bomb' : 'coin'
+    });
+  }
+  for (const it of st.items) {
+    it.y += it.vy * dt;
+    for (const [, p] of players) {
+      if (it.got) continue;
+      if (Math.abs(it.x - p.x) < 15 && it.y > p.y - 34 && it.y < p.y + 3) {
+        it.got = true;
+        if (it.kind === 'bomb') st.score = Math.max(0, st.score - 12);
+        else if (it.kind === 'heart') st.score += 25;
+        else st.score += 10;
+      }
+    }
+  }
+  st.items = st.items.filter(it => !it.got && it.y < 236);
+  broadcast(room, { type: 'snap', state: st });
+}
+function removePlayer(ws) {
+  for (const [code, room] of rooms) {
+    const idx = room.players.findIndex(p => p.ws === ws);
+    if (idx === -1) continue;
+    room.players.splice(idx, 1);
+    if (room.players.length === 0) {
+      clearInterval(room.tick); rooms.delete(code);
+    } else {
+      broadcast(room, { type: 'peer_left' });
+      if (room.started) { clearInterval(room.tick); room.started = false; room.state = null; broadcast(room, { type: 'stopped' }); }
+    }
+    return;
+  }
+}
+
+wss.on('connection', ws => {
+  ws.isAlive = true;
+  send(ws, { type: 'hello' });
+  ws.on('pong', () => { ws.isAlive = true; });
+  ws.on('message', raw => {
+    let m; try { m = JSON.parse(raw.toString()); } catch (e) { return; }
+    if (!m || typeof m.type !== 'string') return;
+    if (m.type === 'create') {
+      removePlayer(ws);
+      const room = makeRoom();
+      room.players.push({ ws, role: 'p1', name: String(m.name || 'Элис').slice(0, 20) });
+      rooms.set(room.code, room);
+      send(ws, { type: 'created', room: room.code, role: 'p1' });
+      return;
+    }
+    if (m.type === 'join') {
+      const room = rooms.get(String(m.room || '').toUpperCase());
+      if (!room) return send(ws, { type: 'error', error: 'room_not_found' });
+      if (room.players.length >= 2) return send(ws, { type: 'error', error: 'room_full' });
+      removePlayer(ws);
+      room.players.push({ ws, role: 'p2', name: String(m.name || 'Роберт').slice(0, 20) });
+      send(ws, { type: 'joined', room: room.code, role: 'p2' });
+      broadcast(room, { type: 'ready' });
+      return;
+    }
+    // room actions
+    let room = null, player = null;
+    for (const r of rooms.values()) {
+      const p = r.players.find(p => p.ws === ws);
+      if (p) { room = r; player = p; break; }
+    }
+    if (!room || !player) return;
+    if (m.type === 'start' && player.role === 'p1') { startGame(room); return; }
+    if (m.type === 'move') {
+      room.inputs[player.role].left = !!m.left;
+      room.inputs[player.role].right = !!m.right;
+      return;
+    }
+    if (m.type === 'jump') {
+      const p = room.state && room.state[player.role];
+      if (p && p.onGround) { p.vy = -245; p.onGround = false; }
+      return;
+    }
+    if (m.type === 'restart' && player.role === 'p1') { startGame(room); return; }
+    if (m.type === 'leave') { removePlayer(ws); return; }
+  });
+  ws.on('close', () => removePlayer(ws));
+  ws.on('error', () => removePlayer(ws));
+});
+
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.isAlive) { try { ws.terminate(); } catch (e) {} continue; }
+    ws.isAlive = false;
+    try { ws.ping(); } catch (e) {}
+  }
+  for (const [code, room] of rooms) {
+    if (Date.now() - room.createdAt > 2 * 60 * 60 * 1000 && room.players.length === 0) {
+      clearInterval(room.tick); rooms.delete(code);
+    }
+  }
+}, 30000).unref();
+
+server.listen(PORT, HOST, () => {
+  console.log('Alice in Ufa server on http://localhost:' + PORT);
+  console.log('SMTP:', getTransport() ? 'configured' : 'not configured (set SMTP_HOST/SMTP_USER/SMTP_PASS)');
+});
+
+process.on('SIGINT', () => { clearInterval(); server.close(() => process.exit(0)); });

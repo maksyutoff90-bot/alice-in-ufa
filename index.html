@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Alice in Ufa — пиксельная жизнь</title>
+<meta name="description" content="Пиксельная RPG о жизни в Уфе: работа, макияж, друзья, ночные улицы и мечта о квартире в Таиланде.">
+<meta name="theme-color" content="#0b1018">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b1018'/%3E%3Crect x='3' y='2' width='10' height='12' fill='%23f2e6cf'/%3E%3Crect x='5' y='5' width='6' height='2' fill='%23c23b34'/%3E%3Crect x='5' y='8' width='6' height='2' fill='%232f5d8a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="is-title">
+<div id="app">
+
+  <header id="hudBar" aria-label="Панель Элис">
+    <div class="hud-city">
+      <span class="hud-kicker" data-i18n="hud.nowIn">СЕЙЧАС В</span>
+      <span class="hud-cityline"><strong id="hudPlace">Квартира</strong><span class="hud-tag" id="hudTag">Дом, милый дом</span></span>
+    </div>
+    <div class="hud-meters">
+      <div class="meter"><span class="meter-label" data-i18n="hud.energy">ЭНЕРГИЯ</span><span class="meter-val" id="hudEnergy">100</span><div class="meter-track"><i id="energyBar"></i></div></div>
+      <div class="meter"><span class="meter-label" data-i18n="hud.hunger">ГОЛОД</span><span class="meter-val" id="hudHunger">100</span><div class="meter-track"><i id="hungerBar"></i></div></div>
+      <div class="meter"><span class="meter-label" data-i18n="hud.health">ЗДОРОВЬЕ</span><span class="meter-val" id="hudHealth">100</span><div class="meter-track"><i id="healthBar"></i></div></div>
+      <div class="meter"><span class="meter-label" data-i18n="hud.goal">ЦЕЛЬ</span><span class="meter-val" id="hudGoal">$0</span><div class="meter-track"><i id="goalBar"></i></div></div>
+      <div class="meter"><span class="meter-label" data-i18n="hud.money">ДЕНЬГИ</span><span class="meter-val money-val" id="hudMoney">$300</span></div>
+      <div class="meter"><span class="meter-label" data-i18n="hud.time">ВРЕМЯ</span><span class="meter-val" id="hudTime">09:00</span></div>
+    </div>
+    <nav class="hud-actions" aria-label="Меню">
+      <button class="hbtn" type="button" id="btnJournal" aria-label="Дневник"><span class="hbtn-ico">J</span><span class="hbtn-txt" data-i18n="hud.journal">Дневник</span></button>
+      <button class="hbtn" type="button" id="btnMap" aria-label="Карта Уфы"><span class="hbtn-ico">M</span><span class="hbtn-txt" data-i18n="hud.map">Карта</span></button>
+      <button class="hbtn" type="button" id="btnPhone" aria-label="Телефон"><span class="hbtn-ico">P</span><span class="hbtn-txt" data-i18n="hud.phone">Телефон</span><span class="phone-badge" id="phoneBadge" hidden>0</span></button>
+      <button class="hbtn hbtn-lang" type="button" id="btnLang" aria-label="Switch language">RU</button>
+      <button class="hbtn hbtn-icon" type="button" id="btnSound" aria-label="Звук"><span id="soundIcon">♪</span></button>
+      <button class="hbtn hbtn-icon" type="button" id="btnHelp" aria-label="Как играть">?</button>
+    </nav>
+  </header>
+
+  <main id="stageWrap">
+    <div id="stage">
+      <canvas id="game" width="384" height="240" tabindex="0" aria-label="Игровое поле"></canvas>
+      <div class="stage-vignette"></div>
+      <div class="stage-grain"></div>
+      <div id="locationCard" class="location-card" hidden>
+        <span class="loc-kicker" data-i18n="location.kicker">СЕЙЧАС В</span>
+        <strong id="locName">Квартира</strong>
+        <span id="locTag">Дом, милый дом</span>
+      </div>
+      <div id="hint" class="hint" hidden></div>
+      <div id="clubShout" class="club-shout" hidden></div>
+      <div id="merchHud" class="merch-hud" hidden>
+        <div class="merch-head">
+          <span class="merch-kicker" id="merchKicker">ПОПОЛНЕНИЕ</span>
+          <span id="merchTimer" class="merch-timer">1:10</span>
+          <button type="button" id="merchCancel" class="courier-cancel" aria-label="Закончить">✕</button>
+        </div>
+        <p id="merchTask"></p>
+        <div class="merch-meta"><span id="merchBoxes"></span><span id="merchRestocked"></span><span id="merchPay"></span></div>
+      </div>
+      <div id="courierHud" class="courier-hud" hidden>
+        <div class="courier-head">
+          <span class="courier-kicker" data-i18n="courier.kicker">ДОСТАВКА</span>
+          <span id="courierTimer" class="courier-timer">1:50</span>
+          <button type="button" id="courierCancel" class="courier-cancel" aria-label="Отменить доставку">✕</button>
+        </div>
+        <p id="courierTask"></p>
+        <div class="courier-meta"><span id="courierAddress"></span><span id="courierProgress"></span></div>
+      </div>
+      <section id="dialogue" class="dialogue" hidden aria-live="polite">
+        <div class="dlg-card">
+          <div class="dlg-top">
+            <canvas id="dlgPortrait" width="32" height="32" class="dlg-portrait"></canvas>
+            <div class="dlg-who"><strong id="dlgName">Роберт</strong><span id="dlgRole">твой парень</span></div>
+            <span class="dlg-badge" id="dlgBadge">РАЗГОВОР</span>
+          </div>
+          <p class="dlg-text" id="dlgText"></p>
+          <button class="dlg-next" id="dlgNext" type="button"><span data-i18n="dialogue.next">Дальше</span><kbd>E</kbd></button>
+        </div>
+      </section>
+      <div id="touchPad" class="touch-pad" hidden>
+        <div class="dpad">
+          <button type="button" class="dpad-btn up" data-move="up">▲</button>
+          <button type="button" class="dpad-btn left" data-move="left">◀</button>
+          <button type="button" class="dpad-btn right" data-move="right">▶</button>
+          <button type="button" class="dpad-btn down" data-move="down">▼</button>
+        </div>
+        <div class="touch-actions">
+          <button type="button" class="action-btn attack-btn" id="touchAttack">F</button>
+          <button type="button" class="action-btn weapon-btn" id="touchWeapon">Q</button>
+          <button type="button" class="action-btn" id="touchAction">A</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ЗАСТАВКА -->
+  <div id="titleScreen" class="screen title-screen">
+    <button class="lang-switch" type="button" id="btnLangTitle">RU</button>
+    <div class="title-sky" aria-hidden="true">
+      <div class="title-sun"></div>
+      <div class="pixel-cloud c1"></div><div class="pixel-cloud c2"></div><div class="pixel-cloud c3"></div>
+      <div class="title-skyline" aria-hidden="true"><i style="--h:34px;--w:14px"></i><i style="--h:58px;--w:10px"></i><i style="--h:24px;--w:20px"></i><i style="--h:44px;--w:12px"></i><i style="--h:70px;--w:8px"></i><i style="--h:30px;--w:16px"></i><i style="--h:50px;--w:12px"></i><i style="--h:20px;--w:22px"></i><i style="--h:62px;--w:9px"></i><i style="--h:38px;--w:18px"></i><i style="--h:26px;--w:14px"></i><i style="--h:54px;--w:10px"></i></div>
+    </div>
+    <div class="title-inner">
+      <div class="title-emblem"><div class="emblem-star">★</div></div>
+      <p class="title-kicker" data-i18n="title.kicker">ЖИЗНЬ, МАКИЯЖ И БОЛЬШАЯ МЕЧТА</p>
+      <h1 class="title-logo"><span class="logo-a" data-i18n="title.logo1">ЭЛИС</span><br><span class="logo-b" data-i18n="title.logo2">В УФЕ</span></h1>
+      <p class="title-sub" data-i18n="title.sub">Уфа · работа · $50 000 на квартиру в Таиланде</p>
+      <div class="title-buttons">
+        <button class="btn primary" type="button" id="btnContinue" hidden data-i18n="title.continue">Продолжить</button>
+        <button class="btn primary" type="button" id="btnNew" data-i18n="title.newGame">Новая игра</button>
+        <button class="btn ghost" type="button" id="btnHow" data-i18n="title.howTo">Как играть</button>
+      </div>
+      <p class="title-note" data-i18n="title.note">Элис и Роберт переехали в Уфу. Элис — визажист. Её цель — заработать $50 000 на квартиру в Таиланде: работа, подработки, учёба, друзья и ночные приключения.</p>
+      <p class="title-foot" data-i18n="title.foot">pixel life sim · Уфа · 2026</p>
+    </div>
+  </div>
+
+  <!-- ХАБ РАБОТЫ / ОБУЧЕНИЯ / МАГАЗИНА -->
+  <div id="hubScreen" class="overlay" hidden>
+    <section class="sheet hub-sheet" role="dialog" aria-modal="true">
+      <header class="sheet-head"><div><p class="eyebrow" data-i18n="hub.eyebrow">ГОРОДСКОЙ ТЕРМИНАЛ</p><h2 data-i18n="hub.title">Работа и жизнь</h2></div><button class="xbtn" type="button" data-close>✕</button></header>
+      <div class="hub-tabs" id="hubTabs"></div>
+      <div class="hub-body" id="hubBody"></div>
+      <footer class="sheet-foot"><span class="passport-hint" id="hubHint"></span><button class="btn small ghost" type="button" data-close data-i18n="common.close">Закрыть</button></footer>
+    </section>
+  </div>
+
+  <!-- АКТИВНОСТЬ / ДЕЙСТВИЕ -->
+  <div id="activityScreen" class="overlay" hidden>
+    <section class="sheet activity-sheet" role="dialog" aria-modal="true">
+      <header class="sheet-head"><div><p class="eyebrow" id="activityEyebrow">ДОМ</p><h2 id="activityTitle">Кухня</h2></div><button class="xbtn" type="button" data-close>✕</button></header>
+      <div class="activity-body"><p id="activityText"></p><div id="activityVisual" class="activity-visual" hidden></div><div id="activityActions" class="activity-actions"></div></div>
+      <footer class="sheet-foot"><span class="passport-hint" id="activityFoot"></span><button class="btn small ghost" type="button" data-close data-i18n="common.close">Закрыть</button></footer>
+    </section>
+  </div>
+
+  <!-- МАКИЯЖ -->
+  <div id="makeupScreen" class="overlay makeup-overlay" hidden>
+    <div class="makeup-card">
+      <header class="makeup-head">
+        <div><p class="eyebrow" id="makeupEyebrow">РАБОТА В САЛОНЕ</p><h2 id="makeupTitle">Макияж</h2></div>
+        <button class="xbtn" type="button" id="makeupExit">✕</button>
+      </header>
+      <div class="makeup-body">
+        <div class="makeup-face"><canvas id="makeupCanvas" width="200" height="240"></canvas></div>
+        <div class="makeup-controls">
+          <p class="makeup-client" id="makeupClient"></p>
+          <p class="makeup-brief" id="makeupBrief"></p>
+          <div id="makeupPalettes"></div>
+          <p class="makeup-step" id="makeupStep"></p>
+          <div class="makeup-bar"><span id="makeupZone"></span><i id="makeupMarker"></i></div>
+          <button class="btn primary" type="button" id="makeupAction">Нанести</button>
+          <div class="makeup-actions" id="makeupResultActions" hidden></div>
+        </div>
+      </div>
+      <footer class="makeup-foot"><span id="makeupFoot">Выбери оттенки по описанию клиента и останови кисть в зелёной зоне.</span></footer>
+    </div>
+  </div>
+
+  <!-- ПОДРАБОТКА / ЭКЗАМЕН -->
+  <div id="sidejobScreen" class="overlay" hidden>
+    <section class="sheet sidejob-sheet" role="dialog" aria-modal="true">
+      <header class="sheet-head"><div><p class="eyebrow" data-i18n="sidejob.eyebrow">ПОДРАБОТКА</p><h2 id="sidejobTitle">Смена</h2></div><button class="xbtn" type="button" id="sidejobExit">✕</button></header>
+      <div class="sidejob-body">
+        <p id="sidejobText"></p>
+        <div class="sidejob-status"><span id="sidejobRound"></span><span id="sidejobHits"></span></div>
+        <div class="sidejob-bar"><span id="sidejobZone"></span><i id="sidejobMarker"></i></div>
+        <div id="sidejobSequence" class="sidejob-sequence" hidden></div>
+        <button class="btn primary" type="button" id="sidejobAction">Стоп!</button>
+        <div id="sidejobResult" hidden></div>
+      </div>
+      <footer class="sheet-foot"><span class="passport-hint" data-i18n="sidejob.hint">Останови бегунок в зелёной зоне. Три попадания — хорошая смена.</span><button class="btn small ghost" type="button" data-close data-i18n="common.close">Закрыть</button></footer>
+    </section>
+  </div>
+
+  <!-- ДНЕВНИК -->
+  <div id="journalScreen" class="overlay" hidden>
+    <section class="sheet journal-sheet" role="dialog" aria-modal="true">
+      <header class="sheet-head"><div><p class="eyebrow" data-i18n="journal.eyebrow">ДНЕВНИК ЭЛИС</p><h2 data-i18n="journal.title">Моя жизнь в Уфе</h2></div><button class="xbtn" type="button" data-close>✕</button></header>
+      <div class="journal-body" id="journalBody"></div>
+      <footer class="sheet-foot"><span class="passport-hint" data-i18n="journal.hint">Цель — $50 000 на квартиру в Таиланде. Работай, учись, отдыхай и исследуй Уфу.</span><button class="btn small ghost" type="button" data-close data-i18n="common.close">Закрыть</button></footer>
+    </section>
+  </div>
+
+  <!-- КАРТА -->
+  <div id="mapScreen" class="overlay" hidden>
+    <section class="sheet map-sheet" role="dialog" aria-modal="true">
+      <header class="sheet-head"><div><p class="eyebrow" data-i18n="map.eyebrow">УФА · КАРТА</p><h2 data-i18n="map.title">Куда пойти?</h2></div><button class="xbtn" type="button" data-close>✕</button></header>
+      <div class="map-body"><div id="mapSvg" class="map-svg"></div><div id="mapList" class="map-list"></div></div>
+      <footer class="sheet-foot"><span class="passport-hint" data-i18n="map.hint">Передвижение по Уфе бесплатное. Выходи из дома, заходи в салон, кафе и парк.</span><button class="btn small ghost" type="button" data-close data-i18n="common.close">Закрыть</button></footer>
+    </section>
+  </div>
+
+  <!-- ПОМОЩЬ -->
+  <div id="helpScreen" class="overlay" hidden>
+    <section class="sheet help-sheet" role="dialog" aria-modal="true">
+      <header class="sheet-head"><div><p class="eyebrow" data-i18n="help.eyebrow">ИНСТРУКЦИЯ</p><h2 data-i18n="help.title">Как играть</h2></div><button class="xbtn" type="button" data-close>✕</button></header>
+      <div class="help-grid">
+        <div class="help-card"><h3 data-i18n="help.goalTitle">Цель</h3><p data-i18n="help.goalText">Заработай $50 000 на квартиру в Таиланде. Работай визажистом, бери подработки, учись и отдыхай.</p></div>
+        <div class="help-card"><h3 data-i18n="help.needsTitle">Энергия и здоровье</h3><p data-i18n="help.needsText">Спи в кровати, ешь на кухне или в кафе, ходи в спортзал. Без энергии работа недоступна.</p></div>
+        <div class="help-card"><h3 data-i18n="help.workTitle">Работа</h3><p data-i18n="help.workText">Компьютер дома и терминал на улице открывают вакансии: салон, фриланс, хакерство, курьер, касса, бар, шахта, такси и полиция.</p></div>
+        <div class="help-card"><h3 data-i18n="help.licenseTitle">Лицензии и машина</h3><p data-i18n="help.licenseText">Автошкола и экзамен дают права, стрельбище — оружейную лицензию. Машину и оружие можно купить в магазине.</p></div>
+        <div class="help-card"><h3 data-i18n="help.craftTitle">Крафт</h3><p data-i18n="help.craftText">Собирай металлолом и мастери оружие на верстаке. Или купи настоящее — но сначала сдай тест на стрельбу.</p></div>
+        <div class="help-card"><h3 data-i18n="help.controlsTitle">Управление</h3><ul class="keys"><li><kbd>WASD</kbd> / <kbd>↑←↓→</kbd><span data-i18n="help.keyWalk">идти</span></li><li><kbd>E</kbd> / <kbd>Пробел</kbd><span data-i18n="help.keyTalk">взаимодействовать</span></li><li><kbd>J</kbd><span data-i18n="help.keyJournal">дневник</span> · <kbd>M</kbd><span data-i18n="help.keyMap">карта</span></li><li><kbd>Esc</kbd><span data-i18n="help.keyClose">закрыть окно</span></li></ul></div>
+      </div>
+      <footer class="sheet-foot"><span class="passport-hint" data-i18n="help.hint">На iPhone управление появляется автоматически; лучше играть в горизонтальном положении.</span><button class="btn small ghost" type="button" data-close data-i18n="help.close">Понятно</button></footer>
+    </section>
+  </div>
+
+  <!-- ФИНАЛ -->
+  <div id="endingScreen" class="overlay" hidden>
+    <section class="certificate" role="dialog" aria-modal="true">
+      <div class="cert-frame">
+        <p class="eyebrow" id="certEyebrow" data-i18n="cert.eyebrow">МЕЧТА СБЫЛАСЬ</p>
+        <h2 id="certTitle" data-i18n="cert.title">КВАРТИРА В ТАИЛАНДЕ</h2>
+        <p class="cert-lead" id="certLead" data-i18n="cert.lead">Элис заработала $50 000 в Уфе. Впереди — море, солнце и собственная студия макияжа.</p>
+        <p class="cert-epilogue" id="certEpilogue"></p>
+        <div class="cert-seal">UFA</div>
+        <div class="cert-stats" id="certStats"></div>
+        <p class="cert-from" id="certFrom"></p>
+        <div class="cert-actions"><button class="btn primary" type="button" id="btnCertJournal" data-i18n="cert.journal">Дневник</button><button class="btn ghost" type="button" id="btnCertContinue" data-i18n="cert.continue">Продолжить</button></div>
+        <p class="cert-foot" data-i18n="cert.foot">Уфа научила главному: мечты сбываются, если работать и не забывать жить.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- ВСТУПЛЕНИЕ: ГОНКОНГ → УФА -->
+  <div id="introScreen" class="intro-screen" hidden>
+    <canvas id="introCanvas" width="384" height="240" aria-hidden="true"></canvas>
+    <div class="intro-shade" aria-hidden="true"></div>
+    <div class="intro-caption" id="introCaption">
+      <p id="introKicker"></p>
+      <p id="introLine"></p>
+    </div>
+    <button class="intro-lang" type="button" id="introLang" aria-label="Язык вступления">EN</button>
+    <button class="intro-skip" type="button" id="introSkip"><span data-i18n="intro.skip">Пропустить вступление</span> →</button>
+    <div class="intro-card" id="introCard" hidden>
+      <p class="intro-card-kicker" id="introCardKicker">ИСТОРИЯ ЭЛИС</p>
+      <h2 id="introCardTitle">ЭЛИС В УФЕ</h2>
+      <p class="intro-card-sub" id="introCardSub">Гонконг → Уфа</p>
+      <button class="btn primary" type="button" id="introStart">В путь!</button>
+    </div>
+  </div>
+
+  <!-- МАГАЗИН: КАССА / МЕРЧЕНДАЙЗЕР -->
+  <div id="storeScreen" class="overlay store-overlay" hidden>
+    <section class="store-card">
+      <header class="store-head">
+        <div><p class="eyebrow" id="storeEyebrow">МАГАЗИН</p><h2 id="storeTitle">Касса</h2></div>
+        <div class="store-status"><span id="storeTimer">01:30</span><span id="storeProgress"></span></div>
+        <button id="storeExit" class="xbtn" type="button">✕</button>
+      </header>
+      <div class="store-body">
+        <div class="store-left" id="storeCustomer"></div>
+        <div class="store-game" id="storeGame"></div>
+        <aside class="store-side" id="storeSide"></aside>
+      </div>
+      <footer class="store-foot"><span id="storeHint"></span><span id="storePay"></span></footer>
+    </section>
+  </div>
+
+  <!-- ПЕКАРНЯ -->
+  <div id="bakeryScreen" class="overlay bakery-overlay" hidden>
+    <section class="bakery-card">
+      <header class="bakery-head">
+        <div><p class="eyebrow" id="bakeryEyebrow">ПЕКАРНЯ</p><h2 id="bakeryTitle">Кондитер</h2></div>
+        <div class="bakery-status"><span id="bakeryTimer">02:00</span><span id="bakeryProgress"></span></div>
+        <button id="bakeryExit" class="xbtn" type="button">✕</button>
+      </header>
+      <div class="bakery-body">
+        <div class="bakery-left" id="bakeryOrder"></div>
+        <div class="bakery-game" id="bakeryGame"></div>
+        <aside class="bakery-side" id="bakerySide"></aside>
+      </div>
+      <footer class="bakery-foot"><span id="bakeryHint"></span><span id="bakeryPay"></span></footer>
+    </section>
+  </div>
+
+  <!-- ТЮРЕМНЫЙ РИНГ -->
+  <div id="ringScreen" class="overlay ring-overlay" hidden>
+    <section class="ring-card">
+      <header class="ring-head"><div><p class="eyebrow" id="ringKicker">ТЮРЕМНЫЙ СПОРТЗАЛ</p><h2 id="ringTitle">Ринг</h2></div><span id="ringTimer">30</span><button id="ringClose" class="xbtn" type="button">✕</button></header>
+      <canvas id="ringCanvas" width="480" height="270"></canvas>
+      <div class="ring-hud">
+        <div><span id="ringAlice">ЭЛИС</span><div class="ring-bar"><i id="ringP1"></i></div></div>
+        <div><span id="ringEnemy">СОПЕРНИК</span><div class="ring-bar enemy"><i id="ringP2"></i></div></div>
+      </div>
+      <div class="ring-controls">
+        <button class="btn small ghost" type="button" id="ringLeft">◀</button>
+        <button class="btn small primary" type="button" id="ringPunch">УДАР (F)</button>
+        <button class="btn small ghost" type="button" id="ringBlock">БЛОК (S)</button>
+        <button class="btn small ghost" type="button" id="ringRight">▶</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- СОПРОТИВЛЕНИЕ -->
+  <div id="resistScreen" class="overlay resist-overlay" hidden>
+    <section class="resist-card">
+      <p class="eyebrow" id="resistKicker">АРЕСТ · СОПРОТИВЛЕНИЕ</p>
+      <h2 id="resistTitle">Вырваться из рук</h2>
+      <p id="resistHint">Жми кнопку, когда бегунок в зелёной зоне.</p>
+      <div class="resist-bar" id="resistBar"><i id="resistZone"></i><b id="resistMarker"></b></div>
+      <button class="btn primary" type="button" id="resistBtn">ВЫРВАТЬСЯ</button>
+      <small id="resistTime">4.0</small>
+    </section>
+  </div>
+
+  <!-- ФРУКТОВЫЙ АВТОМАТ -->
+  <div id="slotsScreen" class="overlay slots-overlay" hidden>
+    <section class="slots-card">
+      <header class="slots-head">
+        <div><p class="eyebrow" id="slotsKicker">НОЧНОЙ КЛУБ · НЕОН</p><h2 id="slotsTitle">Фруктовый автомат</h2></div>
+        <span id="slotsMoney">$0</span>
+        <button id="slotsClose" class="xbtn" type="button">✕</button>
+      </header>
+      <canvas id="slotsCanvas" width="360" height="220"></canvas>
+      <p class="slots-result" id="slotsResult"></p>
+      <div class="slots-controls">
+        <button class="btn primary" type="button" id="slotsSpin">КРУТИТЬ · $100</button>
+        <button class="btn ghost" type="button" id="slotsLeave">УЙТИ</button>
+      </div>
+      <p class="slots-hint" id="slotsHint">Шанс джекпота: 5% · Одна прокрутка: $100</p>
+    </section>
+  </div>
+
+  <!-- ФИНАЛ -->
+  <div id="finaleScreen" class="overlay finale-overlay" hidden>
+    <div class="finale-wrap">
+      <canvas id="finaleCanvas" width="480" height="270" aria-label="Финал"></canvas>
+      <div class="finale-copy">
+        <span id="finaleKicker"></span>
+        <strong id="finaleTitle"></strong>
+        <p id="finaleText"></p>
+      </div>
+      <button class="btn primary" type="button" id="finaleNext" hidden>Дальше</button>
+    </div>
+  </div>
+
+  <!-- СУД / ТЮРЬМА -->
+  <div id="justiceScreen" class="overlay justice-overlay" hidden>
+    <div class="justice-wrap">
+      <canvas id="justiceCanvas" width="480" height="270" aria-label="Суд и тюрьма"></canvas>
+      <div class="justice-copy">
+        <span id="justiceKicker">СУД</span>
+        <strong id="justiceTitle">Приговор</strong>
+        <p id="justiceText"></p>
+      </div>
+      <button class="btn primary" type="button" id="justiceNext" hidden>Дальше</button>
+    </div>
+  </div>
+
+  <!-- ОНЛАЙН-КООП -->
+  <div id="onlineScreen" class="overlay online-overlay" hidden>
+    <section class="online-card">
+      <header class="online-head">
+        <div><p class="eyebrow">ОНЛАЙН · КООПЕРАТИВ</p><h2>Играем по сети</h2></div>
+        <span id="onlineStatus" class="online-status">Подключение…</span>
+        <button id="onlineClose" class="xbtn" type="button">✕</button>
+      </header>
+      <div class="online-body">
+        <div id="onlineLobby">
+          <label class="online-field"><span>Твоё имя</span><input id="onlineName" maxlength="16" value="Элис" autocomplete="off"></label>
+          <div class="online-row">
+            <button class="btn primary small" type="button" id="onlineCreate">Создать комнату</button>
+            <label class="online-field code"><span>Код комнаты</span><input id="onlineCode" maxlength="4" placeholder="ABCD" autocomplete="off"></label>
+            <button class="btn ghost small" type="button" id="onlineJoin">Войти</button>
+          </div>
+          <div class="online-room" id="onlineRoom" hidden>
+            <span>Комната:</span><strong id="onlineRoomCode">----</strong>
+            <button class="btn small ghost" type="button" id="onlineCopy">Копировать</button>
+          </div>
+          <div class="online-row">
+            <button class="btn primary small" type="button" id="onlineStart" hidden>Начать игру</button>
+            <button class="btn small ghost" type="button" id="onlineInvite" hidden>Пригласить на email</button>
+          </div>
+          <p class="online-hint" id="onlineHint">Создай комнату и отправь другу код. Оба игрока должны быть на этом сервере.</p>
+        </div>
+        <div id="onlineGameWrap" hidden>
+          <canvas id="onlineCanvas" width="480" height="270"></canvas>
+          <div class="online-gamebar"><span id="onlineRole"></span><span id="onlineScore">0</span><span id="onlineTime">45</span></div>
+          <div id="onlineGameOver" hidden><strong id="onlineFinal">0</strong><button class="btn small primary" type="button" id="onlineRestart" hidden>Ещё партию</button></div>
+        </div>
+      </div>
+      <footer class="online-foot"><span>Сервер: <code id="onlineServer"></code></span><button class="btn small ghost" type="button" id="onlineLeave">Выйти из комнаты</button></footer>
+    </section>
+  </div>
+
+  <!-- КОНСОЛЬ -->
+  <div id="consoleScreen" class="overlay console-overlay" hidden>
+    <div class="console-wrap">
+      <canvas id="consoleCanvas" width="480" height="270" aria-label="Элис и Роберт играют в приставку"></canvas>
+      <div class="console-copy">
+        <span id="consoleKicker">ДОМАШНИЙ ВЕЧЕР</span>
+        <strong id="consoleTitle">Играем в приставку</strong>
+        <p id="consoleLine">— Ты опять жульничаешь, Роберт!</p>
+      </div>
+      <div class="console-actions">
+        <button class="btn primary small" type="button" id="consoleRestart">Ещё партию</button>
+        <button class="btn small ghost" type="button" id="consoleClose">Закончить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ТЮРЕМНЫЙ ФИНАЛ -->
+  <div id="prisonScreen" class="overlay prison-overlay" hidden>
+    <div class="prison-wrap">
+      <canvas id="prisonCanvas" width="480" height="270" aria-label="Тюрьма и фото из Таиланда"></canvas>
+      <div class="prison-copy">
+        <span id="prisonKicker">ТЮРЬМА · ГОД СПУСТЯ</span>
+        <strong id="prisonTitle">Фото из Таиланда</strong>
+        <p id="prisonCaption"></p>
+      </div>
+      <button class="btn primary" type="button" id="prisonNext" hidden>Конец</button>
+    </div>
+  </div>
+
+  <!-- ФИНАЛ: ПЛЯЖ -->
+  <div id="beachScreen" class="overlay beach-overlay" hidden>
+    <div class="beach-wrap">
+      <canvas id="beachCanvas" width="480" height="270" aria-label="Пляж и поцелуй"></canvas>
+      <div class="beach-copy"><span id="beachKicker">ТАИЛАНД · ГОД СПУСТЯ</span><strong id="beachTitle">Элис и Роберт</strong></div>
+      <button class="btn primary" type="button" id="beachNext" hidden>Дальше</button>
+    </div>
+  </div>
+
+  <!-- ОГРАБЛЕНИЕ -->
+  <div id="robberyScreen" class="overlay robbery-overlay" hidden>
+    <section class="robbery-card">
+      <header class="robbery-head">
+        <div><p class="eyebrow" id="robberyKicker">ОГРАБЛЕНИЕ</p><h2 id="robberyTitle">Магазин</h2></div>
+        <div class="robbery-status"><span id="robberyAlarm">ТРЕВОГА 0%</span></div>
+        <button id="robberyExit" class="xbtn" type="button">✕</button>
+      </header>
+      <div class="robbery-body">
+        <canvas id="robberyCanvas" width="360" height="220"></canvas>
+        <aside class="robbery-side">
+          <h3 id="robberyPhase">УГРОЗА</h3>
+          <p id="robberyHint"></p>
+          <div class="robbery-meter"><span>УГРОЗА</span><div><i id="robberyThreat"></i></div></div>
+          <div class="robbery-meter danger"><span>ТРЕВОГА</span><div><i id="robberyAlarmBar"></i></div></div>
+          <div class="robbery-meter noise"><span>ШУМ</span><div><i id="robberyNoiseBar"></i></div></div>
+          <strong id="robberyLoot">$0</strong>
+        </aside>
+      </div>
+      <footer class="robbery-foot">
+        <button class="btn primary" type="button" id="robberyHold">УГРОЖАТЬ</button>
+        <button class="btn small ghost" type="button" id="robberyLeave">УЙТИ</button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- ПОЧТА -->
+  <div id="postScreen" class="overlay post-overlay" hidden>
+    <section class="post-card">
+      <header class="post-head">
+        <div><p class="eyebrow" id="postEyebrow">ПОЧТА</p><h2 id="postTitle">Смена на почте</h2></div>
+        <div class="post-status"><span id="postTimer">01:30</span><span id="postCount"></span></div>
+        <button id="postExit" class="xbtn" type="button">✕</button>
+      </header>
+      <div class="post-body">
+        <canvas id="postGame" width="360" height="220" aria-label="Мини-игра почты"></canvas>
+        <aside class="post-side">
+          <h3 id="postStage"></h3>
+          <p id="postHint"></p>
+          <div class="post-payline"><span id="postPay"></span><span id="postErrors"></span></div>
+        </aside>
+      </div>
+      <footer class="post-foot"><span id="postMsg"></span><button class="btn small ghost" type="button" id="postDone" hidden>Забрать</button></footer>
+    </section>
+  </div>
+
+  <!-- ШАХТА -->
+  <div id="mineScreen" class="overlay mine-overlay" hidden>
+    <section class="mine-card">
+      <header class="mine-head">
+        <div><p class="eyebrow" id="mineEyebrow">ШАХТА</p><h2 id="mineTitle">Руда</h2></div>
+        <div class="mine-status"><span id="mineTimer">01:30</span><span id="mineStamina">⛏ 18</span></div>
+        <button id="mineExit" class="xbtn" type="button">✕</button>
+      </header>
+      <div class="mine-body">
+        <div class="mine-wall" id="mineWall"></div>
+        <aside class="mine-side" id="mineSide"></aside>
+      </div>
+      <footer class="mine-foot"><span id="mineHint"></span><span id="minePay"></span></footer>
+    </section>
+  </div>
+
+  <!-- ЗАГРУЗОЧНЫЙ ЭКРАН РАБОТЫ -->
+  <div id="jobScreen" class="job-intro" hidden>
+    <canvas id="jobCanvas" width="384" height="240" aria-hidden="true"></canvas>
+    <div class="job-shade" aria-hidden="true"></div>
+    <button class="job-skip" type="button" id="jobSkip">Пропустить</button>
+    <div class="job-card">
+      <p class="job-kicker" id="jobKicker">РАБОТА</p>
+      <h2 id="jobTitle">Смена</h2>
+      <p class="job-sub" id="jobSub"></p>
+      <div class="job-bar"><i id="jobBar"></i></div>
+      <p class="job-loading" id="jobLoading">Загрузка…</p>
+    </div>
+  </div>
+
+  <!-- СОН -->
+  <div id="sleepScreen" class="sleep-screen" hidden>
+    <canvas id="sleepCanvas" width="384" height="240" aria-hidden="true"></canvas>
+    <div class="sleep-shade" aria-hidden="true"></div>
+    <button class="sleep-skip" type="button" id="sleepSkip">Пропустить</button>
+    <p class="sleep-caption" id="sleepCaption" aria-live="polite"></p>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="fade" class="fade"></div>
+</div>
+
+<script src="js/audio.js"></script>
+<script src="js/art.js"></script>
+<script src="js/ufa-data.js"></script>
+<script src="js/ufa-i18n.js"></script>
+<script src="js/intro.js"></script>
+<script src="js/makeup.js"></script>
+<script src="js/sidejob.js"></script>
+<script src="js/sleep.js"></script>
+<script src="js/traffic.js"></script>
+<script src="js/police.js"></script>
+<script src="js/store.js"></script>
+<script src="js/mine.js"></script>
+<script src="js/bakery.js"></script>
+<script src="js/post.js"></script>
+<script src="js/robbery.js"></script>
+<script src="js/beach.js"></script>
+<script src="js/prison.js"></script>
+<script src="js/justice.js"></script>
+<script src="js/finale.js"></script>
+<script src="js/slots.js"></script>
+<script src="js/resist.js"></script>
+<script src="js/ring.js"></script>
+<script src="js/console.js"></script>
+<script src="js/online.js"></script>
+<script src="js/jobintro.js"></script>
+<script src="js/ufa-game.js"></script>
+</body>
+</html>

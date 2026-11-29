@@ -1,0 +1,251 @@
+/* =========================================================
+   ОНЛАЙН-КООП — комнаты через WebSocket, серверная игра
+   ========================================================= */
+(function () {
+  'use strict';
+
+  const screen = document.getElementById('onlineScreen');
+  const statusEl = document.getElementById('onlineStatus');
+  const nameEl = document.getElementById('onlineName');
+  const codeEl = document.getElementById('onlineCode');
+  const createBtn = document.getElementById('onlineCreate');
+  const joinBtn = document.getElementById('onlineJoin');
+  const roomEl = document.getElementById('onlineRoom');
+  const roomCodeEl = document.getElementById('onlineRoomCode');
+  const copyBtn = document.getElementById('onlineCopy');
+  const startBtn = document.getElementById('onlineStart');
+  const inviteBtn = document.getElementById('onlineInvite');
+  const hintEl = document.getElementById('onlineHint');
+  const lobbyEl = document.getElementById('onlineLobby');
+  const gameWrap = document.getElementById('onlineGameWrap');
+  const cv = document.getElementById('onlineCanvas');
+  const c = cv.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  const roleEl = document.getElementById('onlineRole');
+  const scoreEl = document.getElementById('onlineScore');
+  const timeEl = document.getElementById('onlineTime');
+  const overEl = document.getElementById('onlineGameOver');
+  const finalEl = document.getElementById('onlineFinal');
+  const restartBtn = document.getElementById('onlineRestart');
+  const leaveBtn = document.getElementById('onlineLeave');
+  const closeBtn = document.getElementById('onlineClose');
+  const serverEl = document.getElementById('onlineServer');
+
+  const ALICE = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', glasses: 'white', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'none', pants: '#2f3d4d', pin: 'heart', noStar: true };
+  const ROBERT = { skin: '#e3b48d', hair: '#3b2a20', coat: '#c8443b', scarf: '#a83232', hatType: 'none', pants: '#315f8f', noStar: true };
+
+  let active = false, ws = null, role = null, room = null, state = null, started = false;
+  let raf = 0, keys = {}, peerReady = false, closeCb = null;
+
+  const base = () => location.protocol === 'file:' ? 'http://localhost:8790' : location.origin;
+  const wsUrl = () => base().replace(/^http/, 'ws') + '/ws';
+
+  function setStatus(text, bad) {
+    statusEl.textContent = text;
+    statusEl.classList.toggle('bad', !!bad);
+  }
+  function open(onClose) {
+    active = true;
+    closeCb = onClose || null;
+    screen.hidden = false;
+    serverEl.textContent = base();
+    setStatus('Подключение…');
+    lobbyEl.hidden = false; gameWrap.hidden = true; overEl.hidden = true;
+    roomEl.hidden = true; startBtn.hidden = true; inviteBtn.hidden = true;
+    connect();
+  }
+  function connect() {
+    if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+    try { ws = new WebSocket(wsUrl()); } catch (e) { setStatus('Сервер недоступен. Запусти npm start.', true); return; }
+    ws.onopen = () => {
+      setStatus('Онлайн');
+      createBtn.disabled = false; joinBtn.disabled = false;
+    };
+    ws.onclose = () => {
+      setStatus('Соединение закрыто. Перезапусти сервер.', true);
+      started = false; state = null; role = null; room = null;
+    };
+    ws.onerror = () => setStatus('Сервер недоступен. Запусти npm start.', true);
+    ws.onmessage = e => {
+      let m; try { m = JSON.parse(e.data); } catch (err) { return; }
+      if (m.type === 'hello') { setStatus('Онлайн'); return; }
+      if (m.type === 'created' || m.type === 'joined') {
+        room = m.room; role = m.role; peerReady = false;
+        roomEl.hidden = false; roomCodeEl.textContent = room;
+        inviteBtn.hidden = false;
+        startBtn.hidden = role !== 'p1';
+        setStatus(role === 'p1' ? 'Комната создана. Ждём второго игрока.' : 'Ты в комнате. Ждём старта.');
+        return;
+      }
+      if (m.type === 'ready') {
+        peerReady = true;
+        setStatus('Второй игрок подключился. Можно начинать.');
+        return;
+      }
+      if (m.type === 'started') {
+        started = true; state = m.state; keys = {};
+        lobbyEl.hidden = true; gameWrap.hidden = false; overEl.hidden = true;
+        roleEl.textContent = role === 'p1' ? 'Ты — Элис (A/D/W)' : 'Ты — Роберт (A/D/W)';
+        setStatus('Игра идёт');
+        if (!raf) raf = requestAnimationFrame(renderLoop);
+        return;
+      }
+      if (m.type === 'snap') {
+        state = m.state;
+        if (!started) {
+          started = true; lobbyEl.hidden = true; gameWrap.hidden = false; overEl.hidden = true;
+          roleEl.textContent = role === 'p1' ? 'Ты — Элис (A/D/W)' : 'Ты — Роберт (A/D/W)';
+          if (!raf) raf = requestAnimationFrame(renderLoop);
+        }
+        return;
+      }
+      if (m.type === 'gameover') {
+        started = false; state = null;
+        overEl.hidden = false; finalEl.textContent = 'Счёт: ' + m.score;
+        restartBtn.hidden = role !== 'p1';
+        setStatus('Игра окончена');
+        return;
+      }
+      if (m.type === 'stopped' || m.type === 'peer_left') {
+        started = false; state = null;
+        gameWrap.hidden = true; lobbyEl.hidden = false; overEl.hidden = true;
+        startBtn.hidden = role !== 'p1';
+        setStatus(m.type === 'peer_left' ? 'Напарник вышел.' : 'Игра остановлена.', true);
+        return;
+      }
+      if (m.type === 'error') {
+        const text = m.error === 'room_not_found' ? 'Комната не найдена.' : m.error === 'room_full' ? 'Комната заполнена.' : 'Ошибка сервера.';
+        setStatus(text, true);
+      }
+    };
+  }
+  function close(silent) {
+    active = false;
+    if (ws) { try { ws.send(JSON.stringify({ type: 'leave' })); ws.close(); } catch (e) {} }
+    ws = null; started = false; state = null; role = null; room = null;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    screen.hidden = true;
+    const f = closeCb; closeCb = null;
+    if (f) f();
+    if (!silent) setStatus('Оффлайн');
+  }
+  function abort() { close(true); }
+
+  function createRoom() {
+    if (!ws || ws.readyState !== 1) return setStatus('Нет соединения с сервером.', true);
+    ws.send(JSON.stringify({ type: 'create', name: nameEl.value || 'Элис' }));
+  }
+  function joinRoom() {
+    const code = (codeEl.value || '').trim().toUpperCase();
+    if (code.length !== 4) return setStatus('Введи 4-значный код комнаты.', true);
+    if (!ws || ws.readyState !== 1) return setStatus('Нет соединения с сервером.', true);
+    ws.send(JSON.stringify({ type: 'join', room: code, name: nameEl.value || 'Роберт' }));
+  }
+  async function invite() {
+    if (!room) return;
+    setStatus('Отправляю приглашение…');
+    try {
+      const res = await fetch(base() + '/api/invite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: 'maksyutoff90@gmail.com',
+          subject: 'Alice in Ufa — онлайн-кооп, комната ' + room,
+          text: 'Привет!\n\nПриглашаю тебя в онлайн-кооператив Alice in Ufa.\nКомната: ' + room + '\nОткрой игру на сервере ' + base() + ' и введи код комнаты.\n\n— Элис'
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) setStatus('Письмо отправлено на maksyutoff90@gmail.com');
+      else if (data.error === 'smtp_not_configured') setStatus('SMTP не настроен на сервере. Добавь SMTP_HOST/USER/PASS в .env.', true);
+      else setStatus('Не удалось отправить письмо: ' + (data.error || res.status), true);
+    } catch (e) {
+      setStatus('Сервер недоступен для отправки письма.', true);
+    }
+  }
+
+  function sendMove() {
+    if (!ws || ws.readyState !== 1 || !started) return;
+    ws.send(JSON.stringify({ type: 'move', left: !!keys.KeyA, right: !!keys.KeyD }));
+  }
+  function keyDown(e) {
+    if (!active || !started) return;
+    if (['KeyA', 'KeyD', 'KeyW', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp'].includes(e.code)) e.preventDefault();
+    if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.KeyA = true;
+    if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.KeyD = true;
+    if ((e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'Space') && !e.repeat) {
+      if (ws && ws.readyState === 1 && started) ws.send(JSON.stringify({ type: 'jump' }));
+    }
+    sendMove();
+  }
+  function keyUp(e) {
+    if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.KeyA = false;
+    if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.KeyD = false;
+    sendMove();
+  }
+
+  function renderLoop() {
+    raf = 0;
+    if (!active) return;
+    if (state) draw(state);
+    if (started) raf = requestAnimationFrame(renderLoop);
+  }
+  function draw(st) {
+    c.fillStyle = '#7fc6d4'; c.fillRect(0, 0, 480, 270);
+    c.fillStyle = '#5b8f4a'; c.fillRect(0, 190, 480, 80);
+    c.fillStyle = '#7ab86a'; c.fillRect(0, 190, 480, 5);
+    c.fillStyle = '#4a753c'; c.fillRect(0, 238, 480, 32);
+    for (let i = 0; i < 10; i++) { c.fillStyle = '#8ac47a'; c.fillRect(i * 52, 212, 22, 3); }
+    for (const it of st.items || []) {
+      if (it.kind === 'coin') {
+        c.fillStyle = '#ffd98a'; c.beginPath(); c.arc(it.x, it.y, 7, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#e8b45a'; c.beginPath(); c.arc(it.x, it.y, 5, 0, Math.PI * 2); c.fill();
+      } else if (it.kind === 'heart') {
+        c.fillStyle = '#ff6a8a'; heart(it.x, it.y, 1.3);
+      } else {
+        c.fillStyle = '#1b2026'; c.beginPath(); c.arc(it.x, it.y, 7, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#8a5a32'; c.fillRect(it.x - 1, it.y - 10, 2, 4);
+        c.fillStyle = '#ffb040'; c.fillRect(it.x + 1, it.y - 12, 3, 2);
+      }
+    }
+    if (window.GAME_ART) {
+      window.GAME_ART.drawPerson(c, st.p1.x, st.p1.y, ALICE, st.p1.dir, st.p1.frame, 1.25);
+      window.GAME_ART.drawPerson(c, st.p2.x, st.p2.y, ROBERT, st.p2.dir, st.p2.frame, 1.25);
+    }
+    c.fillStyle = 'rgba(8,14,21,.68)'; c.fillRect(8, 8, 150, 22); c.fillRect(330, 8, 142, 22);
+    c.font = '700 8px "Golos Text", sans-serif'; c.textAlign = 'left';
+    c.fillStyle = '#9fe0a8'; c.fillText('ЭЛИС ' + (role === 'p1' ? '· ТЫ' : ''), 14, 22);
+    c.fillStyle = '#ffd98a'; c.fillText('СЧЁТ ' + (st.score || 0), 168, 22);
+    c.fillStyle = '#cfe6ff'; c.fillText(Math.ceil(st.time || 0) + 's', 342, 22);
+    c.fillStyle = '#9fd0e8'; c.fillText('РОБЕРТ ' + (role === 'p2' ? '· ТЫ' : ''), 394, 22);
+    scoreEl.textContent = 'Счёт: ' + (st.score || 0);
+    timeEl.textContent = Math.ceil(st.time || 0) + 'с';
+  }
+  function heart(x, y, s) {
+    c.beginPath();
+    c.moveTo(x, y + 3 * s);
+    c.bezierCurveTo(x - 6 * s, y - 2 * s, x - 4 * s, y - 8 * s, x, y - 4 * s);
+    c.bezierCurveTo(x + 4 * s, y - 8 * s, x + 6 * s, y - 2 * s, x, y + 3 * s);
+    c.fill();
+  }
+
+  createBtn.addEventListener('click', createRoom);
+  joinBtn.addEventListener('click', joinRoom);
+  startBtn.addEventListener('click', () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'start' })); });
+  restartBtn.addEventListener('click', () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'restart' })); });
+  inviteBtn.addEventListener('click', invite);
+  copyBtn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(room || ''); setStatus('Код скопирован.'); } catch (e) { setStatus('Код: ' + room); }
+  });
+  leaveBtn.addEventListener('click', () => {
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'leave' }));
+    started = false; state = null; role = null; room = null;
+    roomEl.hidden = true; startBtn.hidden = true; inviteBtn.hidden = true;
+    lobbyEl.hidden = false; gameWrap.hidden = true; overEl.hidden = true;
+    setStatus('Ты вышел из комнаты.');
+  });
+  closeBtn.addEventListener('click', () => close(false));
+  window.addEventListener('keydown', keyDown);
+  window.addEventListener('keyup', keyUp);
+
+  window.GAME_ONLINE = { open, abort, get active() { return active; } };
+})();
