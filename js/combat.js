@@ -6,7 +6,7 @@
 
   const MAX = 100;
   let stamina = MAX;
-  let blockHeld = false, blocking = false, blockLock = 0;
+  let blockHeld = false, blocking = false, blockLock = 0, blockStartedAt = 0;
   let dodgeT = 0, dodgeCool = 0, iframes = 0, dvx = 0, dvy = 0;
   let combo = 0, comboT = 0, comboBest = 0;
   let guardPulse = 0, hurtPulse = 0, lastDodgeDir = 'down';
@@ -43,6 +43,7 @@
   }
 
   function setBlock(on) {
+    if (on && !blockHeld) blockStartedAt = performance.now();
     blockHeld = !!on;
     blocking = blockHeld && stamina > 0 && blockLock <= 0 && dodgeT <= 0;
   }
@@ -63,14 +64,20 @@
   }
 
   function absorb(amount, type) {
-    if (iframes > 0 || dodgeT > 0) return { amount: 0, dodged: true, blocked: false };
+    if (iframes > 0 || dodgeT > 0) return { amount: 0, dodged: true, blocked: false, parried: false };
     if ((blocking || blockHeld) && type === 'melee') {
+      const fresh = performance.now() - blockStartedAt < 240;
+      if (fresh && stamina > 12) {
+        stamina = Math.max(0, stamina - 10);
+        guardPulse = 0.5;
+        return { amount: 0, dodged: false, blocked: true, parried: true };
+      }
       stamina = Math.max(0, stamina - (11 + amount * 0.8));
       guardPulse = 0.35;
       if (stamina <= 0) { blocking = false; blockHeld = false; blockLock = 0.8; }
-      return { amount: Math.max(1, Math.round(amount * 0.25)), dodged: false, blocked: true };
+      return { amount: Math.max(1, Math.round(amount * 0.25)), dodged: false, blocked: true, parried: false };
     }
-    return { amount, dodged: false, blocked: false };
+    return { amount, dodged: false, blocked: false, parried: false };
   }
 
   function registerHit() {

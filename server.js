@@ -138,6 +138,9 @@ function code() {
   for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
   return rooms.has(s) ? code() : s;
 }
+function seatToken() {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+}
 function send(ws, obj) { try { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); } catch (e) {} }
 function broadcast(room, obj) { for (const p of room.players) send(p.ws, obj); }
 function newPlayer(x, y) { return { x, y, vy: 0, onGround: true, dir: 'right', frame: 0 }; }
@@ -201,10 +204,28 @@ function tick(room) {
   st.items = st.items.filter(it => !it.got && it.y < 236);
   broadcast(room, { type: 'snap', state: st });
 }
-function removePlayer(ws) {
+function removePlayer(ws, immediate) {
   for (const [code, room] of rooms) {
     const idx = room.players.findIndex(p => p.ws === ws);
     if (idx === -1) continue;
+    const player = room.players[idx];
+    if (room.kind === 'world' && !immediate) {
+      player.ws = null;
+      player.leftAt = Date.now();
+      broadcast(room, { type: 'peer_offline' });
+      const token = player.token;
+      setTimeout(() => {
+        const r = rooms.get(code);
+        if (!r) return;
+        const p = r.players.find(x => x.token === token);
+        if (p && !p.ws) {
+          r.players = r.players.filter(x => x !== p);
+          if (r.players.length === 0) { rooms.delete(code); }
+          else broadcast(r, { type: 'peer_left' });
+        }
+      }, 45000).unref();
+      return;
+    }
     room.players.splice(idx, 1);
     if (room.players.length === 0) {
       clearInterval(room.tick); rooms.delete(code);
@@ -224,25 +245,56 @@ wss.on('connection', ws => {
     let m; try { m = JSON.parse(raw.toString()); } catch (e) { return; }
     if (!m || typeof m.type !== 'string') return;
     if (m.type === 'create') {
-      removePlayer(ws);
+      removePlayer(ws, true);
       const room = makeRoom(m.mode);
-      room.players.push({ ws, role: 'p1', name: String(m.name || 'Элис').slice(0, 20) });
+      const player = { ws, role: 'p1', name: String(m.name || 'Элис').slice(0, 20), token: seatToken() };
+      room.players.push(player);
       rooms.set(room.code, room);
-      send(ws, { type: 'created', room: room.code, role: 'p1', mode: room.kind });
+      send(ws, { type: 'created', room: room.code, role: 'p1', mode: room.kind, token: player.token });
       return;
     }
     if (m.type === 'join') {
       const room = rooms.get(String(m.room || '').toUpperCase());
       if (!room) return send(ws, { type: 'error', error: 'room_not_found' });
       if (room.players.length >= 2) return send(ws, { type: 'error', error: 'room_full' });
-      removePlayer(ws);
-      room.players.push({ ws, role: 'p2', name: String(m.name || 'Роберт').slice(0, 20) });
-      send(ws, { type: 'joined', room: room.code, role: 'p2', mode: room.kind });
+      removePlayer(ws, true);
+      const player = { ws, role: 'p2', name: String(m.name || 'Роберт').slice(0, 20), token: seatToken() };
+      room.players.push(player);
+      send(ws, { type: 'joined', room: room.code, role: 'p2', mode: room.kind, token: player.token });
       broadcast(room, { type: 'ready' });
       // отдаём новому игроку уже известное состояние мира
       if (room.kind === 'world' && room.world && room.world.p1) {
         send(ws, { type: 'world_state', role: 'p1', state: room.world.p1 });
       }
+      return;
+    }
+    if (m.type === 'rejoin') {
+      const room = rooms.get(String(m.room || '').toUpperCase());
+      if (!room) return send(ws, { type: 'error', error: 'room_not_found' });
+      const player = room.players.find(p => p.token === String(m.token || ''));
+      if (!player) return send(ws, { type: 'error', error: 'seat_not_found' });
+      if (player.ws) return send(ws, { type: 'error', error: 'seat_taken' });
+      removePlayer(ws, true);
+      player.ws = ws;
+      player.leftAt = 0;
+      send(ws, { type: 'rejoined', room: room.code, role: player.role, mode: room.kind, token: player.token });
+      broadcast(room, { type: 'ready' });
+      if (room.kind === 'world') {
+        for (const p of room.players) {
+          if (p !== player && p.ws && room.world && room.world[p.role]) {
+            send(ws, { type: 'world_state', role: p.role, state: room.world[p.role] });
+          }
+        }
+      }
+      return;
+    }
+    if (m.type === 'list_rooms') {
+      const list = [];
+      for (const r of rooms.values()) {
+        if (r.players.length >= 2) continue;
+        list.push({ code: r.code, mode: r.kind, players: r.players.length, host: r.players[0] ? r.players[0].name : '' });
+      }
+      send(ws, { type: 'rooms', rooms: list.slice(0, 20) });
       return;
     }
     // room actions
@@ -261,7 +313,12 @@ wss.on('connection', ws => {
           loc: String(st.loc || 'street').slice(0, 24),
           dir: ['up', 'down', 'left', 'right'].indexOf(st.dir) !== -1 ? st.dir : 'down',
           frame: st.frame ? 1 : 0,
-          moving: !!st.moving
+          moving: !!st.moving,
+          day: Math.max(1, Math.min(9999, Number(st.day) || 1)),
+          time: Math.max(0, Math.min(1439, Number(st.time) || 0)),
+          weather: ['clear', 'rain', 'snow'].indexOf(st.weather) !== -1 ? st.weather : 'clear',
+          money: Math.max(0, Math.min(999999, Math.round(Number(st.money) || 0))),
+          story: Math.max(0, Math.min(5, Number(st.story) || 0))
         };
         room.world[player.role] = clean;
         for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_state', role: player.role, state: clean });

@@ -78,6 +78,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     if (/^[A-Z2-9]{4}$/.test(worldCode)) break;
   }
   if (!/^[A-Z2-9]{4}$/.test(worldCode)) throw new Error('world room not created: ' + worldCode);
+  await d.evaluate(() => document.getElementById('onlineRefresh').click());
+  await sleep(400);
+  const roomList = await d.evaluate(() => [...document.querySelectorAll('.room-row b')].map(b => b.textContent));
+  if (!roomList.includes(worldCode)) throw new Error('room list does not show ' + worldCode + ': ' + roomList.join(','));
   await d.evaluate(code => { document.getElementById('onlineCode').value = code; document.getElementById('onlineJoin').click(); }, worldCode);
   await sleep(1000);
   const worldReady = await c.evaluate(() => ({
@@ -98,6 +102,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await c.evaluate(() => __UFA.changeLocation('street', [50, 50]));
   await d.evaluate(() => __UFA.changeLocation('street', [52, 52]));
   await sleep(500);
+  await c.evaluate(() => { __UFA.state.time = 720; __UFA.state.weather = 'rain'; });
+  await sleep(2200);
+  const clockSync = await d.evaluate(() => ({ time: Math.round(__UFA.state.time), weather: __UFA.state.weather }));
+  if (Math.abs(clockSync.time - 720) > 8) throw new Error('time was not synced: ' + clockSync.time);
+  if (clockSync.weather !== 'rain') throw new Error('weather was not synced: ' + clockSync.weather);
   await c.evaluate(() => __UFA.setPos(800, 800));
   await sleep(900);
   const peerSeen = await d.evaluate(() => {
@@ -112,7 +121,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   if (peerEmote !== 'wave') throw new Error('peer emote was not received: ' + peerEmote);
   await c.screenshot({ path: path.join(__dirname, 'coop-world-a.png') });
   await d.screenshot({ path: path.join(__dirname, 'coop-world-b.png') });
+  // переподключение гостя
+  await d.evaluate(() => window.GAME_ONLINE.abort());
+  await sleep(700);
+  await d.evaluate(() => window.GAME_ONLINE.open());
+  await sleep(700);
+  const rejoinVisible = await d.evaluate(() => !document.getElementById('onlineRejoin').hidden);
+  if (!rejoinVisible) throw new Error('rejoin button is hidden');
+  await d.evaluate(() => document.getElementById('onlineRejoin').click());
+  await sleep(900);
+  const rejoined = await d.evaluate(() => ({ status: document.getElementById('onlineStatus').textContent, enter: !document.getElementById('onlineWorldEnter').hidden }));
+  await d.evaluate(() => document.getElementById('onlineWorldEnter').click());
+  await sleep(900);
+  const worldBack = await d.evaluate(() => ({ active: !!(window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active) }));
+  if (!worldBack.active) throw new Error('world co-op did not resume after rejoin');
 
-  console.log(JSON.stringify({ code, stateA, stateB, worldCode, worldReady, worldOnA, peerSeen, peerEmote, errors }, null, 2));
+  console.log(JSON.stringify({ code, stateA, stateB, worldCode, worldReady, worldOnA, peerSeen, peerEmote, clockSync, rejoinVisible, rejoined, worldBack, errors }, null, 2));
   await browser.close();
 })().catch(e => { console.error('COOP FAIL:', e.message); process.exit(1); });

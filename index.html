@@ -433,11 +433,16 @@
             <button type="button" class="online-mode-btn active" data-mode="game">Мини-игра</button>
             <button type="button" class="online-mode-btn" data-mode="world">Открытый мир</button>
           </div>
-          <label class="online-field"><span>Твоё имя</span><input id="onlineName" maxlength="16" value="Элис" autocomplete="off"></label>
+                    <div class="online-rooms">
+            <div class="online-rooms-head"><span>Открытые комнаты</span><button class="btn small ghost" type="button" id="onlineRefresh">Обновить</button></div>
+            <div class="online-rooms-list" id="onlineRooms"></div>
+          </div>
+<label class="online-field"><span>Твоё имя</span><input id="onlineName" maxlength="16" value="Элис" autocomplete="off"></label>
           <div class="online-row">
             <button class="btn primary small" type="button" id="onlineCreate">Создать комнату</button>
             <label class="online-field code"><span>Код комнаты</span><input id="onlineCode" maxlength="4" placeholder="ABCD" autocomplete="off"></label>
             <button class="btn ghost small" type="button" id="onlineJoin">Войти</button>
+            <button class="btn small ghost" type="button" id="onlineRejoin" hidden>Вернуться</button>
           </div>
           <div class="online-room" id="onlineRoom" hidden>
             <span>Комната:</span><strong id="onlineRoomCode">----</strong>

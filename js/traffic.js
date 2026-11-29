@@ -5,6 +5,7 @@
   'use strict';
 
   const TILE = 16;
+  const BUS_STOPS = [[12, 45], [44, 51], [100, 51]];
   const ROADS = (window.GAME_DATA && window.GAME_DATA.ROADS) || {
     v: [[8, 11], [32, 35], [56, 59], [80, 83], [104, 107]],
     h: [[8, 11], [30, 33], [52, 55], [74, 77]]
@@ -116,7 +117,7 @@
       t: 0.08 + rand() * 0.75,
       speed: type === 'bus' ? (26 + rand() * 10) : (44 + rand() * 28),
       type,
-      stopPause: 0, atStop: false,
+      stopPause: 0, atStop: false, lastStop: -1,
       color: type === 'bus' ? pick(['#e8c24a', '#d9a64f', '#e8e2d2']) : (colors ? pick(colors) : pick(CAR_COLORS)),
       angle: 0, x: 0, y: 0,
       waiting: false, checked: false,
@@ -166,6 +167,7 @@
   }
   function makeWalker() {
     const t = pick(walkableTiles);
+    const enemyType = rand() < 0.08 ? 'knife' : rand() < 0.06 ? 'heavy' : 'brawler';
     const w = {
       tx: t.x, ty: t.y, ntx: t.x, nty: t.y, t: 0,
       x: 0, y: 0, dir: 'down', dx: 0, dy: 0,
@@ -173,14 +175,20 @@
       anim: rand() * 3, frame: 0,
       idle: rand() < 0.18 ? 0.8 + rand() * 2 : 0,
       look: makeLook(),
+      enemyType,
+      dmg: enemyType === 'knife' ? 9 : enemyType === 'heavy' ? 13 : 6,
+      atkRate: enemyType === 'knife' ? 0.9 : enemyType === 'heavy' ? 1.5 : 1.2,
+      windupTime: enemyType === 'knife' ? 0.32 : enemyType === 'heavy' ? 0.6 : 0.42,
       nightOwl: rand() < 0.35,
       visible: true,
       line: 1 + Math.floor(rand() * 4),
-      hp: 2, money: 10 + Math.floor(rand() * 51),
+      hp: enemyType === 'heavy' ? 4 : 2, money: 10 + Math.floor(rand() * 51),
       down: 0, flee: 0, hitCool: 0, dead: false, blood: false,
       angry: false, attack: 0, atkCool: 0, windup: 0, kvx: 0, kvy: 0,
       robber: false, cower: false, hold: false
     };
+    if (enemyType === 'knife') w.look.item = 'knife';
+    if (enemyType === 'heavy') { w.look.build = 'stocky'; w.look.hairStyle = 'buzz'; }
     chooseWalk(w, false);
     w.x = (w.tx + 0.5) * TILE;
     w.y = (w.ty + 0.5) * TILE + 6;
@@ -270,6 +278,9 @@
     robber.robber = true;
     robber.hold = true;
     robber.hp = 2;
+    robber.enemyType = 'knife';
+    robber.dmg = 9;
+    robber.look.item = 'knife';
     robber.money = 60 + Math.floor(rand() * 90);
     robber.look = {
       skin: '#e3b48d', hair: '#1b1512', hairStyle: 'short',
@@ -369,9 +380,15 @@
         car.waiting = !axisGreen(car.edge.axis);
       }
       if (car.type === 'bus') {
-        const bd = Math.hypot(car.x - (12 * TILE + 8), car.y - (45 * TILE + 8));
-        if (!car.atStop && bd < 60) { car.atStop = true; car.stopPause = 2.4; }
-        if (bd > 130) car.atStop = false;
+        let nearAny = false;
+        for (let si = 0; si < BUS_STOPS.length; si++) {
+          const sx = BUS_STOPS[si][0] * TILE + 8, sy = BUS_STOPS[si][1] * TILE + 8;
+          if (Math.hypot(car.x - sx, car.y - sy) < 60) {
+            nearAny = true;
+            if (car.lastStop !== si) { car.lastStop = si; car.stopPause = 2.4; }
+          }
+        }
+        if (!nearAny) car.lastStop = -1;
         if (car.stopPause > 0) car.stopPause -= dt;
       }
       if (!car.waiting && !blocked && !(car.stopPause > 0)) {
@@ -453,15 +470,16 @@
           w.windup -= dt;
           w.frame = 0;
           if (w.windup <= 0 && d < 22) {
-            w.atkCool = 1.2;
+            w.atkCool = w.atkRate || 1.2;
             if (ctx.onWalkerHit) ctx.onWalkerHit(w);
           }
         } else if (d > 13) {
-          w.x += (dx / d) * 62 * dt;
-          w.y += (dy / d) * 62 * dt;
+          const sp = w.enemyType === 'knife' ? 76 : w.enemyType === 'heavy' ? 48 : 62;
+          w.x += (dx / d) * sp * dt;
+          w.y += (dy / d) * sp * dt;
         } else if (w.atkCool <= 0) {
-          w.windup = 0.42;
-          w.atkCool = 1.2;
+          w.windup = w.windupTime || 0.42;
+          w.atkCool = w.atkRate || 1.2;
           w.frame = 0;
         }
         w.anim += dt * 12;

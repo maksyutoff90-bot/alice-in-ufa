@@ -880,6 +880,12 @@
         R(c, 4, -16 + bob, 2, 1, '#b06a4a');
         R(c, 8, -16 + bob, 2, 3, 'rgba(180,220,240,.85)');
         break;
+      case 'knife':
+        R(c, 6, -13 + bob, 1, 7, '#c8d0d8');
+        R(c, 6, -13 + bob, 1, 1, '#eef4ff');
+        R(c, 5, -6 + bob, 3, 1, '#8a939c');
+        R(c, 6, -5 + bob, 1, 2, '#5e4128');
+        break;
       case 'shell':
         R(c, 6, -11 + bob, 4, 3, '#e8c9c1');
         P(c, 6, -10 + bob, '#c99a92');

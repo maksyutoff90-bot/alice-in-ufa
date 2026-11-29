@@ -17,6 +17,10 @@
   const inviteBtn = document.getElementById('onlineInvite');
   const worldEnterBtn = document.getElementById('onlineWorldEnter');
   const modeBtns = Array.from(document.querySelectorAll('.online-mode-btn'));
+  const roomsEl = document.getElementById('onlineRooms');
+  const refreshBtn = document.getElementById('onlineRefresh');
+  const rejoinBtn = document.getElementById('onlineRejoin');
+  const roomsHead = document.querySelector('.online-rooms-head span');
   const hintEl = document.getElementById('onlineHint');
   const lobbyEl = document.getElementById('onlineLobby');
   const gameWrap = document.getElementById('onlineGameWrap');
@@ -96,7 +100,14 @@
       worldReady: 'Партнёр в сети. Можно гулять по Уфе вместе.',
       worldWaiting: 'Открытый мир: ждём второго игрока.',
       worldHint: 'Открытый мир работает на локальном сервере (npm start).',
-      pagesBlocked: 'На GitHub Pages сервера нет. Запусти игру через npm start — онлайн заработает.'
+      pagesBlocked: 'На GitHub Pages сервера нет. Запусти игру через npm start — онлайн заработает.',
+      rooms: 'Открытые комнаты',
+      refresh: 'Обновить',
+      noRooms: 'Пока нет открытых комнат.',
+      joinRoom: 'Войти',
+      rejoin: 'Вернуться · {code}',
+      reconnected: 'Снова в комнате. Ждём партнёра.',
+      rejoinFail: 'Комната уже закрыта.'
     },
     en: {
       connecting: 'Connecting…',
@@ -157,7 +168,14 @@
       worldReady: 'Partner is online. Explore Ufa together.',
       worldWaiting: 'Open world: waiting for the second player.',
       worldHint: 'Open world runs on the local server (npm start).',
-      pagesBlocked: 'There is no server on GitHub Pages. Run the game with npm start to play online.'
+      pagesBlocked: 'There is no server on GitHub Pages. Run the game with npm start to play online.',
+      rooms: 'Open rooms',
+      refresh: 'Refresh',
+      noRooms: 'No open rooms yet.',
+      joinRoom: 'Join',
+      rejoin: 'Return · {code}',
+      reconnected: 'Back in the room. Waiting for your partner.',
+      rejoinFail: 'This room is already closed.'
     }
   };
   const L = () => STR[window.UFA_I18N && window.UFA_I18N.lang === 'en' ? 'en' : 'ru'];
@@ -165,6 +183,9 @@
   let active = false, ws = null, role = null, room = null, state = null, started = false;
   let raf = 0, keys = {}, peerReady = false, closeCb = null;
   let lobbyMode = 'game', roomMode = 'game', worldActive = false;
+  let recent = null, pendingRejoin = false;
+  const RECENT_KEY = 'alice-ufa-recent-room';
+  try { recent = JSON.parse(localStorage.getItem(RECENT_KEY) || 'null'); } catch (e) { recent = null; }
 
   const base = () => location.protocol === 'file:' ? 'http://localhost:8790' : location.origin;
   const wsUrl = () => base().replace(/^http/, 'ws') + '/ws';
@@ -173,6 +194,45 @@
   function setStatus(text, bad) {
     statusEl.textContent = text;
     statusEl.classList.toggle('bad', !!bad);
+  }
+  function requestRooms() {
+    if (ws && ws.readyState === 1) {
+      try { ws.send(JSON.stringify({ type: 'list_rooms' })); } catch (e) { /* ignore */ }
+    }
+  }
+  function saveRecent(data) {
+    recent = data;
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
+    if (rejoinBtn) {
+      rejoinBtn.hidden = !data || staticHost();
+      if (data) rejoinBtn.textContent = L().rejoin.replace('{code}', data.code);
+    }
+  }
+  function renderRooms(list) {
+    if (!roomsEl) return;
+    roomsEl.innerHTML = '';
+    if (!list || !list.length) {
+      const p = document.createElement('div');
+      p.className = 'room-empty';
+      p.textContent = L().noRooms;
+      roomsEl.appendChild(p);
+      return;
+    }
+    for (const r of list) {
+      const row = document.createElement('div');
+      row.className = 'room-row';
+      const info = document.createElement('span');
+      info.innerHTML = '<b>' + r.code + '</b> · ' + (r.mode === 'world' ? L().modeWorld : L().modeGame) + ' · ' + r.players + '/2';
+      const j = document.createElement('button');
+      j.type = 'button';
+      j.textContent = L().joinRoom;
+      j.addEventListener('click', () => {
+        codeEl.value = r.code;
+        joinRoom();
+      });
+      row.appendChild(info); row.appendChild(j);
+      roomsEl.appendChild(row);
+    }
   }
   function roleLine() {
     return role === 'p1' ? L().youAlice : L().youRobert;
@@ -200,6 +260,9 @@
     restartBtn.textContent = L().restart;
     for (const b of modeBtns) b.textContent = b.dataset.mode === 'world' ? L().modeWorld : L().modeGame;
     if (worldEnterBtn) worldEnterBtn.textContent = L().enterWorld;
+    if (roomsHead) roomsHead.textContent = L().rooms;
+    if (refreshBtn) refreshBtn.textContent = L().refresh;
+    if (rejoinBtn && recent && recent.code) rejoinBtn.textContent = L().rejoin.replace('{code}', recent.code);
     if (!nameEl.value || nameEl.value === 'Элис' || nameEl.value === 'Alice') nameEl.value = L().nameAlice;
   }
   function open(onClose) {
@@ -210,6 +273,11 @@
     lobbyMode = 'game'; roomMode = 'game'; worldActive = false;
     setMode('game');
     if (worldEnterBtn) worldEnterBtn.hidden = true;
+    pendingRejoin = false;
+    if (rejoinBtn) {
+      rejoinBtn.hidden = !(recent && recent.code) || staticHost();
+      if (recent && recent.code) rejoinBtn.textContent = L().rejoin.replace('{code}', recent.code);
+    }
     serverEl.textContent = base();
     setStatus(L().connecting);
     lobbyEl.hidden = false; gameWrap.hidden = true; overEl.hidden = true;
@@ -236,6 +304,11 @@
     ws.onopen = () => {
       setStatus(L().online);
       createBtn.disabled = false; joinBtn.disabled = false;
+      requestRooms();
+      if (pendingRejoin && recent) {
+        pendingRejoin = false;
+        try { ws.send(JSON.stringify({ type: 'rejoin', room: recent.code, token: recent.token })); } catch (e) { /* ignore */ }
+      }
     };
     ws.onclose = () => {
       setStatus(L().closed, true);
@@ -246,9 +319,22 @@
     ws.onmessage = e => {
       let m; try { m = JSON.parse(e.data); } catch (err) { return; }
       if (m.type === 'hello') { setStatus(L().online); return; }
+      if (m.type === 'rooms') { renderRooms(m.rooms); return; }
+      if (m.type === 'rejoined') {
+        room = m.room; role = m.role; peerReady = false;
+        roomMode = m.mode === 'world' ? 'world' : 'game';
+        saveRecent({ code: room, token: m.token, role: role, mode: roomMode });
+        roomEl.hidden = false; roomCodeEl.textContent = room;
+        inviteBtn.hidden = false;
+        startBtn.hidden = roomMode === 'world' ? true : role !== 'p1';
+        if (worldEnterBtn) worldEnterBtn.hidden = true;
+        setStatus(L().reconnected);
+        return;
+      }
       if (m.type === 'created' || m.type === 'joined') {
         room = m.room; role = m.role; peerReady = false;
         roomMode = m.mode === 'world' ? 'world' : 'game';
+        saveRecent({ code: room, token: m.token, role: role, mode: roomMode });
         roomEl.hidden = false; roomCodeEl.textContent = room;
         inviteBtn.hidden = false;
         startBtn.hidden = roomMode === 'world' ? true : role !== 'p1';
@@ -307,7 +393,12 @@
         return;
       }
       if (m.type === 'error') {
-        const text = m.error === 'room_not_found' ? L().notFound : m.error === 'room_full' ? L().full : L().serverErr;
+        if (m.error === 'seat_not_found' || m.error === 'room_not_found') {
+          if (recent) saveRecent(null);
+          setStatus(L().rejoinFail, true);
+          return;
+        }
+        const text = m.error === 'room_full' ? L().full : m.error === 'seat_taken' ? L().rejoinFail : L().serverErr;
         setStatus(text, true);
       }
     };
@@ -429,6 +520,16 @@
       if (window.GAME_AUDIO) window.GAME_AUDIO.sfx('select');
     });
   }
+  if (refreshBtn) refreshBtn.addEventListener('click', requestRooms);
+  if (rejoinBtn) rejoinBtn.addEventListener('click', () => {
+    if (!recent) return;
+    if (ws && ws.readyState === 1) {
+      try { ws.send(JSON.stringify({ type: 'rejoin', room: recent.code, token: recent.token })); } catch (e) { /* ignore */ }
+    } else {
+      pendingRejoin = true;
+      connect();
+    }
+  });
   if (worldEnterBtn) worldEnterBtn.addEventListener('click', () => {
     if (!ws || ws.readyState !== 1 || roomMode !== 'world' || !room) return;
     worldActive = true;

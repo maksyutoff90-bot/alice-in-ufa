@@ -72,6 +72,11 @@
     peer.dir = s.dir || 'down';
     peer.frame = s.frame ? 1 : 0;
     peer.moving = !!s.moving;
+    peer.day = s.day;
+    peer.time = s.time;
+    peer.weather = s.weather;
+    peer.money = s.money;
+    peer.story = s.story;
     peer.updated = Date.now();
     // мягкая интерполяция между пакетами
     peer.x += (peer.tx - peer.x) * 0.45;

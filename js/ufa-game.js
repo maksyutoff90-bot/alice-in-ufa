@@ -114,6 +114,7 @@
   let patrons = [];
   let chaseThemeOn = false;
   let radioStation = 0;
+  let peerClockAt = 0;
   const RADIO_STATIONS = [null, 'street', 'cafe', 'bar', 'club'];
   let merchShift = null;
   let postShift = null;
@@ -857,6 +858,8 @@
   /* ------------------------------ автобус и метро ------------------------------ */
   const TRANSIT_POINTS = [
     { id: 'busstop', mode: 'bus', x: 12, y: 45, name: 'Остановка', nameEn: 'Bus stop' },
+    { id: 'busstop2', mode: 'bus', x: 44, y: 51, name: 'Остановка «Советская»', nameEn: 'Sovetskaya stop' },
+    { id: 'busstop3', mode: 'bus', x: 100, y: 51, name: 'Остановка «Октябрь»', nameEn: 'Oktyabr stop' },
     { id: 'metro', mode: 'metro', x: 54, y: 29, name: 'Метро «Центр»', nameEn: 'Centre Metro' }
   ];
   const BUS_DESTS = [
@@ -875,6 +878,14 @@
     for (const tp of TRANSIT_POINTS) {
       const d = Math.hypot(player.x - (tp.x * TILE + 8), player.y - (tp.y * TILE + 14));
       if (d < 34) return tp;
+    }
+    return null;
+  }
+  function stoppedBusNear() {
+    if (!window.GAME_TRAFFIC) return null;
+    for (const cc of window.GAME_TRAFFIC.cars) {
+      if (cc.type !== 'bus' || !(cc.stopPause > 0)) continue;
+      if (Math.hypot(player.x - cc.x, player.y - cc.y) < 38) return cc;
     }
     return null;
   }
@@ -972,6 +983,26 @@
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
     }
+  }
+
+  function syncPeerClock() {
+    if (!WORLD || !WORLD.active || WORLD.role !== 'p2') return;
+    const p = WORLD.peer;
+    if (!p || p.time == null) return;
+    const now = performance.now();
+    if (now - peerClockAt < 1300) return;
+    peerClockAt = now;
+    let changed = false;
+    if (p.weather && p.weather !== state.weather) {
+      state.weather = p.weather;
+      changed = true;
+      if (state.loc === 'street') resetWeather();
+    }
+    if (Math.abs((state.time || 0) - p.time) > 2) {
+      state.time = p.time;
+      changed = true;
+    }
+    if (changed) updateHUD();
   }
 
   function resetWeather() {
@@ -1728,28 +1759,29 @@
       const h = state.time / 60;
       let pick;
       if (h < 7 || h >= 23) pick = 'sleep';
-      else if (h < 10) pick = Math.random() < 0.6 ? 'cook' : 'eat';
-      else if (h < 18) pick = Math.random() < 0.65 ? 'tv' : 'wander';
+      else if (h < 10) pick = Math.random() < 0.65 ? 'cook' : 'eat';
+      else if (h < 18) pick = Math.random() < 0.5 ? 'cook' : 'tv';
       else if (h < 22) pick = Math.random() < 0.6 ? 'tv' : 'eat';
-      else pick = Math.random() < 0.5 ? 'eat' : 'wander';
+      else pick = Math.random() < 0.6 ? 'tv' : 'eat';
       const actions = {
-        sleep: { x: 18, y: 10.7, bubble: '💤', min: 12, max: 24, face: 'up' },
-        cook: { x: 16.5, y: 3.2, bubble: '🍳', min: 6, max: 11, face: 'up' },
-        eat: { x: 18.5, y: 6.2, bubble: '🍽', min: 5, max: 9, face: 'up' },
-        tv: { x: 6.2, y: 5.7, bubble: '🎮', min: 8, max: 16, face: 'up' },
+        sleep: { x: 18, y: 9.2, bubble: '💤', min: 18, max: 30, face: 'up', action: 'sleep' },
+        cook: { x: 16.5, y: 3.2, bubble: '🍳', min: 6, max: 11, face: 'up', action: 'cook' },
+        eat: { x: 17, y: 6.2, bubble: '🍽', min: 5, max: 9, face: 'up', action: 'eat' },
+        tv: { x: 5.5, y: 5.4, bubble: '🎮', min: 8, max: 16, face: 'up', action: 'tv' },
         wander: null
       };
       let a = actions[pick];
       if (pick === 'wander' || !a) {
         for (let i = 0; i < 30; i++) {
           const x = 1 + Math.floor(Math.random() * 20), y = 1 + Math.floor(Math.random() * 12);
-          if (tilePassable(x, y)) { a = { x: x + 0.5, y: y + 0.7, bubble: '', min: 3, max: 7, face: 'down' }; break; }
+          if (tilePassable(x, y)) { a = { x: x + 0.5, y: y + 0.7, bubble: '', min: 3, max: 7, face: 'down', action: 'wander' }; break; }
         }
-        if (!a) a = { x: 7.5, y: 7, bubble: '', min: 2, max: 4, face: 'down' };
+        if (!a) a = { x: 7.5, y: 7, bubble: '', min: 2, max: 4, face: 'down', action: 'wander' };
       }
       ai.target = { x: a.x, y: a.y };
-      ai.pending = { bubble: a.bubble, min: a.min, max: a.max, face: a.face };
+      ai.pending = { bubble: a.bubble, min: a.min, max: a.max, face: a.face, action: a.action };
       ai.bubble = '';
+      ai.action = '';
       ai.moving = true;
     }
     if (ai.target) {
@@ -1767,6 +1799,7 @@
         if (ai.pending) {
           ai.bubble = ai.pending.bubble;
           ai.faceDir = ai.pending.face;
+          ai.action = ai.pending.action || '';
           ai.timer = ai.pending.min + Math.random() * (ai.pending.max - ai.pending.min);
           ai.pending = null;
         } else ai.timer = 2 + Math.random() * 4;
@@ -1831,7 +1864,8 @@
     if (COMBAT) COMBAT.update(dt);
     if (WORLD && WORLD.active) {
       WORLD.tick(dt);
-      WORLD.update({ x: player.x, y: player.y, loc: state.loc, dir: player.dir, frame: player.frame, moving: player.moving });
+      WORLD.update({ x: player.x, y: player.y, loc: state.loc, dir: player.dir, frame: player.frame, moving: player.moving, day: state.day, time: state.time, weather: state.weather, money: state.money, story: state.storyStep });
+      syncPeerClock();
     }
     updateSms(dt);
     updateClubTips(dt);
@@ -1882,7 +1916,7 @@
         night: phaseOf() === 'night', wanted: state.wanted,
         crimeEnabled: state.wanted === 0,
         onCarHit: () => damagePlayer(12, 'car'),
-        onWalkerHit: () => damagePlayer(6, 'melee')
+        onWalkerHit: (w) => damagePlayer((w && w.dmg) || 6, 'melee', w)
       });
       const cr = window.GAME_TRAFFIC.crime;
       if (cr && !cr.announced) {
@@ -2088,6 +2122,71 @@
     }
   }
 
+  function drawRobertSleeping(t) {
+    const bx = 16 * TILE, by = 8 * TILE;
+    const breath = Math.sin(t * 1.4) * 1;
+    R(ctx, bx + 18, by + 10 + breath, 40, 18, '#c8443b');
+    R(ctx, bx + 18, by + 10 + breath, 40, 2, '#e06a5a');
+    R(ctx, bx + 18, by + 26 + breath, 40, 2, '#8a2a2a');
+    R(ctx, bx + 6, by + 12, 15, 11, '#f4ead6');
+    R(ctx, bx + 6, by + 12, 15, 1, '#fff8ec');
+    ellipsePx(ctx, bx + 13, by + 17, 5, 5, '#e3b48d');
+    R(ctx, bx + 8, by + 12, 10, 3, '#3b2a20');
+    R(ctx, bx + 8, by + 14, 1, 3, '#3b2a20');
+    R(ctx, bx + 10, by + 17, 2, 1, '#3a2a20');
+    R(ctx, bx + 15, by + 17, 2, 1, '#3a2a20');
+    R(ctx, bx + 12, by + 20, 3, 1, '#8a5a4a');
+    ctx.font = '700 8px "Golos Text", sans-serif';
+    ctx.fillStyle = 'rgba(159,216,255,.8)';
+    const z = Math.sin(t * 2) * 1.5;
+    ctx.fillText('z', bx + 4, by - 2 + z);
+    ctx.font = '700 6px "Golos Text", sans-serif';
+    ctx.fillText('z', bx + 1, by + 4 - z * 0.5);
+  }
+  function drawRobertSeated(nx, ny, t, look) {
+    const skin = (look && look.skin) || '#e3b48d';
+    const coat = (look && look.coat) || '#c8443b';
+    const hair = (look && look.hair) || '#3b2a20';
+    const bob = Math.sin(t * 2.4) * 0.8;
+    ellipsePx(ctx, nx, ny + 2, 7, 3, 'rgba(0,0,0,.28)');
+    R(ctx, nx - 4, ny - 12, 3, 8, '#315f8f');
+    R(ctx, nx + 1, ny - 12, 3, 8, '#315f8f');
+    R(ctx, nx - 6, ny - 23 + bob, 12, 12, coat);
+    R(ctx, nx - 6, ny - 23 + bob, 12, 1, '#e06a5a');
+    ellipsePx(ctx, nx, ny - 27 + bob, 4, 4, skin);
+    R(ctx, nx - 4, ny - 31 + bob, 8, 2, hair);
+    R(ctx, nx - 5, ny - 29 + bob, 1, 3, hair);
+    R(ctx, nx + 4, ny - 29 + bob, 1, 3, hair);
+    R(ctx, nx - 2, ny - 28 + bob, 1, 1, '#2a201a');
+    R(ctx, nx + 2, ny - 28 + bob, 1, 1, '#2a201a');
+    R(ctx, nx - 4, ny - 18 + bob, 3, 4, skin);
+    R(ctx, nx + 2, ny - 18 + bob, 3, 4, skin);
+    R(ctx, nx - 3, ny - 16 + bob, 7, 2, '#2f3a52');
+    R(ctx, nx - 1, ny - 16 + bob, 2, 1, '#ffd98a');
+    ctx.globalAlpha = 0.12 + 0.05 * Math.sin(t * 5);
+    R(ctx, nx - 10, ny - 26 + bob, 20, 18, '#9fd8ff');
+    ctx.globalAlpha = 1;
+  }
+  function drawRobertCooking(nx, ny, t, look) {
+    ART.drawPerson(ctx, nx, ny, look, 'up', 0, 1, { expression: 'happy' });
+    const skin = (look && look.skin) || '#e3b48d';
+    const stir = Math.sin(t * 6) * 2.5;
+    ctx.strokeStyle = skin;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(nx + 4, ny - 14);
+    ctx.lineTo(nx + 7 + stir, ny - 26);
+    ctx.stroke();
+    R(ctx, nx + 3, ny - 30, 10, 4, '#3a3a42');
+    R(ctx, nx + 3, ny - 30, 10, 1, '#6a6a72');
+    R(ctx, nx + 12, ny - 28, 5, 1, '#4a4a52');
+    R(ctx, nx + 6 + stir, ny - 31, 2, 5, '#c8a060');
+    ctx.globalAlpha = 0.22 + 0.08 * Math.sin(t * 3);
+    ctx.fillStyle = '#e8f4f0';
+    ctx.beginPath(); ctx.ellipse(nx + 6, ny - 36 - (t % 1.4) * 5, 4, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
   function render(t) {
     if (!scene) return;
     ctx.clearRect(0, 0, W, H);
@@ -2174,13 +2273,17 @@
       list.push({ kind: 'peer', ref: WORLD.peer, base: WORLD.peer.y });
     }
     if (state.loc === 'street' && window.GAME_TRAFFIC) {
-      let busStopCar = null;
-      for (const cc of window.GAME_TRAFFIC.cars) {
-        if (cc.type === 'bus' && cc.stopPause > 0 &&
-            Math.hypot(cc.x - (12 * TILE + 8), cc.y - (45 * TILE + 8)) < 110) { busStopCar = cc; break; }
-      }
-      for (let i = 0; i < 2; i++) {
-        list.push({ kind: 'busPassenger', ref: { i, bus: busStopCar }, base: 46 * TILE });
+      for (const tp of TRANSIT_POINTS) {
+        if (tp.mode !== 'bus') continue;
+        const sx = tp.x * TILE + 8, sy = tp.y * TILE + 8;
+        let busStopCar = null;
+        for (const cc of window.GAME_TRAFFIC.cars) {
+          if (cc.type === 'bus' && cc.stopPause > 0 &&
+              Math.hypot(cc.x - sx, cc.y - sy) < 96) { busStopCar = cc; break; }
+        }
+        for (let i = 0; i < 2; i++) {
+          list.push({ kind: 'busPassenger', ref: { i, bus: busStopCar, stop: tp }, base: (tp.y + 1) * TILE });
+        }
       }
     }
     if (state.carActive) list.push({ kind: 'car', base: car.y });
@@ -2236,7 +2339,15 @@
             else if (robertAI.faceDir) dir = robertAI.faceDir;
           }
           const frame = isRob && robertAI && robertAI.moving ? Math.floor(t * 6) % 2 : 0;
-          ART.drawPerson(ctx, nx, ny + (isRob ? 0 : Math.sin(t * 1.5 + (n.idx || 0)) * 0.6), n.look, dir, frame, 1);
+          if (isRob && robertAI && robertAI.action === 'sleep' && !robertAI.moving) {
+            drawRobertSleeping(t);
+          } else if (isRob && robertAI && robertAI.action === 'tv' && !robertAI.moving) {
+            drawRobertSeated(nx, ny, t, n.look);
+          } else if (isRob && robertAI && robertAI.action === 'cook' && !robertAI.moving) {
+            drawRobertCooking(nx, ny, t, n.look);
+          } else {
+            ART.drawPerson(ctx, nx, ny + (isRob ? 0 : Math.sin(t * 1.5 + (n.idx || 0)) * 0.6), n.look, dir, frame, 1);
+          }
           if (isRob && robertAI && robertAI.bubble) {
             const bob = Math.sin(t * 3) * 1.5;
             ctx.fillStyle = 'rgba(8,14,21,.78)';
@@ -2342,8 +2453,8 @@
           { skin: '#e8bb91', hair: '#3b2a20', coat: '#5b6b4a', pants: '#33414f', hatType: 'none', noStar: true },
           { skin: '#dda87e', hair: '#241a18', coat: '#7a4a62', pants: '#2a3442', hatType: 'beanie', hat: '#e8b45a', noStar: true }
         ][ref.i % 2];
-        let bx = 12 * TILE + 8 - 16 + ref.i * 24;
-        const by = 45 * TILE + 24 + Math.sin(t * 2 + ref.i) * 0.8;
+        let bx = ref.stop.x * TILE + 8 - 16 + ref.i * 24;
+        const by = ref.stop.y * TILE + 24 + Math.sin(t * 2 + ref.i) * 0.8;
         let alpha = 1;
         if (ref.bus) {
           const p = 1 - Math.max(0, ref.bus.stopPause) / 2.4;
@@ -2443,6 +2554,8 @@
     }
     if (state.loc === 'street' && window.GAME_TRAFFIC) {
       window.GAME_TRAFFIC.drawLights(ctx, t, cam, W, H);
+      const sb = stoppedBusNear();
+      if (sb) drawWorldLabel(T('bus.board'), sb.x, sb.y - 26, '#ffe8b0');
     }
     if (state.loc === 'street' && window.GAME_POLICE) window.GAME_POLICE.drawShots(ctx, t);
     drawPlayerShots(t);
@@ -2528,14 +2641,19 @@
       const p = WORLD.peer;
       const nm = p ? (p.name || 'Robert') : 'Robert';
       const text = p ? (p.loc === state.loc ? T('world.online', { name: nm }) : T('world.other', { name: nm })) : T('world.enter', { name: nm });
+      const stats = p && p.money != null ? (' · $' + Math.round(p.money)) : '';
       ctx.font = '700 8px "Golos Text", sans-serif';
-      const bw = Math.round(ctx.measureText(text).width) + 16;
+      const bw = Math.round(ctx.measureText(text + stats).width) + 16;
       const bx = 8, by = H - 46;
       R(ctx, bx, by, bw, 13, 'rgba(8,14,21,.8)');
       R(ctx, bx, by, bw, 1, 'rgba(159,216,255,.5)');
       ctx.fillStyle = '#9fd8ff';
       ctx.textBaseline = 'middle';
       ctx.fillText(text, bx + 6, by + 7);
+      if (stats) {
+        ctx.fillStyle = '#ffd98a';
+        ctx.fillText(stats, bx + 6 + ctx.measureText(text).width, by + 7);
+      }
       ctx.fillStyle = 'rgba(255,232,176,.6)';
       ctx.font = '600 6px "Golos Text", sans-serif';
       ctx.fillText(T('world.hint'), bx + 6, by + 18);
@@ -2909,6 +3027,7 @@
       exitCar(); return;
     }
     if (state.loc === 'street') {
+      if (stoppedBusNear()) { openTransit('bus'); return; }
       const tp = transitPointNear();
       if (tp) { openTransit(tp.mode); return; }
     }
@@ -4754,34 +4873,70 @@
   }
   function openCourt(bail, sentence) {
     openSheet('activity');
-    els.actEyebrow.textContent = T('court.kicker');
-    els.actTitle.textContent = T('court.title');
-    els.actText.textContent = T('court.text') + ' ' + T('court.sentence', { n: sentence, b: bail });
-    els.actFoot.textContent = '';
-    els.actActions.innerHTML = '';
-    const pay = document.createElement('button');
-    pay.type = 'button'; pay.className = 'btn small primary';
-    pay.textContent = T('court.bail', { n: bail });
-    pay.disabled = state.money < bail;
-    pay.addEventListener('click', () => {
-      if (!spend(bail)) return;
-      hideSheets(); toast(T('court.bailed'), 'ok', '⚖'); updateHUD(); save();
-    });
-    els.actActions.appendChild(pay);
-    const jail = document.createElement('button');
-    jail.type = 'button'; jail.className = 'btn small ghost';
-    jail.textContent = T('court.jail') + ' · ' + T('court.days', { n: sentence });
-    jail.addEventListener('click', () => {
-      hideSheets();
-      playJustice('intake', { sentence }, () => enterPrison(sentence));
-    });
-    els.actActions.appendChild(jail);
-    const close = document.createElement('button');
-    close.type = 'button'; close.className = 'btn small ghost';
-    close.textContent = T('common.close');
-    close.addEventListener('click', hideSheets);
-    els.actActions.appendChild(close);
+    let curBail = bail, curSentence = sentence, plea = '';
+    function button(label, primary) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'btn small ' + (primary ? 'primary' : 'ghost');
+      el.textContent = label;
+      return el;
+    }
+    function drawChoice() {
+      els.actEyebrow.textContent = T('court.kicker');
+      els.actTitle.textContent = T('court.title');
+      let text = T('court.text') + ' ' + T('court.sentence', { n: curSentence, b: curBail });
+      if (plea === 'guilty') text += ' ' + T('court.pleaGuiltyText');
+      else if (plea === 'win') text += ' ' + T('court.pleaWin');
+      else if (plea === 'lose') text += ' ' + T('court.pleaLose');
+      els.actText.textContent = text;
+      els.actFoot.textContent = '';
+      els.actActions.innerHTML = '';
+      if (!plea) {
+        const guilty = button(T('court.guilty'), true);
+        guilty.addEventListener('click', () => {
+          curSentence = Math.max(1, curSentence - 1);
+          curBail = Math.max(0, Math.round(curBail * 0.85));
+          plea = 'guilty';
+          drawChoice();
+        });
+        els.actActions.appendChild(guilty);
+        const contest = button(T('court.contest'), false);
+        contest.addEventListener('click', () => {
+          if (Math.random() < 0.55) {
+            curBail = Math.max(0, Math.round(curBail * 0.6));
+            curSentence = Math.max(1, curSentence - 1);
+            plea = 'win';
+          } else {
+            curBail = Math.round(curBail * 1.25);
+            curSentence += 1;
+            plea = 'lose';
+          }
+          if (window.GAME_AUDIO) window.GAME_AUDIO.sfx(plea === 'win' ? 'ok' : 'err');
+          drawChoice();
+        });
+        els.actActions.appendChild(contest);
+      } else {
+        const pay = button(T('court.bail', { n: curBail }), true);
+        pay.disabled = state.money < curBail;
+        pay.addEventListener('click', () => {
+          if (!spend(curBail)) return;
+          hideSheets(); toast(T('court.bailed'), 'ok', '⚖'); updateHUD(); save();
+        });
+        els.actActions.appendChild(pay);
+        const jail = button(T('court.jail') + ' · ' + T('court.days', { n: curSentence }), false);
+        jail.addEventListener('click', () => {
+          hideSheets();
+          playJustice('intake', { sentence: curSentence }, () => enterPrison(curSentence));
+        });
+        els.actActions.appendChild(jail);
+      }
+      const close = button(T('common.close'), false);
+      close.addEventListener('click', hideSheets);
+      els.actActions.appendChild(close);
+    }
+    drawChoice();
   }
+
   function onEscape() {
     state.wanted = 0;
     if (window.GAME_POLICE) window.GAME_POLICE.clear();
@@ -5178,10 +5333,21 @@
     findTarget();
   }
 
-  function damagePlayer(n, type) {
+  function damagePlayer(n, type, source) {
     if (invuln > 0 || mode !== 'play' || sleeping || dying || jobIntroActive) return;
     if (COMBAT) {
       const res = COMBAT.absorb(n || 10, type || 'other');
+      if (res.parried) {
+        invuln = 0.6;
+        AUDIO.sfx('punch');
+        toast(T('combat.parry'), 'ok', '🛡');
+        if (source && window.GAME_TRAFFIC && window.GAME_TRAFFIC.hitWalker) {
+          source.attack = 0;
+          source.windup = 0;
+          window.GAME_TRAFFIC.hitWalker(source, 1, player.x, player.y);
+        }
+        return;
+      }
       if (res.dodged) { AUDIO.sfx('skid'); return; }
       if (res.blocked) { AUDIO.sfx('punch'); }
       n = res.amount;
@@ -5989,7 +6155,8 @@
   });
   setInterval(() => {
     if (WORLD && WORLD.active) {
-      WORLD.update({ x: player.x, y: player.y, loc: state.loc, dir: player.dir, frame: player.frame, moving: player.moving });
+      WORLD.update({ x: player.x, y: player.y, loc: state.loc, dir: player.dir, frame: player.frame, moving: player.moving, day: state.day, time: state.time, weather: state.weather, money: state.money, story: state.storyStep });
+      syncPeerClock();
     }
   }, 100);
   els.canvas.addEventListener('pointerdown', e => {
@@ -6231,13 +6398,25 @@
     get staff() { return staff; },
     get npcs() { return scene ? scene.npcs : []; },
     debugClubStaffSwap: () => { clubStaffTimer = 0; for (let i = 0; i < 600; i++) updateClubStaff(0.05); },
+    debugRobert: action => {
+      if (!scene || !robertAI) return;
+      const n = scene.npcs.find(x => x.name === 'Роберт' || x.name === 'Robert');
+      if (!n) return;
+      const at = { sleep: [18, 9.2], tv: [5.5, 5.4], cook: [16.5, 3.2], eat: [17, 6.2] }[action];
+      if (!at) return;
+      n.x = at[0]; n.y = at[1];
+      robertAI.action = action;
+      robertAI.moving = false;
+      robertAI.target = null;
+      robertAI.bubble = action === 'sleep' ? '💤' : action === 'cook' ? '🍳' : action === 'tv' ? '🎮' : '🍽';
+    },
     stepPatrons: (dt) => updatePatrons(dt),
     get combat() { return COMBAT; },
     get touchKeys() { return touchKeys; },
     damagePlayer, tryDodge,
     setAttackCooldown: v => { attackCool = Math.max(0, Number(v) || 0); },
     saveToSlot, loadSlotData, renderSlots,
-    openTransit, cycleRadio, openActivity,
+    openTransit, cycleRadio, openActivity, openCourt,
     get taxi() { return taxi; }, get ambulance() { return ambulance; }, get arrest() { return arrest; },
     giveWeapon: (k, n) => grantWeapon(k, n || 8), cycleWeapon, attack,
     get shots() { return playerShots; }, get weaponDrops() { return weaponDrops; },
