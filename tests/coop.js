@@ -104,6 +104,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     overlay: document.body.classList.contains('modal-open')
   }));
   const worldOnB = await d.evaluate(() => !!(window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active));
+  const questState = await d.evaluate(() => window.GAME_WORLDCOOP.quest);
+  if (!questState) throw new Error('world quest state not received');
   await c.evaluate(() => __UFA.changeLocation('street', [50, 50]));
   await d.evaluate(() => __UFA.changeLocation('street', [52, 52]));
   await sleep(500);
@@ -147,6 +149,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const worldBack = await d.evaluate(() => ({ active: !!(window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active) }));
   if (!worldBack.active) throw new Error('world co-op did not resume after rejoin');
 
-  console.log(JSON.stringify({ code, stateA, stateB, worldCode, worldReady, friendsD, worldOnA, peerSeen, peerEmote, clockSync, gift, rejoinVisible, rejoined, worldBack, errors }, null, 2));
+  console.log(JSON.stringify({ code, stateA, stateB, worldCode, worldReady, friendsD, worldOnA, peerSeen, peerEmote, clockSync, gift, questState, rejoinVisible, rejoined, worldBack, errors }, null, 2));
   await browser.close();
 })().catch(e => { console.error('COOP FAIL:', e.message); process.exit(1); });

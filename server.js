@@ -143,14 +143,19 @@ function seatToken() {
 }
 function send(ws, obj) { try { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); } catch (e) {} }
 function broadcast(room, obj) { for (const p of room.players) send(p.ws, obj); }
+function questPayload(room) {
+  return { type: 'world_quest', stage: room.worldQuest.stage, walk: Math.round(room.worldQuest.walk), steps: WORLD_QUEST.steps, rewards: WORLD_QUEST.rewards };
+}
 function newPlayer(x, y) { return { x, y, vy: 0, onGround: true, dir: 'right', frame: 0 }; }
 function makeRoom(kind) {
   return {
     code: code(), kind: kind === 'world' ? 'world' : 'game', players: [], started: false, tick: null,
-    state: null, world: {}, inputs: { p1: { left: false, right: false }, p2: { left: false, right: false } },
+    state: null, world: {}, worldQuest: { stage: 0, walk: 0 }, questTick: 0,
+    inputs: { p1: { left: false, right: false }, p2: { left: false, right: false } },
     createdAt: Date.now()
   };
 }
+const WORLD_QUEST = { steps: [3000, 8000, 16000], rewards: [50, 100, 200] };
 function startGame(room) {
   if (room.players.length < 2) return;
   clearInterval(room.tick);
@@ -266,6 +271,7 @@ wss.on('connection', ws => {
       if (room.kind === 'world' && room.world && room.world.p1) {
         send(ws, { type: 'world_state', role: 'p1', state: room.world.p1 });
       }
+      if (room.kind === 'world') send(ws, questPayload(room));
       return;
     }
     if (m.type === 'rejoin') {
@@ -285,6 +291,7 @@ wss.on('connection', ws => {
             send(ws, { type: 'world_state', role: p.role, state: room.world[p.role] });
           }
         }
+        send(ws, questPayload(room));
       }
       return;
     }
@@ -320,7 +327,28 @@ wss.on('connection', ws => {
           money: Math.max(0, Math.min(999999, Math.round(Number(st.money) || 0))),
           story: Math.max(0, Math.min(5, Number(st.story) || 0))
         };
+        const prev = room.world[player.role];
+        const partnerRole = player.role === 'p1' ? 'p2' : 'p1';
+        const partner = room.world[partnerRole];
         room.world[player.role] = clean;
+        if (prev && partner && prev.loc === clean.loc && partner.loc === clean.loc) {
+          const move = Math.hypot(clean.x - prev.x, clean.y - prev.y);
+          if (move > 0.5 && move < 60 && Math.hypot(clean.x - partner.x, clean.y - partner.y) < 190) {
+            room.worldQuest.walk += move;
+          }
+        }
+        let advanced = false;
+        while (room.worldQuest.stage < WORLD_QUEST.steps.length &&
+               room.worldQuest.walk >= WORLD_QUEST.steps[room.worldQuest.stage]) {
+          const reward = WORLD_QUEST.rewards[room.worldQuest.stage];
+          room.worldQuest.stage++;
+          advanced = true;
+          broadcast(room, { type: 'world_quest_done', stage: room.worldQuest.stage, reward });
+        }
+        room.questTick++;
+        if (advanced || room.questTick % 8 === 0) {
+          broadcast(room, { type: 'world_quest', stage: room.worldQuest.stage, walk: Math.round(room.worldQuest.walk), steps: WORLD_QUEST.steps, rewards: WORLD_QUEST.rewards });
+        }
         for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_state', role: player.role, state: clean });
         return;
       }

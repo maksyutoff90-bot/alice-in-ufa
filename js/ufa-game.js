@@ -2728,6 +2728,24 @@
       const nm = p ? (p.name || 'Robert') : 'Robert';
       const text = p ? (p.loc === state.loc ? T('world.online', { name: nm }) : T('world.other', { name: nm })) : T('world.enter', { name: nm });
       const stats = p && p.money != null ? (' · $' + Math.round(p.money)) : '';
+      const q = WORLD.quest;
+      if (q) {
+        const prev = q.stage > 0 ? q.steps[q.stage - 1] : 0;
+        const next = q.stage < q.steps.length ? q.steps[q.stage] : prev;
+        const complete = q.stage >= q.steps.length;
+        const pct = complete ? 1 : Math.min(1, Math.max(0, (q.walk - prev) / Math.max(1, next - prev)));
+        const qt = complete ? T('world.questDone') : T('world.quest', { n: Math.max(0, Math.round(q.walk - prev)), next: Math.max(1, Math.round(next - prev)) });
+        ctx.font = '600 7px "Golos Text", sans-serif';
+        const qw = Math.round(ctx.measureText(qt).width) + 16;
+        R(ctx, 8, H - 66, qw, 13, 'rgba(8,14,21,.8)');
+        R(ctx, 8, H - 66, qw, 1, 'rgba(159,224,168,.5)');
+        ctx.fillStyle = '#bff0c8';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(qt, 14, H - 60);
+        R(ctx, 10, H - 55, qw - 4, 2, 'rgba(255,255,255,.12)');
+        R(ctx, 10, H - 55, Math.round((qw - 4) * pct), 2, '#9fe0a8');
+        ctx.textBaseline = 'alphabetic';
+      }
       ctx.font = '700 8px "Golos Text", sans-serif';
       const bw = Math.round(ctx.measureText(text + stats).width) + 16;
       const bx = 8, by = H - 46;
@@ -6297,6 +6315,13 @@
     state.money += n;
     updateHUD(); save();
     toast(T('world.giftGot', { name, n }), 'ok', '💸');
+  });
+  window.addEventListener('worldcoop:questDone', e => {
+    const reward = e && e.detail ? e.detail.reward : 0;
+    if (!reward) return;
+    state.money += reward;
+    updateHUD(); save();
+    toast(T('world.questReward', { n: reward }), 'ok', '🎯');
   });
   setInterval(() => {
     if (WORLD && WORLD.active) {

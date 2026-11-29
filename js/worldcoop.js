@@ -11,6 +11,7 @@
   let active = false, ws = null, ownRole = 'p1', room = null, peerName = '';
   let peer = null, ownChat = null, peerChat = null, chatIndex = 0;
   let ownEmote = null, peerEmote = null;
+  let quest = null;
   let sendTimer = null, lastSnap = null, joinedAt = 0;
 
   const T = (k, v) => window.UFA_I18N ? window.UFA_I18N.t(k, v) : k;
@@ -40,6 +41,7 @@
     }
     ws = null;
     peer = null; ownChat = null; peerChat = null; lastSnap = null;
+    ownEmote = null; peerEmote = null; quest = null;
     if (!silent) window.dispatchEvent(new CustomEvent('worldcoop:leave'));
   }
 
@@ -125,6 +127,21 @@
     const amount = Math.max(1, Math.min(500, Math.round(Number(m.amount) || 0)));
     if (amount) window.dispatchEvent(new CustomEvent('worldcoop:gift', { detail: { amount, name: m.name || peerName } }));
   }
+  function onQuest(m) {
+    if (!active || !m) return;
+    quest = {
+      stage: Number(m.stage) || 0,
+      walk: Number(m.walk) || 0,
+      steps: Array.isArray(m.steps) ? m.steps : [],
+      rewards: Array.isArray(m.rewards) ? m.rewards : []
+    };
+    window.dispatchEvent(new CustomEvent('worldcoop:quest', { detail: quest }));
+  }
+  function onQuestDone(m) {
+    if (!active || !m) return;
+    const reward = Math.max(0, Math.round(Number(m.reward) || 0));
+    window.dispatchEvent(new CustomEvent('worldcoop:questDone', { detail: { stage: Number(m.stage) || 0, reward } }));
+  }
 
   function chat() {
     if (!active || !ws || ws.readyState !== 1) return false;
@@ -140,7 +157,7 @@
   function peerLook() { return ownRole === 'p2' ? ALICE : ROBERT; }
 
   window.GAME_WORLDCOOP = {
-    attach, detach, leaveWorld, update, tick, chat, emote, gift, onState, onChat, onEmote, onGift,
+    attach, detach, leaveWorld, update, tick, chat, emote, gift, onState, onChat, onEmote, onGift, onQuest, onQuestDone,
     lookForPeer, peerLook, selfLook,
     get active() { return active; },
     get peer() { return peer; },
@@ -148,6 +165,7 @@
     get peerChat() { return peerChat; },
     get ownEmote() { return ownEmote; },
     get peerEmote() { return peerEmote; },
+    get quest() { return quest; },
     get role() { return ownRole; },
     get room() { return room; },
     get onlineFor() { return Date.now() - joinedAt; }
