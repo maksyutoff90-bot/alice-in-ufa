@@ -21,6 +21,7 @@
     body: document.body, canvas: $('game'),
     hudPlace: $('hudPlace'), hudTag: $('hudTag'),
     hudEnergy: $('hudEnergy'), hudHunger: $('hudHunger'), hudHealth: $('hudHealth'),
+    hudAlert: $('hudAlert'), hudAlertVal: $('hudAlertVal'),
     hudGoal: $('hudGoal'), hudMoney: $('hudMoney'), hudTime: $('hudTime'),
     energyBar: $('energyBar'), hungerBar: $('hungerBar'), healthBar: $('healthBar'), goalBar: $('goalBar'),
     btnJournal: $('btnJournal'), btnMap: $('btnMap'), btnPhone: $('btnPhone'), btnLang: $('btnLang'), btnLangTitle: $('btnLangTitle'),
@@ -148,6 +149,7 @@
     m = Math.floor(((m % 1440) + 1440) % 1440);
     return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   };
+  const fmtMoney = n => '$' + Math.floor(Math.abs(Number(n) || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   function phaseOf() {
     const h = (((state.time % 1440) + 1440) % 1440) / 60;
     if (h >= 5 && h < 8) return 'morning';
@@ -1149,15 +1151,23 @@
       els.hudPlace.textContent = loc.name;
       els.hudTag.textContent = loc.tag;
     }
-    els.hudEnergy.textContent = Math.round(state.energy);
-    els.hudHunger.textContent = Math.round(state.hunger);
-    els.hudHealth.textContent = Math.round(state.health);
-    els.hudGoal.textContent = '$' + Math.floor(state.earned);
-    els.hudMoney.textContent = '$' + Math.floor(state.money);
+    if (els.hudEnergy) els.hudEnergy.textContent = Math.round(state.energy);
+    const energyMeter = els.hudEnergy && els.hudEnergy.closest('.meter');
+    if (energyMeter) energyMeter.classList.toggle('low', state.energy < 25);
+    const goalMeter = els.hudGoal && els.hudGoal.closest('.meter');
+    if (goalMeter) goalMeter.classList.toggle('near', state.earned / GOAL >= 0.8);
+    if (els.hudHunger) els.hudHunger.textContent = Math.round(state.hunger);
+    if (els.hudHealth) els.hudHealth.textContent = Math.round(state.health);
+    if (els.hudAlert) {
+      els.hudAlert.hidden = state.health >= 30;
+      if (!els.hudAlert.hidden) els.hudAlertVal.textContent = Math.round(state.health);
+    }
+    els.hudGoal.textContent = fmtMoney(state.earned);
+    els.hudMoney.textContent = fmtMoney(state.money);
     els.hudTime.textContent = timeStr(state.time);
-    els.energyBar.style.width = state.energy + '%';
-    els.hungerBar.style.width = state.hunger + '%';
-    els.healthBar.style.width = state.health + '%';
+    if (els.energyBar) els.energyBar.style.width = state.energy + '%';
+    if (els.hungerBar) els.hungerBar.style.width = state.hunger + '%';
+    if (els.healthBar) els.healthBar.style.width = state.health + '%';
     els.goalBar.style.width = Math.min(100, state.earned / GOAL * 100) + '%';
     const muted = AUDIO.isMuted();
     els.btnSound.classList.toggle('muted', muted);
@@ -2161,24 +2171,76 @@
   }
   function drawHeartIcon(x, y, t) {
     const low = state.health < 30;
-    const col = low ? (Math.sin(t * 9) > 0 ? '#ff4a4a' : '#b8242e') : '#ff6262';
-    const px = (cx, cy, c2) => R(ctx, x + cx * 2, y + cy * 2, 2, 2, c2);
-    px(1, 0, col); px(2, 0, col);
-    for (let i = 0; i < 4; i++) px(i, 1, col);
-    px(0, 2, col); px(3, 2, col);
-    px(1, 2, col); px(2, 2, col);
-    px(1, 3, col); px(2, 3, col);
-    px(1, 1, '#ffb8b8');
+    const pulse = low && Math.sin(t * 9) < 0 ? 0.55 : 1;
+    const heart = [
+      '.##...##.',
+      '#########',
+      '#########',
+      '#########',
+      '.#######.',
+      '..#####..',
+      '...###...',
+      '....#....'
+    ];
+    const cols = heart[0].length, rows = heart.length;
+    ctx.save();
+    if (pulse < 1) ctx.globalAlpha *= pulse;
+    // тёмный контур
+    for (let r = -1; r <= rows; r++) {
+      for (let q = -1; q <= cols; q++) {
+        let edge = false;
+        for (let dr = -1; dr <= 1 && !edge; dr++) {
+          for (let dq = -1; dq <= 1; dq++) {
+            const rr = r + dr, qq = q + dq;
+            if (rr >= 0 && rr < rows && qq >= 0 && qq < cols && heart[rr][qq] === '#') { edge = true; break; }
+          }
+        }
+        if (edge) R(ctx, x + q, y + r, 1, 1, '#2a0d12');
+      }
+    }
+    // сердце
+    for (let r = 0; r < rows; r++) {
+      for (let q = 0; q < cols; q++) {
+        if (heart[r][q] !== '#') continue;
+        const shade = r <= 1 && q <= 2 ? '#ff8a8a' : r >= 5 ? '#e84848' : '#ff5a5a';
+        R(ctx, x + q, y + r, 1, 1, shade);
+      }
+    }
+    // белый медицинский крест
+    R(ctx, x + 4, y + 2, 1, 3, '#f4f8f6');
+    R(ctx, x + 3, y + 3, 3, 1, '#f4f8f6');
+    R(ctx, x + 4, y + 5, 1, 1, '#d8e0dc');
+    ctx.restore();
   }
   function drawBoltIcon(x, y, t) {
     const low = state.energy < 25;
-    const col = low ? (Math.sin(t * 9) > 0 ? '#ffc04a' : '#c0701a') : '#ffa53a';
-    const px = (cx, cy, c2) => R(ctx, x + cx * 2, y + cy * 2, 2, 2, c2);
-    px(2, 0, col); px(3, 0, col);
-    px(1, 1, col); px(2, 1, col);
-    px(0, 2, col); px(1, 2, col); px(2, 2, col);
-    px(2, 3, col); px(3, 3, col);
-    px(2, 0, '#ffe6b0');
+    const pulse = low && Math.sin(t * 9) < 0 ? 0.55 : 1;
+    const bolt = [
+      '.....###',
+      '....####',
+      '...####.',
+      '..####..',
+      '.#######',
+      '########',
+      '....####',
+      '...####.',
+      '..###...',
+      '.##.....'
+    ];
+    const cols = bolt[0].length, rows = bolt.length;
+    ctx.save();
+    if (pulse < 1) ctx.globalAlpha *= pulse;
+    for (let r = 0; r < rows; r++) {
+      for (let q = 0; q < cols; q++) {
+        if (bolt[r][q] !== '#') continue;
+        const shade = r <= 2 ? '#ffe45c' : r >= 7 ? '#f0b81a' : '#ffd21e';
+        R(ctx, x + q, y + r, 1, 1, shade);
+      }
+    }
+    // блик
+    R(ctx, x + 5, y + 1, 1, 2, '#fff6b8');
+    R(ctx, x + 4, y + 3, 2, 1, '#fff6b8');
+    ctx.restore();
   }
   function drawFoodIcon(x, y, t) {
     const low = state.hunger < 12;
@@ -2203,16 +2265,18 @@
     const full = state.health >= 100 && state.energy >= 100 && state.hunger >= 35;
     ctx.save();
     ctx.globalAlpha = low ? 1 : (full ? 0.6 : 0.9);
-    const left = Math.round(player.x) - 18;
-    const base = Math.round(player.y) - 46;
+    const left = Math.round(player.x) - 17;
+    const base = Math.round(player.y) - 50;
     const hunger = state.hunger < 35;
-    R(ctx, left - 2, base - 2, hunger ? 42 : 34, 17, 'rgba(8,12,18,.55)');
-    R(ctx, left - 2, base - 2, hunger ? 42 : 34, 1, 'rgba(255,255,255,.12)');
+    R(ctx, left - 2, base - 2, hunger ? 46 : 36, 20, 'rgba(8,12,18,.55)');
+    R(ctx, left - 2, base - 2, hunger ? 46 : 36, 1, 'rgba(255,255,255,.12)');
+    // здоровье
     drawHeartIcon(left, base, t);
-    drawBar(left + 10, base + 2, 19, 3, state.health / 100, state.health < 30 ? '#ff4a4a' : '#ff7070', 'rgba(255,120,120,.4)');
-    drawBoltIcon(left, base + 8, t);
-    drawBar(left + 10, base + 10, 19, 3, state.energy / 100, state.energy < 25 ? '#ffb84a' : '#ffa53a', 'rgba(255,180,70,.45)');
-    if (hunger) drawFoodIcon(left + 31, base + 4, t);
+    drawBar(left + 13, base + 3, 19, 4, state.health / 100, state.health < 30 ? '#ff4a4a' : '#ff7070', 'rgba(255,120,120,.4)');
+    // энергия
+    drawBoltIcon(left + 2, base + 8, t);
+    drawBar(left + 13, base + 13, 19, 3, state.energy / 100, state.energy < 25 ? '#ffb84a' : '#ffa53a', 'rgba(255,180,70,.45)');
+    if (hunger) drawFoodIcon(left + 36, base + 5, t);
     ctx.globalAlpha = 1;
     ctx.restore();
   }
@@ -6188,13 +6252,19 @@
   /* ------------------------------ journal ------------------------------ */
   function renderJournal() {
     const row = (title, val) => '<div class="jrow"><span>' + title + '</span><strong>' + val + '</strong></div>';
+    const need = (label, val, col) => '<div class="jneed"><span>' + label + '</span><i><b style="width:' +
+      Math.max(0, Math.min(100, val)) + '%;background:' + col + '"></b></i><strong>' + Math.round(val) + '</strong></div>';
     els.journalBody.innerHTML =
       '<div class="jgoal"><span>' + T('journal.goal') + '</span><strong>' + T('journal.goalText') + '</strong>' +
       '<div class="jbar"><i style="width:' + Math.min(100, state.earned / GOAL * 100) + '%"></i></div>' +
-      '<small>' + '$' + Math.floor(state.earned) + ' / $50 000</small></div>' +
+      '<small>' + fmtMoney(state.earned) + ' / $50 000</small></div>' +
+      '<div class="jneeds">' +
+      need(T('journal.health'), state.health, '#ff7070') +
+      need(T('journal.energy'), state.energy, '#ffc45a') +
+      need(T('journal.hunger'), state.hunger, '#c98a52') +
+      '</div>' +
       '<div class="jgrid">' +
-      row(T('journal.energy'), Math.round(state.energy)) + row(T('journal.hunger'), Math.round(state.hunger)) +
-      row(T('journal.health'), Math.round(state.health)) + row(T('journal.money'), '$' + Math.floor(state.money)) +
+      row(T('journal.money'), fmtMoney(state.money)) +
       row(T('journal.clients'), state.clients) + row(T('journal.days'), state.day) +
       '</div>' +
       (state.baby || state.pregnancyKnown

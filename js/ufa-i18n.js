@@ -2134,6 +2134,11 @@
       if (v != null) el.textContent = v;
     });
     document.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))));
+    const titles = { btnJournal: 'hud.journal', btnMap: 'hud.map', btnPhone: 'hud.phone', btnFull: 'hud.fullscreen', btnPause: 'pause.title', btnHelp: 'help.title' };
+    for (const id in titles) {
+      const el = document.getElementById(id);
+      if (el) el.title = t(titles[id]);
+    }
     document.documentElement.lang = lang;
     const label = lang.toUpperCase();
     ['btnLang', 'btnLangTitle'].forEach(id => {
