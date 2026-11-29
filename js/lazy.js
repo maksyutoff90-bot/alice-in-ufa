@@ -8,7 +8,10 @@
     slots: { file: 'js/slots.min.js', source: 'js/slots.js' },
     roach: { file: 'js/roach.min.js', source: 'js/roach.js' },
     beach: { file: 'js/beach.min.js', source: 'js/beach.js' },
-    prison: { file: 'js/prison.min.js', source: 'js/prison.js' }
+    prison: { file: 'js/prison.min.js', source: 'js/prison.js' },
+    online: { file: 'js/online.min.js', source: 'js/online.js' },
+    store: { file: 'js/store.min.js', source: 'js/store.js' },
+    robbery: { file: 'js/robbery.min.js', source: 'js/robbery.js' }
   };
   const loading = {};
 

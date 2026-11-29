@@ -3843,6 +3843,10 @@
   }
 
   function startStoreShift(mode, introDone) {
+    if (!window.GAME_STORE) {
+      if (window.GAME_LAZY) window.GAME_LAZY.ensure('store').then(ok => { if (ok) startStoreShift(mode, introDone); });
+      return;
+    }
     if (state.loc !== 'store') { toast(T('store.needStore'), '', '!'); return; }
     if (mode === 'merch') {
       if (merchShift) { toast(T('merch.already'), '', '📦'); return; }
@@ -4917,7 +4921,10 @@
     a.remove();
   }
   function openOnline() {
-    if (!window.GAME_ONLINE) return;
+    if (!window.GAME_ONLINE) {
+      if (window.GAME_LAZY) window.GAME_LAZY.ensure('online').then(ok => { if (ok) openOnline(); });
+      return;
+    }
     if (overlay) hideSheets();
     overlay = 'online';
     els.body.classList.add('modal-open');
@@ -5464,7 +5471,10 @@
   function startRobbery(kind, partner) {
     if (pregnancyLocked()) return;
     if (!hasPistol()) { toast(T('robbery.needGun'), '', '!'); return; }
-    if (!window.GAME_ROBBERY) return;
+    if (!window.GAME_ROBBERY) {
+      if (window.GAME_LAZY) window.GAME_LAZY.ensure('robbery').then(ok => { if (ok) startRobbery(kind, partner); });
+      return;
+    }
     if (overlay) hideSheets();
     overlay = 'robbery';
     els.body.classList.add('modal-open');
@@ -7941,7 +7951,7 @@
   function loop(now) {
     const dt = Math.min(.05, lastTime ? (now - lastTime) / 1000 : .016);
     lastTime = now;
-    if (mode !== 'title') {
+    if (mode !== 'title' && scene) {
       try { update(dt); render(now / 1000); }
       catch (err) { console.error(err); }
     }

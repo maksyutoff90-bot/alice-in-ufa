@@ -299,17 +299,44 @@ const server = http.createServer(async (req, res) => {
     const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
     const cacheControl = /\.(mp3|ogg|wav|m4a)$/i.test(file)
       ? 'public, max-age=86400'
-      : /\.(js|css|woff2?|png|jpg|jpeg|svg|webp)$/i.test(file)
-        ? 'public, max-age=600'
+      : /\.(woff2?|png|jpg|jpeg|svg|webp)$/i.test(file)
+        ? 'public, max-age=86400'
         : 'no-cache';
+    const etag = 'W/"' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '"';
+    res.setHeader('ETag', etag);
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, { 'Cache-Control': cacheControl });
+      res.end();
+      return;
+    }
     const range = req.headers.range;
     const ext = path.extname(file).toLowerCase();
     const compressible = /^\.(js|css|html|json|svg|txt|map)$/.test(ext);
+    const ae = String(req.headers['accept-encoding'] || '');
+    if (!range && compressible) {
+      const useBr = /\bbr\b/.test(ae) && fs.existsSync(file + '.br');
+      const useGz = !useBr && /\bgzip\b/.test(ae) && fs.existsSync(file + '.gz');
+      if (useBr || useGz) {
+        const packed = file + (useBr ? '.br' : '.gz');
+        fs.stat(packed, (packedErr, packedStat) => {
+          if (packedErr || !packedStat.isFile()) { res.writeHead(500); res.end('Read error'); return; }
+          res.writeHead(200, {
+            'Content-Type': type,
+            'Content-Length': packedStat.size,
+            'Content-Encoding': useBr ? 'br' : 'gzip',
+            'Cache-Control': cacheControl,
+            'Vary': 'Accept-Encoding'
+          });
+          if (req.method === 'HEAD') { res.end(); return; }
+          fs.createReadStream(packed).pipe(res);
+        });
+        return;
+      }
+    }
     if (!range && compressible && st.size < 8 * 1024 * 1024) {
       fs.readFile(file, (readErr, buf) => {
         if (readErr) { res.writeHead(500); res.end('Read error'); return; }
         let body = buf, enc = 'identity';
-        const ae = String(req.headers['accept-encoding'] || '');
         try {
           if (/\bbr\b/.test(ae)) {
             body = zlib.brotliCompressSync(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } });

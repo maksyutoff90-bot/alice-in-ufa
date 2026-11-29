@@ -17,6 +17,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await p.evaluate(() => window.__UFA.startNew(false));
     await sleep(1600);
     await p.evaluate(() => { for (let i = 0; i < 16; i++) { if (document.getElementById('dialogue').hidden) break; document.getElementById('dlgNext').click(); } });
+    await p.evaluate(() => window.GAME_LAZY && window.GAME_LAZY.ensure('online'));
+    await p.waitForFunction(() => !!window.GAME_ONLINE, { timeout: 5000 });
     return p;
   };
 
