@@ -74,6 +74,7 @@
       romance: 0, dateDay: 0, nightDay: 0,
       pregnant: false, pregnantDay: 0, pregnancyKnown: false, baby: false, babyDay: 0,
       childSex: '', childName: '', childCare: 100, childCareDay: 0, childStageSeen: 0, childChoice: '', childSick: false, childLetterDay: 0, childLetters: 0,
+      childMood: 70, childGifts: 0, childBirthday: 0, childVisitDay: 0, childWithRobertUntil: 0,
       furniture: [], furnitureOrders: [],
       gun: null, ammo: { pistol: 0, smg: 0, rocket: 0 }, weapon: null, melee: null, scrap: 0, sold: false,
       bank: 0, impound: [],
@@ -294,6 +295,11 @@
     st.childSick = !!st.childSick;
     st.childLetterDay = clamp(Number(st.childLetterDay) || 0, 0, 99999);
     st.childLetters = clamp(Number(st.childLetters) || 0, 0, 999);
+    st.childMood = clamp(Number(st.childMood) || 70, 0, 100);
+    st.childGifts = clamp(Number(st.childGifts) || 0, 0, 999);
+    st.childBirthday = clamp(Number(st.childBirthday) || 0, 0, 99999);
+    st.childVisitDay = clamp(Number(st.childVisitDay) || 0, 0, 99999);
+    st.childWithRobertUntil = clamp(Number(st.childWithRobertUntil) || 0, 0, 99999);
     st.dateDay = clamp(Number(st.dateDay) || 0, 0, 99999);
     st.nightDay = clamp(Number(st.nightDay) || 0, 0, 99999);
     st.furniture = Array.isArray(st.furniture) ? st.furniture.filter(id => typeof id === 'string').slice(0, 30) : [];
@@ -367,7 +373,7 @@
     if (loc.id === 'apartment' && (state.robertLeft || (WORLD && WORLD.active))) {
       npcs = npcs.filter(n => n.name !== 'Роберт' && n.name !== 'Robert');
     }
-    if (loc.id === 'apartment' && state.baby && state.childChoice !== 'moscow' && childStage() !== 'baby') {
+    if (loc.id === 'apartment' && state.baby && (state.childChoice !== 'moscow' || state.childVisitDay === state.day) && childStage() !== 'baby') {
       npcs.push({
         name: state.childName, role: T('child.role'), roleEn: 'your child',
         x: 18.2, y: 10.6, look: childLook(),
@@ -3960,6 +3966,8 @@
       title = stage === 'baby' ? T('child.cribTitle', { name }) : T('child.roomTitle', { name });
       text = T('child.status', { n: Math.round(state.childCare), stage: T('child.stage_' + stage), name });
       if (state.childSick) text += ' · ' + T('child.sickShort');
+      if (state.childWithRobertUntil > state.day) text += ' · ' + T('child.withRobert');
+      if (state.childVisitDay === state.day) text += ' · ' + T('child.visiting');
       if (state.childSick) {
         add(T('child.treat'), () => {
           if (!spend(150)) return;
@@ -3969,6 +3977,37 @@
           toast(T('child.treated', { name }), 'ok', '💊');
           renderActivity('child');
         }, state.money < 150, T('toast.noMoney'));
+      }
+      if (state.childVisitDay === state.day) {
+        add(T('child.meet'), () => {
+          state.childMood = clamp(state.childMood + 15, 0, 100);
+          state.childCare = clamp(state.childCare + 10, 0, 100);
+          state.romance = clamp((state.romance || 0) + 5, 0, 100);
+          addTime(90); updateHUD(); save();
+          toast(T('child.met', { name }), 'ok', '🤗');
+          renderActivity('child');
+        });
+      }
+      add(T('child.gift'), () => {
+        if (!spend(120)) return;
+        state.childMood = clamp(state.childMood + 15, 0, 100);
+        state.childCare = clamp(state.childCare + 10, 0, 100);
+        state.childGifts = (state.childGifts || 0) + 1;
+        addTime(30); updateHUD(); save();
+        toast(T('child.gifted', { name }), 'ok', '🎁');
+        renderActivity('child');
+      }, state.money < 120, T('toast.noMoney'));
+      if (stage !== 'adult' && !state.robertLeft) {
+        if (state.childWithRobertUntil > state.day) {
+          add(T('child.withRobertButton'), () => {}, true, T('child.withRobertHint'));
+        } else {
+          add(T('child.leaveRobert'), () => {
+            state.childWithRobertUntil = state.day + 2;
+            addTime(30); updateHUD(); save();
+            toast(T('child.leftWithRobert', { name }), 'ok', '👨‍👧');
+            renderActivity('child');
+          });
+        }
       }
       const care = (n, time, label, okText) => add(label, () => {
         state.childCare = clamp(state.childCare + n, 0, 100);
@@ -3992,6 +4031,13 @@
         care(8, 20, T('child.sleep'), T('child.slept', { name }));
       } else if (stage === 'teen') {
         care(12, 20, T('child.talk'), T('child.talked', { name }));
+        add(T('child.school'), () => {
+          state.childMood = clamp(state.childMood + 6, 0, 100);
+          state.childCare = clamp(state.childCare + 5, 0, 100);
+          addTime(120); updateHUD(); save();
+          toast(T('child.schoolDone', { name }), 'ok', '🏫');
+          renderActivity('child');
+        });
         add(T('child.homework'), () => {
           if (!useEnergy(5)) return;
           state.childCare = clamp(state.childCare + 15, 0, 100);
@@ -5830,14 +5876,38 @@
     if (state.day > state.childCareDay) {
       const days = Math.min(7, state.day - state.childCareDay);
       state.childCareDay = state.day;
-      state.childCare = clamp(state.childCare - (state.childSick ? 18 : 12) * days, 0, 100);
-      if (state.childSick) {
-        toast(T('child.stillSick', { name: state.childName }), '', '🤒');
-      } else if (state.childCare < 20 && stage !== 'baby' && Math.random() < 0.5) {
-        state.childSick = true;
-        toast(T('child.sick', { name: state.childName }), '', '🤒');
-      } else if (state.childCare <= 0) toast(T('child.cry', { name: state.childName }), '', '😢');
-      else if (state.childCare < 30) toast(T('child.sad', { name: state.childName, n: Math.round(state.childCare) }), '', '😕');
+      const withRobert = state.childWithRobertUntil > state.day;
+      if (state.childWithRobertUntil && state.childWithRobertUntil <= state.day) {
+        state.childWithRobertUntil = 0;
+        toast(T('child.fromRobert', { name: state.childName }), 'ok', '🏠');
+      }
+      state.childCare = clamp(state.childCare - (withRobert ? 4 : (state.childSick ? 18 : 12)) * days, 0, 100);
+      state.childMood = clamp(state.childMood + (withRobert ? 3 : state.childCare >= 60 ? 2 : state.childCare < 25 ? -4 : 0) * days, 0, 100);
+      if (!withRobert) {
+        if (state.childSick) {
+          toast(T('child.stillSick', { name: state.childName }), '', '🤒');
+        } else if (state.childCare < 20 && stage !== 'baby' && Math.random() < 0.5) {
+          state.childSick = true;
+          toast(T('child.sick', { name: state.childName }), '', '🤒');
+        } else if (state.childCare <= 0) toast(T('child.cry', { name: state.childName }), '', '😢');
+        else if (state.childCare < 30) toast(T('child.sad', { name: state.childName, n: Math.round(state.childCare) }), '', '😕');
+      }
+      if (state.childBirthday && state.day >= state.childBirthday) {
+        state.childBirthday = state.day + 7;
+        state.childMood = clamp(state.childMood + 12, 0, 100);
+        state.childCare = clamp(state.childCare + 10, 0, 100);
+        state.romance = clamp((state.romance || 0) + 3, 0, 100);
+        toast(T('child.birthday', { name: state.childName }), 'ok', '🎂');
+      }
+      const visit = state.childChoice === 'moscow' && state.babyDay && (state.day - state.babyDay) % 10 === 0;
+      if (visit) {
+        state.childVisitDay = state.day;
+        toast(T('child.visit', { name: state.childName }), 'ok', '🚕');
+        refreshApartment();
+      } else if (state.childVisitDay && state.day > state.childVisitDay) {
+        state.childVisitDay = 0;
+        refreshApartment();
+      }
       if (state.childChoice === 'moscow' && state.day >= (state.childLetterDay || state.babyDay) + 4) {
         state.childLetterDay = state.day;
         state.childLetters = (state.childLetters || 0) + 1;
@@ -5885,6 +5955,11 @@
         state.childCareDay = state.day;
         state.childStageSeen = 0;
         state.childChoice = '';
+        state.childMood = 80;
+        state.childGifts = 0;
+        state.childBirthday = state.day + 7;
+        state.childVisitDay = 0;
+        state.childWithRobertUntil = 0;
         state.romance = clamp((state.romance || 0) + 20, 0, 100);
         state.health = clamp(state.health + 10, 0, 100);
         state.energy = Math.max(50, state.energy);
@@ -6325,7 +6400,7 @@
       (state.baby || state.pregnancyKnown
         ? '<h3>' + T('journal.family') + '</h3><p id="journalFamily">' +
           (state.baby
-            ? T('journal.child', { name: state.childName || '—', stage: T('child.stage_' + childStage()), place: T(state.childChoice === 'moscow' ? 'child.placeMoscow' : 'child.placeHome') })
+            ? T('journal.child', { name: state.childName || '—', stage: T('child.stage_' + childStage()), place: T(state.childChoice === 'moscow' ? 'child.placeMoscow' : 'child.placeHome') }) + ' · ' + T('journal.mood', { n: Math.round(state.childMood) })
             : T('journal.pregnant', { n: Math.max(1, state.day - state.pregnantDay + 1) })) + '</p>'
         : '') +
       '<h3>' + T('journal.job') + '</h3>' +

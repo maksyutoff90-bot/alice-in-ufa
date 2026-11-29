@@ -2398,3 +2398,6 @@ body.using-touch.in-combat .dodge-btn{display:inline-block;animation:combatBtnIn
   body.using-touch .block-btn,
   body.using-touch .dodge-btn{width:36px;height:36px;font-size:12px}
 }
+
+.acc-cloud{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line-soft)}
+.acc-cloud .acc-row .btn{flex:1 1 0}

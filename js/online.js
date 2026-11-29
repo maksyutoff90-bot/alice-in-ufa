@@ -35,6 +35,10 @@
   const accStatusEl = document.getElementById('accStatus');
   const accWhoEl = document.getElementById('accWho');
   const accountForms = document.getElementById('accountForms');
+  const accCloudEl = document.getElementById('accCloud');
+  const cloudSaveBtn = document.getElementById('cloudSaveBtn');
+  const cloudLoadBtn = document.getElementById('cloudLoadBtn');
+  const cloudStatusEl = document.getElementById('cloudStatus');
   const accountBlock = document.getElementById('accountBlock');
   const hintEl = document.getElementById('onlineHint');
   const lobbyEl = document.getElementById('onlineLobby');
@@ -135,7 +139,16 @@
       accBadLogin: 'Неверный код или пароль.',
       accRegistered: 'Аккаунт создан.',
       accOffline: 'Сервер аккаунтов недоступен.',
-      accNeedName: 'Введите имя и пароль (от 4 символов).'
+      accNeedName: 'Введите имя и пароль (от 4 символов).',
+      cloudSave: 'В облако',
+      cloudLoad: 'Из облака',
+      cloudEmpty: 'Облачного сохранения пока нет.',
+      cloudEmptyLocal: 'Сначала сохрани игру локально.',
+      cloudSaved: 'Сохранено в облако: {t}',
+      cloudLoaded: 'Загружено из облака.',
+      cloudConfirm: 'Загрузить облачное сохранение? Текущий прогресс будет заменён.',
+      cloudDate: 'В облаке: {t}',
+      cloudError: 'Облако недоступно.'
     },
     en: {
       connecting: 'Connecting…',
@@ -215,7 +228,16 @@
       accBadLogin: 'Wrong code or password.',
       accRegistered: 'Account created.',
       accOffline: 'Account server is unavailable.',
-      accNeedName: 'Enter a name and a password (4+ chars).'
+      accNeedName: 'Enter a name and a password (4+ chars).',
+      cloudSave: 'To cloud',
+      cloudLoad: 'From cloud',
+      cloudEmpty: 'No cloud save yet.',
+      cloudEmptyLocal: 'Save the game locally first.',
+      cloudSaved: 'Saved to cloud: {t}',
+      cloudLoaded: 'Loaded from cloud.',
+      cloudConfirm: 'Load the cloud save? Current progress will be replaced.',
+      cloudDate: 'In cloud: {t}',
+      cloudError: 'Cloud is unavailable.'
     }
   };
   const L = () => STR[window.UFA_I18N && window.UFA_I18N.lang === 'en' ? 'en' : 'ru'];
@@ -268,6 +290,8 @@
     }
     if (accLogoutBtn) accLogoutBtn.hidden = !logged;
     if (accountForms) accountForms.hidden = logged;
+    if (accCloudEl) accCloudEl.hidden = !logged;
+    if (logged) refreshCloudMeta(); else setCloudStatus('');
     if (logged && myCodeEl) myCodeEl.textContent = account.code;
   }
   function useAccount(a) {
@@ -300,6 +324,47 @@
         renderFriends();
       }
     } catch (e) { /* ignore */ }
+  }
+  function setCloudStatus(text, bad) {
+    if (!cloudStatusEl) return;
+    cloudStatusEl.textContent = text || '';
+    cloudStatusEl.style.color = bad ? '#ff9a8a' : '';
+  }
+  function cloudDate(ts) {
+    try { return new Date(ts).toLocaleString(); } catch (e) { return ''; }
+  }
+  async function refreshCloudMeta() {
+    if (!account) { setCloudStatus(''); return; }
+    try {
+      const data = await accountApi('/api/save/meta?token=' + encodeURIComponent(account.token));
+      if (data && data.ok && data.hasSave) setCloudStatus(L().cloudDate.replace('{t}', cloudDate(data.updatedAt)));
+      else setCloudStatus(L().cloudEmpty);
+    } catch (e) { setCloudStatus(L().cloudError, true); }
+  }
+  async function cloudUpload() {
+    if (!account) return;
+    let save = null;
+    try { save = JSON.parse(localStorage.getItem('alice-ufa-save-v2') || 'null'); } catch (e) { save = null; }
+    if (!save || !save.started) { setCloudStatus(L().cloudEmptyLocal, true); return; }
+    try {
+      const data = await accountApi('/api/save', { token: account.token, save });
+      if (data && data.ok) setCloudStatus(L().cloudSaved.replace('{t}', cloudDate(data.updatedAt)));
+      else setCloudStatus(L().cloudError, true);
+    } catch (e) { setCloudStatus(L().cloudError, true); }
+  }
+  async function cloudDownload() {
+    if (!account) return;
+    try {
+      const data = await accountApi('/api/save?token=' + encodeURIComponent(account.token));
+      if (!data || !data.ok || !data.hasSave || !data.save) { setCloudStatus(L().cloudEmpty, true); return; }
+      if (!window.confirm(L().cloudConfirm)) return;
+      screen.hidden = true;
+      document.body.classList.remove('modal-open');
+      if (window.__UFA && window.__UFA.startContinue) {
+        window.__UFA.startContinue(data.save);
+        setCloudStatus(L().cloudLoaded);
+      } else setCloudStatus(L().cloudError, true);
+    } catch (e) { setCloudStatus(L().cloudError, true); }
   }
   function addFriend(code, name) {
     const c = String(code || '').trim().toUpperCase();
@@ -439,6 +504,8 @@
     const codeSpan = codeEl.closest('label') && codeEl.closest('label').querySelector('span');
     if (nameSpan) nameSpan.textContent = L().nameLabel;
     if (codeSpan) codeSpan.textContent = L().codeLabel;
+    if (cloudSaveBtn) cloudSaveBtn.textContent = L().cloudSave;
+    if (cloudLoadBtn) cloudLoadBtn.textContent = L().cloudLoad;
     createBtn.textContent = L().create;
     joinBtn.textContent = L().join;
     const roomSpan = roomEl.querySelector('span');
@@ -811,6 +878,8 @@
     renderFriends();
     setAccStatus('', false);
   });
+  if (cloudSaveBtn) cloudSaveBtn.addEventListener('click', cloudUpload);
+  if (cloudLoadBtn) cloudLoadBtn.addEventListener('click', cloudDownload);
   if (rejoinBtn) rejoinBtn.addEventListener('click', () => {
     if (!recent) return;
     if (ws && ws.readyState === 1) {

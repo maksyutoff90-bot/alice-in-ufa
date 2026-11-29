@@ -54,13 +54,21 @@ function loadEnv() {
 
 /* ------------------------------ аккаунты ------------------------------ */
 const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
+const SAVES_FILE = path.join(DATA_DIR, 'saves.json');
 let accounts = {};
+let cloudSaves = {};
 const sessions = new Map();
 try {
   if (fs.existsSync(ACCOUNTS_FILE)) accounts = JSON.parse(fs.readFileSync(ACCOUNTS_FILE, 'utf8')) || {};
 } catch (e) { accounts = {}; }
+try {
+  if (fs.existsSync(SAVES_FILE)) cloudSaves = JSON.parse(fs.readFileSync(SAVES_FILE, 'utf8')) || {};
+} catch (e) { cloudSaves = {}; }
 function saveAccounts() {
   try { fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accounts, null, 2)); } catch (e) { /* ignore */ }
+}
+function saveCloudSaves() {
+  try { fs.writeFileSync(SAVES_FILE, JSON.stringify(cloudSaves)); } catch (e) { /* ignore */ }
 }
 function accountCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -199,6 +207,35 @@ const server = http.createServer(async (req, res) => {
       saveAccounts();
       json(res, 200, { ok: true, friends: publicAccount(acc).friends });
     } catch (e) { json(res, 500, { ok: false, error: String(e) }); }
+    return;
+  }
+  if (url.pathname === '/api/save/meta' && req.method === 'GET') {
+    const acc = accountByToken(url.searchParams.get('token'));
+    if (!acc) return json(res, 401, { ok: false, error: 'bad_token' });
+    const rec = cloudSaves[acc.code];
+    json(res, 200, { ok: true, hasSave: !!rec, updatedAt: rec ? rec.updatedAt : 0 });
+    return;
+  }
+  if (url.pathname === '/api/save' && req.method === 'GET') {
+    const acc = accountByToken(url.searchParams.get('token'));
+    if (!acc) return json(res, 401, { ok: false, error: 'bad_token' });
+    const rec = cloudSaves[acc.code];
+    if (!rec) return json(res, 200, { ok: true, hasSave: false, save: null, updatedAt: 0 });
+    json(res, 200, { ok: true, hasSave: true, save: rec.save, updatedAt: rec.updatedAt });
+    return;
+  }
+  if (url.pathname === '/api/save' && req.method === 'POST') {
+    try {
+      const raw = await readBody(req, 300 * 1024);
+      const body = JSON.parse(raw || '{}');
+      const acc = accountByToken(body.token);
+      if (!acc) return json(res, 401, { ok: false, error: 'bad_token' });
+      const save = body.save;
+      if (!save || typeof save !== 'object' || !save.started) return json(res, 400, { ok: false, error: 'bad_save' });
+      cloudSaves[acc.code] = { save, updatedAt: Date.now() };
+      saveCloudSaves();
+      json(res, 200, { ok: true, updatedAt: cloudSaves[acc.code].updatedAt });
+    } catch (e) { json(res, 400, { ok: false, error: String(e) }); }
     return;
   }
 
