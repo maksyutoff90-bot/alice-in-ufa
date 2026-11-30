@@ -64,6 +64,7 @@
     ru: {
       connecting: 'Подключение…',
       serverDown: 'Сервер недоступен. Запусти npm start.',
+      waking: 'Сервер просыпается, подожди 30–60 секунд…',
       online: 'Онлайн',
       closed: 'Соединение закрыто. Перезапусти сервер.',
       created: 'Комната создана. Ждём второго игрока.',
@@ -148,11 +149,16 @@
       cloudLoaded: 'Загружено из облака.',
       cloudConfirm: 'Загрузить облачное сохранение? Текущий прогресс будет заменён.',
       cloudDate: 'В облаке: {t}',
+      cloudNewer: 'облако новее',
+      cloudOlder: 'локальное новее',
+      cloudConflictLocal: 'Локальное сохранение новее облачного. Всё равно загрузить облако и заменить прогресс?',
+      cloudConflictCloud: 'Облачное сохранение новее локального. Загрузить его и заменить текущий прогресс?',
       cloudError: 'Облако недоступно.'
     },
     en: {
       connecting: 'Connecting…',
       serverDown: 'Server is offline. Run npm start.',
+      waking: 'Waking the server, wait 30–60 seconds…',
       online: 'Online',
       closed: 'Connection closed. Restart the server.',
       created: 'Room created. Waiting for the second player.',
@@ -237,6 +243,10 @@
       cloudLoaded: 'Loaded from cloud.',
       cloudConfirm: 'Load the cloud save? Current progress will be replaced.',
       cloudDate: 'In cloud: {t}',
+      cloudNewer: 'cloud is newer',
+      cloudOlder: 'local is newer',
+      cloudConflictLocal: 'The local save is newer than the cloud. Load the cloud and replace progress anyway?',
+      cloudConflictCloud: 'The cloud save is newer than the local one. Load it and replace current progress?',
       cloudError: 'Cloud is unavailable.'
     }
   };
@@ -333,12 +343,23 @@
   function cloudDate(ts) {
     try { return new Date(ts).toLocaleString(); } catch (e) { return ''; }
   }
+  function localSavedAt() {
+    try {
+      const s = JSON.parse(localStorage.getItem('alice-ufa-save-v2') || 'null');
+      return s && Number(s.savedAt) || 0;
+    } catch (e) { return 0; }
+  }
   async function refreshCloudMeta() {
     if (!account) { setCloudStatus(''); return; }
     try {
       const data = await accountApi('/api/save/meta?token=' + encodeURIComponent(account.token));
-      if (data && data.ok && data.hasSave) setCloudStatus(L().cloudDate.replace('{t}', cloudDate(data.updatedAt)));
-      else setCloudStatus(L().cloudEmpty);
+      if (data && data.ok && data.hasSave) {
+        const local = localSavedAt();
+        let suffix = '';
+        if (local && data.updatedAt > local + 60000) suffix = ' · ' + L().cloudNewer;
+        else if (local && local > data.updatedAt + 60000) suffix = ' · ' + L().cloudOlder;
+        setCloudStatus(L().cloudDate.replace('{t}', cloudDate(data.updatedAt)) + suffix);
+      } else setCloudStatus(L().cloudEmpty);
     } catch (e) { setCloudStatus(L().cloudError, true); }
   }
   async function cloudUpload() {
@@ -357,7 +378,11 @@
     try {
       const data = await accountApi('/api/save?token=' + encodeURIComponent(account.token));
       if (!data || !data.ok || !data.hasSave || !data.save) { setCloudStatus(L().cloudEmpty, true); return; }
-      if (!window.confirm(L().cloudConfirm)) return;
+      const local = localSavedAt();
+      const msg = local && local > (data.updatedAt || 0) + 60000
+        ? L().cloudConflictLocal
+        : (data.updatedAt || 0) > local + 60000 ? L().cloudConflictCloud : L().cloudConfirm;
+      if (!window.confirm(msg)) return;
       screen.hidden = true;
       document.body.classList.remove('modal-open');
       if (window.__UFA && window.__UFA.startContinue) {
@@ -566,8 +591,26 @@
     lobbyMode = mode === 'world' ? 'world' : 'game';
     for (const b of modeBtns) b.classList.toggle('active', b.dataset.mode === lobbyMode);
   }
-  function connect() {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  async function wakeServer() {
+    for (let i = 0; i < 15; i++) {
+      setStatus(L().waking);
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 4500);
+        const res = await fetch(base() + '/healthz', { cache: 'no-store', signal: ctrl.signal });
+        clearTimeout(timer);
+        if (res.ok) return true;
+      } catch (e) { /* keep waiting */ }
+      await sleep(2000);
+    }
+    return false;
+  }
+  async function connect() {
     if (staticHost()) { setStatus(L().pagesBlocked, true); return; }
+    if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+    setStatus(L().waking);
+    if (!(await wakeServer())) { setStatus(L().serverDown, true); return; }
     if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
     try { ws = new WebSocket(wsUrl()); } catch (e) { setStatus(L().serverDown, true); return; }
     ws.onopen = () => {

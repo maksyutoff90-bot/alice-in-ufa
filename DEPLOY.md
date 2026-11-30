@@ -29,6 +29,7 @@ https://maksyutoff90-bot.github.io/alice-in-ufa/?server=https://ТВОЙ-СЕР�
   блок `disk` в `render.yaml` (mount `/data`, `DATA_DIR=/data`).
 - Free-сервис засыпает после простоя; первый запрос может идти 30–60 секунд.
 - WebSocket на Render работает без доп. настроек.
+- Вместо диска можно подключить PostgreSQL: задай `DATABASE_URL` (и `PGSSL=disable`, если локальный Postgres без SSL). Сервер сам создаст таблицы `accounts` и `cloud_saves` и будет хранить там аккаунты и облачные сейвы.
 
 Одной кнопкой: https://render.com/deploy?repo=https://github.com/maksyutoff90-bot/alice-in-ufa
 

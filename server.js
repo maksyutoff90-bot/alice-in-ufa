@@ -53,6 +53,48 @@ function loadEnv() {
   } catch (e) { /* ignore */ }
 }
 
+/* ------------------------------ база данных ------------------------------ */
+const DATABASE_URL = process.env.DATABASE_URL || '';
+let dbPool = null;
+async function initDb() {
+  if (!DATABASE_URL) return;
+  try {
+    const { Pool } = require('pg');
+    dbPool = new Pool({
+      connectionString: DATABASE_URL,
+      ssl: process.env.PGSSL === 'disable' ? false : { rejectUnauthorized: false }
+    });
+    await dbPool.query('CREATE TABLE IF NOT EXISTS accounts (code TEXT PRIMARY KEY, data JSONB NOT NULL)');
+    await dbPool.query('CREATE TABLE IF NOT EXISTS cloud_saves (code TEXT PRIMARY KEY, data JSONB NOT NULL, updated_at BIGINT NOT NULL)');
+    const a = await dbPool.query('SELECT code, data FROM accounts');
+    accounts = {};
+    for (const row of a.rows) accounts[row.code] = row.data;
+    const s = await dbPool.query('SELECT code, data, updated_at FROM cloud_saves');
+    cloudSaves = {};
+    for (const row of s.rows) cloudSaves[row.code] = { save: row.data, updatedAt: Number(row.updated_at) || Date.now() };
+    console.log('DB: PostgreSQL connected, accounts=' + Object.keys(accounts).length + ', saves=' + Object.keys(cloudSaves).length);
+  } catch (e) {
+    console.error('DB: PostgreSQL unavailable, fallback to JSON:', e.message);
+    dbPool = null;
+  }
+}
+async function persistDb(acc, saves) {
+  if (!dbPool) return;
+  try {
+    if (acc) {
+      for (const code of Object.keys(acc)) {
+        await dbPool.query('INSERT INTO accounts (code, data) VALUES ($1, $2) ON CONFLICT (code) DO UPDATE SET data = EXCLUDED.data', [code, acc[code]]);
+      }
+    }
+    if (saves) {
+      for (const code of Object.keys(saves)) {
+        const rec = saves[code] || {};
+        await dbPool.query('INSERT INTO cloud_saves (code, data, updated_at) VALUES ($1, $2, $3) ON CONFLICT (code) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at', [code, rec.save || {}, Number(rec.updatedAt) || Date.now()]);
+      }
+    }
+  } catch (e) { console.error('DB write failed:', e.message); }
+}
+
 /* ------------------------------ аккаунты ------------------------------ */
 const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
 const SAVES_FILE = path.join(DATA_DIR, 'saves.json');
@@ -79,14 +121,16 @@ function schedulePersist() {
 }
 function flushPersist() {
   if (persistTimer) { clearTimeout(persistTimer); persistTimer = 0; }
-  if (accountsDirty) {
-    accountsDirty = false;
-    writeAtomic(ACCOUNTS_FILE, JSON.stringify(accounts, null, 2));
+  const acc = accountsDirty ? accounts : null;
+  const saves = savesDirty ? cloudSaves : null;
+  accountsDirty = false;
+  savesDirty = false;
+  if (dbPool) {
+    persistDb(acc, saves);
+    return;
   }
-  if (savesDirty) {
-    savesDirty = false;
-    writeAtomic(SAVES_FILE, JSON.stringify(cloudSaves));
-  }
+  if (acc) writeAtomic(ACCOUNTS_FILE, JSON.stringify(accounts, null, 2));
+  if (saves) writeAtomic(SAVES_FILE, JSON.stringify(cloudSaves));
 }
 function saveAccounts() {
   accountsDirty = true;
@@ -782,10 +826,14 @@ setInterval(() => {
   }
 }, 30000).unref();
 
-server.listen(PORT, HOST, () => {
-  console.log('Alice in Ufa server on http://localhost:' + PORT);
-  console.log('SMTP:', getTransport() ? 'configured' : 'not configured (set SMTP_HOST/SMTP_USER/SMTP_PASS)');
-});
+async function boot() {
+  await initDb();
+  server.listen(PORT, HOST, () => {
+    console.log('Alice in Ufa server on http://localhost:' + PORT);
+    console.log('SMTP:', getTransport() ? 'configured' : 'not configured (set SMTP_HOST/SMTP_USER/SMTP_PASS)');
+  });
+}
+boot();
 
 process.on('SIGINT', () => { flushPersist(); clearInterval(); server.close(() => process.exit(0)); });
 process.on('SIGTERM', () => { flushPersist(); clearInterval(); server.close(() => process.exit(0)); });

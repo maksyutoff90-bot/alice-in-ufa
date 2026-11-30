@@ -67,4 +67,9 @@ function chromePath() {
   for (const [k, v] of Object.entries(report.categories || {})) scores[k] = Math.round((v.score || 0) * 100);
   console.log('Lighthouse: ' + JSON.stringify(scores));
   console.log('Report: ' + out);
+  const min = Number(process.env.LH_MIN || 60);
+  if ((scores.performance || 0) < min) {
+    console.error('Lighthouse performance ' + scores.performance + ' < ' + min);
+    process.exit(1);
+  }
 })();

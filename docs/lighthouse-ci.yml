@@ -1,0 +1,22 @@
+# Copy this job into .github/workflows/tests.yml or a separate workflow.
+# Requires the repository token to have the "workflow" scope.
+lighthouse:
+  runs-on: ubuntu-latest
+  timeout-minutes: 20
+  steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 20
+        cache: npm
+    - run: npm ci
+    - run: nohup npm start > server.log 2>&1 &
+    - run: |
+        for i in $(seq 1 40); do
+          curl -sf http://localhost:8790/healthz > /dev/null && break
+          sleep 1
+        done
+    - run: npm run lighthouse
+      env:
+        CHROME_PATH: /usr/bin/google-chrome
+        LH_MIN: 60

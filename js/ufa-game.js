@@ -78,7 +78,7 @@
       furniture: [], furnitureOrders: [],
       gun: null, ammo: { pistol: 0, smg: 0, rocket: 0 }, weapon: null, melee: null, arenaWeapon: 'fists', arenaBest: 0, arenaTop: [], scrap: 0, sold: false,
       businessKiosk: false, businessWash: false, rentDue: 0, escapePlan: 0, seasonSeen: 0, investValue: 0,
-      businessPending: 0, jobRep: 0, jobShifts: 0, saveVersion: 2, ngPlus: 0,
+      businessPending: 0, jobRep: 0, jobShifts: 0, saveVersion: 2, ngPlus: 0, savedAt: 0,
       photos: [], souvenirs: [],
       jointKiosk: false, jointWash: false, loan: 0, loanDue: 0, loanTakenDay: 0, collectors: 0,
       ach: [], robberyCount: 0, bankRobbed: 0, rentPaidTotal: 0, beenPrison: false, taxiDone: 0,
@@ -93,6 +93,10 @@
   let scene = null;
   let player = { x: 0, y: 0, dir: 'down', anim: 0, moving: false, frame: 0 };
   let keys = {}, touchKeys = { up: false, down: false, left: false, right: false };
+  const DEFAULT_BINDS = { interact: 'KeyE', attack: 'KeyF', block: 'KeyK', dodge: 'KeyC', phone: 'KeyP', journal: 'KeyJ', map: 'KeyM' };
+  let binds = Object.assign({}, DEFAULT_BINDS);
+  try { const saved = JSON.parse(localStorage.getItem('alice-ufa-keybinds') || 'null'); if (saved) binds = Object.assign(binds, saved); } catch (e) { /* ignore */ }
+  let captureBind = '';
   const padKeys = { up: false, down: false, left: false, right: false };
   let padPrev = {}, padBlocking = false, padSeen = false;
   let mode = 'title';
@@ -270,6 +274,7 @@
   let saveTimer = 0;
   function writeSave() {
     if (!state.started) return;
+    state.savedAt = Date.now();
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
     const dot = document.getElementById('saveDot');
     if (dot) {
@@ -415,6 +420,7 @@
     st.jobShifts = clamp(Number(st.jobShifts) || 0, 0, 99999);
     st.saveVersion = clamp(Number(st.saveVersion) || 1, 1, 99);
     st.ngPlus = clamp(Number(st.ngPlus) || 0, 0, 99);
+    st.savedAt = clamp(Number(st.savedAt) || 0, 0, 9999999999999);
     st.photos = Array.isArray(st.photos) ? st.photos.filter(p => p && typeof p.u === 'string' && p.u.indexOf('data:image/') === 0).slice(-8).map(p => ({ u: p.u.slice(0, 200000), f: typeof p.f === 'string' && p.f.indexOf('data:image/') === 0 ? p.f.slice(0, 500000) : '', d: clamp(Number(p.d) || 1, 1, 99999), l: String(p.l || '').slice(0, 24), c: String(p.c || '').slice(0, 60) })) : [];
     st.souvenirs = Array.isArray(st.souvenirs) ? st.souvenirs.filter(x => typeof x === 'string').slice(0, 24) : [];
     if (!st.weapon) {
@@ -427,6 +433,12 @@
         st.storeStock[k] = clamp(Number(d.storeStock[k]) || 0, 0, 8);
       }
     } else st.storeStock = null;
+    if (st.saveVersion < 2) {
+      if (!Array.isArray(st.photos)) st.photos = [];
+      if (!Array.isArray(st.souvenirs)) st.souvenirs = [];
+      if (!Array.isArray(st.ach)) st.ach = [];
+      st.saveVersion = 2;
+    }
     state = st;
     applyOutfit();
   }
@@ -3724,7 +3736,14 @@
     const dist = Math.round(Math.hypot(nav.x - hero.x, nav.y - hero.y) / TILE * 4);
     drawWorldLabel(dist + (I.lang === 'en' ? ' m' : ' м'), ax, ay + (ay > H / 2 ? -13 : 15), '#ffe8b0');
   }
-  const PLAYER_LOOK = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'none', pants: '#2f3d4d', pin: 'heart', noStar: true, backpack: false };
+  const PLAYER_LOOK = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'none', pants: '#2f3d4d', pin: 'heart', noStar: true, backpack: false, hero: 'alice' };
+  (function loadAliceHero() {
+    try {
+      const img = new Image();
+      img.onload = () => { if (ART.setHeroSheet) ART.setHeroSheet(img); };
+      img.src = 'assets/alice-hero.png?v=3';
+    } catch (e) { /* остаёмся на процедурном спрайте */ }
+  })();
   const OUTFITS = [
     { coat: '#e08aa8', scarf: '#fff0d8', pants: '#2f3d4d', hair: '#241a18', price: 0 },
     { coat: '#7fb8d8', scarf: '#f4ead6', pants: '#e8dcc8', hair: '#241a18', price: 0 },
@@ -8088,10 +8107,10 @@
       if (code === 'Space' || code === 'KeyE' || code === 'Enter') { e.preventDefault(); advanceDialog(); }
       return;
     }
-    if (code === 'KeyJ') { openSheet('journal'); return; }
-    if (code === 'KeyM') { openSheet('map'); return; }
+    if (code === binds.journal) { openSheet('journal'); return; }
+    if (code === binds.map) { openSheet('map'); return; }
     if (code === 'KeyL') { I.toggleLang(); return; }
-    if (code === 'KeyP') { e.preventDefault(); if (mode !== 'title' && !overlay) openActivity('phone'); return; }
+    if (code === binds.phone) { e.preventDefault(); if (mode !== 'title' && !overlay) openActivity('phone'); return; }
     if (code === 'KeyR') { e.preventDefault(); cycleRadio(); return; }
     if (code === 'KeyY') { e.preventDefault(); if (WORLD && WORLD.active) WORLD.chat(); return; }
     if (code === 'KeyU') { e.preventDefault(); if (WORLD && WORLD.active) WORLD.leaveWorld(); return; }
@@ -8107,16 +8126,16 @@
       WORLD.emote(['wave', 'wait', 'sit', 'hug'][Number(code.slice(5)) - 1]);
       return;
     }
-    if (code === 'KeyF') { e.preventDefault(); attack(); return; }
-    if (code === 'KeyK') { e.preventDefault(); if (COMBAT) COMBAT.setBlock(true); return; }
-    if (code === 'KeyC') { e.preventDefault(); tryDodge(); return; }
+    if (code === binds.attack) { e.preventDefault(); attack(); return; }
+    if (code === binds.block) { e.preventDefault(); if (COMBAT) COMBAT.setBlock(true); return; }
+    if (code === binds.dodge) { e.preventDefault(); tryDodge(); return; }
     if (code === 'KeyQ') { e.preventDefault(); cycleWeapon(); return; }
-    if (code === 'Space' || code === 'KeyE' || code === 'Enter') { tryInteract(); return; }
+    if (code === 'Space' || code === binds.interact || code === 'Enter') { tryInteract(); return; }
     keys[code] = true;
   });
   window.addEventListener('keyup', e => {
     keys[e.code] = false;
-    if (e.code === 'KeyK' && COMBAT) COMBAT.setBlock(false);
+    if (e.code === binds.block && COMBAT) COMBAT.setBlock(false);
   });
   window.addEventListener('blur', () => {
     keys = {};
@@ -8471,6 +8490,56 @@
     applyTouchLayout();
   });
   if (window.UFA_I18N && UFA_I18N.onChange) UFA_I18N.onChange(() => { applyUiLarge(); applyTouchLayout(); });
+  function keyLabel(code) {
+    if (!code) return '—';
+    return String(code).replace(/^Key/, '').replace(/^Digit/, '').replace('Space', 'Space');
+  }
+  function updateTouchLabels() {
+    const map = { touchBlock: binds.block, touchDodge: binds.dodge, touchAttack: binds.attack, touchAction: binds.interact };
+    for (const id in map) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = keyLabel(map[id]).slice(0, 2);
+    }
+  }
+  updateTouchLabels();
+  function renderKeybinds() {
+    const box = document.getElementById('keybindList');
+    if (!box) return;
+    box.innerHTML = '';
+    for (const action of Object.keys(DEFAULT_BINDS)) {
+      const row = document.createElement('div');
+      row.className = 'keybind-row';
+      const label = document.createElement('span');
+      label.textContent = T('keys.' + action);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = captureBind === action ? T('keys.press') : keyLabel(binds[action]);
+      btn.addEventListener('click', () => {
+        captureBind = action;
+        renderKeybinds();
+      });
+      row.appendChild(label); row.appendChild(btn); box.appendChild(row);
+    }
+  }
+  const keybindsBtn = document.getElementById('keybindsBtn');
+  const keybindList = document.getElementById('keybindList');
+  if (keybindsBtn && keybindList) {
+    keybindsBtn.addEventListener('click', () => {
+      keybindList.hidden = !keybindList.hidden;
+      if (!keybindList.hidden) renderKeybinds();
+    });
+  }
+  window.addEventListener('keydown', e => {
+    if (!captureBind) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.code === 'Escape') { captureBind = ''; renderKeybinds(); return; }
+    binds[captureBind] = e.code;
+    captureBind = '';
+    try { localStorage.setItem('alice-ufa-keybinds', JSON.stringify(binds)); } catch (err) { /* ignore */ }
+    updateTouchLabels();
+    renderKeybinds();
+  }, true);
 
   function showTouchTutorial() {
     const el = document.getElementById('touchTutorial');

@@ -438,8 +438,74 @@
     }
   }
 
+  /* ------------------ герой-спрайт (Алиса, 64x64, 4 направления) ------------------ */
+  let heroSheet = null;
+  const heroCache = {};
+  function setHeroSheet(img) {
+    heroSheet = img;
+    for (const k in heroCache) delete heroCache[k];
+  }
+  function heroTintedSheet(look) {
+    const key = (look.coat || '') + '|' + (look.pants || '');
+    if (heroCache[key]) return heroCache[key];
+    const cv = document.createElement('canvas');
+    cv.width = heroSheet.width; cv.height = heroSheet.height;
+    const cx = cv.getContext('2d');
+    cx.imageSmoothingEnabled = false;
+    cx.drawImage(heroSheet, 0, 0);
+    const img = cx.getImageData(0, 0, cv.width, cv.height);
+    const d = img.data;
+    const coat = look.coat || '#f3e6c5';
+    const pants = look.pants || '#232733';
+    const map = {};
+    const add = (hex, to) => { const c2 = hex2rgb(hex); map[(c2[0] << 16) | (c2[1] << 8) | c2[2]] = hex2rgb(to); };
+    add('#f3e6c5', coat);
+    add('#f9f5e0', shade(coat, 0.18));
+    add('#c1a58e', shade(coat, -0.22));
+    add('#dcc6a9', shade(coat, -0.12));
+    add('#ccb198', shade(coat, -0.3));
+    add('#14141d', pants);
+    add('#272c32', shade(pants, 0.22));
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const t = map[(d[i] << 16) | (d[i + 1] << 8) | d[i + 2]];
+      if (t) { d[i] = t[0]; d[i + 1] = t[1]; d[i + 2] = t[2]; }
+    }
+    cx.putImageData(img, 0, 0);
+    heroCache[key] = cv;
+    return cv;
+  }
+  let heroPrevX = null, heroPrevY = null, heroPhase = 0, heroLastT = 0;
+  function drawHeroSprite(c, px, py, look, dir, frame) {
+    const sheet = heroTintedSheet(look);
+    const now = performance.now();
+    const ix = Math.round(px), iy = Math.round(py);
+    const moving = heroPrevX !== null && (ix !== heroPrevX || iy !== heroPrevY);
+    const dt = heroLastT ? Math.min(220, now - heroLastT) : 0;
+    if (moving) heroPhase = (heroPhase + dt / 110) % 6; else heroPhase = 0;
+    heroPrevX = ix; heroPrevY = iy; heroLastT = now;
+    const row = dir === 'right' ? 1 : dir === 'up' ? 2 : dir === 'left' ? 3 : 0;
+    const col = moving ? 1 + Math.floor(heroPhase) : 0;
+    const CW = 48, CH = 48;
+    const DW = 48, DH = 48;
+    const dx = Math.round(px) - DW / 2;
+    const dy = Math.round(py) - (DH - 1);
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,.25)';
+    c.beginPath();
+    c.ellipse(Math.round(px), Math.round(py) - 1, 9, 3, 0, 0, Math.PI * 2);
+    c.fill();
+    c.imageSmoothingEnabled = false;
+    c.drawImage(sheet, col * CW, row * CH, CW, CH, dx, dy, DW, DH);
+    c.restore();
+  }
+
   function drawPerson(c, px, py, look, dir, frame, scale, opts) {
     opts = opts || {};
+    if (look && look.hero === 'alice' && heroSheet && heroSheet.complete && heroSheet.naturalWidth) {
+      drawHeroSprite(c, px, py, look, dir, frame);
+      return;
+    }
     const s = scale || 1;
     c.save();
     c.translate(Math.round(px), Math.round(py));
@@ -3921,6 +3987,7 @@
     mapEntities,
     drawEntity,
     drawPerson,
+    setHeroSheet,
     drawPortrait,
     drawFactPortrait,
     drawProp,
