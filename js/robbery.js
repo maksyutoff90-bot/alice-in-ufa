@@ -68,6 +68,7 @@
 
   let active = false, cb = null, exitCb = null, kind = 'store', finalJob = false, phase = 'threat';
   let partner = false;
+  let partnerRole = '';
   let threat = 0, alarm = 0, loot = 0, maxLoot = 600, holding = false;
   let t = 0, raf = 0, last = 0, msg = '', msgT = 0, flash = 0;
   let dialAngle = 0, dialTarget = 0, dialStep = 0, dialDir = 1, clickCool = 0, near = false;
@@ -86,7 +87,8 @@
     phase = 'threat'; threat = 0; alarm = 0; loot = 0; holding = false;
     maxLoot = finalJob ? 12000 : kind === 'bank' ? 3800 : 620;
     partner = !!(opts && opts.partner);
-    if (partner) maxLoot = Math.round(maxLoot * 1.5);
+    partnerRole = partner ? String((opts && opts.role) || 'lookout') : '';
+    if (partner) maxLoot = Math.round(maxLoot * (partnerRole === 'driver' ? 1.35 : partnerRole === 'hacker' ? 1.45 : 1.5));
     mask = !!(opts && opts.mask);
     lockpick = Number(opts && opts.lockpick) || 0;
     drill = Number(opts && opts.drill) || 0;
@@ -128,7 +130,7 @@
     if (finished) return;
     finished = true; active = false;
     if (raf) cancelAnimationFrame(raf);
-    const res = { loot: success ? Math.floor(loot) : 0, failed: !success, kind, alarm: Math.floor(alarm), usedDrill: success && lockType === 'drill', partner };
+    const res = { loot: success ? Math.floor(loot) : 0, failed: !success, kind, alarm: Math.floor(alarm), usedDrill: success && lockType === 'drill', partner, role: partnerRole };
     screen.hidden = true;
     const f = cb; cb = null;
     if (f) f(res);
@@ -210,7 +212,8 @@
     if (!active) return;
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
     last = now; t += dt;
-    const maskK = (mask ? 0.62 : 1) * (partner ? 0.72 : 1);
+    const roleK = partnerRole === 'lookout' ? 0.68 : partnerRole === 'driver' ? 0.85 : partnerRole === 'hacker' ? 0.9 : 0.72;
+    const maskK = (mask ? 0.62 : 1) * (partner ? roleK : 1);
     const noiseK = 1 + noise / 180;
     if (phase === 'threat') {
       if (holding) {
@@ -243,7 +246,7 @@
     } else if (phase === 'vault') {
       if (lockType === 'drill') {
         if (holding) {
-          drillProgress += (drill ? 32 : 14) * dt;
+          drillProgress += (drill ? 32 : 14) * dt * (partnerRole === 'hacker' ? 1.5 : 1);
           noise = clamp(noise + 35 * dt, 0, 100);
           alarm = clamp(alarm + (drill ? 7 : 12) * maskK * noiseK * dt, 0, 100);
           if (drillProgress >= 100) {
@@ -258,7 +261,7 @@
         const deg = ((dialAngle * 180 / Math.PI) % 360 + 360) % 360;
         const val = deg / 3.6;
         const d = Math.min(Math.abs(val - dialTarget), 100 - Math.abs(val - dialTarget));
-        near = d < (lockType === 'pick' ? 2.6 : 4.0);
+        near = d < (lockType === 'pick' ? 2.6 : 4.0) + (partnerRole === 'hacker' ? 1.2 : 0);
         if (near) {
           if (clickCool <= 0) { sfx('scan'); clickCool = 0.2; }
         }

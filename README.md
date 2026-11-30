@@ -163,7 +163,7 @@ npm run lighthouse   # Lighthouse против локального сервер
 - подставляет хэши версий в ссылки `index.html`, чтобы браузер не держал старый бандл;
 - проверяет бюджет размеров в `npm test`.
 
-Лениво загружаются: `slots`, `roach`, `beach`, `prison`, `online`, `store`, `robbery`.
+Лениво загружаются: `slots`, `roach`, `beach`, `prison`, `online`, `store`, `robbery`, `post`, `console`, `pregnancy`, `birth`, `finale`.
 
 ---
 

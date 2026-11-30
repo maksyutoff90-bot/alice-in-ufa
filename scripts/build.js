@@ -23,30 +23,25 @@ const CORE = [
   'js/police.js',
   'js/mine.js',
   'js/bakery.js',
-  'js/post.js',
   'js/justice.js',
-  'js/finale.js',
   'js/transit.js',
   'js/combat.js',
   'js/resist.js',
   'js/ring.js',
   'js/faint.js',
-  'js/pregnancy.js',
-  'js/birth.js',
-  'js/console.js',
   'js/worldcoop.js',
   'js/wanted.js',
   'js/jobintro.js',
   'js/ufa-game.js'
 ];
-const LAZY = ['js/slots.js', 'js/roach.js', 'js/beach.js', 'js/prison.js', 'js/online.js', 'js/store.js', 'js/robbery.js'];
+const LAZY = ['js/slots.js', 'js/roach.js', 'js/beach.js', 'js/prison.js', 'js/online.js', 'js/store.js', 'js/robbery.js', 'js/post.js', 'js/console.js', 'js/pregnancy.js', 'js/birth.js', 'js/finale.js'];
 const LANGS = [
   { src: 'js/strings-ru.js', out: 'js/i18n-ru.min.js' },
   { src: 'js/strings-en.js', out: 'js/i18n-en.min.js' }
 ];
 
 const BUDGET = {
-  bundle: 600 * 1024,
+  bundle: 560 * 1024,
   lang: 80 * 1024,
   audio: 3.3 * 1024 * 1024
 };

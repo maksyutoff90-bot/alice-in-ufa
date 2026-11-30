@@ -2246,7 +2246,7 @@
     if (!tutorialShown && isTouch && mode === 'play' && state.started && !overlay && !dialog.active && !sleeping) {
       tutorialShown = true;
       let done = false;
-      try { done = !!localStorage.getItem('alice-ufa-tutorial-v1'); } catch (e) { /* ignore */ }
+      try { done = !!localStorage.getItem('alice-ufa-tutorial-v2'); } catch (e) { /* ignore */ }
       if (!done) showTouchTutorial();
     }
     updateCat(dt);
@@ -3551,6 +3551,40 @@
     ['taxi', s => (s.taxiDone || 0) >= 1],
     ['wedding', s => !!s.married]
   ];
+  const ACH_PROGRESS = {
+    money100: s => [s.money, 100],
+    money1000: s => [s.money, 1000],
+    money5000: s => [s.money, 5000],
+    goal: () => [savings(), GOAL],
+    earned100: s => [s.earned, 100],
+    earned5000: s => [s.earned, 5000],
+    photo1: s => [s.clients, 1],
+    photo10: s => [s.clients, 10],
+    skill10: s => [s.skill, 10],
+    skill25: s => [s.skill, 25],
+    bank1000: s => [s.bank, 1000],
+    bank10000: s => [s.bank, 10000],
+    rent: s => [s.rentPaidTotal || 0, 250],
+    day7: s => [s.day, 7],
+    day30: s => [s.day, 30],
+    day90: s => [s.day, 90],
+    romance50: s => [s.romance || 0, 50],
+    romance100: s => [s.romance || 0, 100],
+    gift: s => [s.childGifts || 0, 1],
+    birthday: s => [s.childBirthday || 0, 1],
+    arena1: s => [s.arenaBest || 0, 1],
+    arena5: s => [s.arenaBest || 0, 5],
+    robbery: s => [s.robberyCount || 0, 1],
+    taxi: s => [s.taxiDone || 0, 1]
+  };
+  function achProgress(id) {
+    const f = ACH_PROGRESS[id];
+    if (!f) return null;
+    try {
+      const pair = f(state);
+      return pair && Number.isFinite(pair[0]) && pair[1] > 0 ? [Math.min(pair[0], pair[1]), pair[1]] : null;
+    } catch (e) { return null; }
+  }
   let lastAchCheck = 0;
   function checkAchievements(force) {
     const now = Date.now();
@@ -4209,6 +4243,13 @@
         const owned = state.clothes.indexOf('hair_' + h) >= 0;
         add(T('hair.' + h) + (owned ? '' : ' — $' + HAIR_PRICES[i]), () => buyHair(i), state.hairStyle === h || (!owned && state.money < HAIR_PRICES[i]), state.hairStyle === h ? T('outfit.current') : owned ? '' : T('shop.buy'));
       });
+    } else if (kind === 'coopRobberySetup') {
+      const rk = prop && prop.robberyKind === 'bank' ? 'bank' : 'store';
+      eyebrow = T('coop.roleTitle'); title = T('coop.roleTitle');
+      text = T('coop.roleText');
+      add(T('coop.roleLookout'), () => { hideSheets(); startRobbery(rk, true, 'lookout'); });
+      add(T('coop.roleDriver'), () => { hideSheets(); startRobbery(rk, true, 'driver'); });
+      add(T('coop.roleHacker'), () => { hideSheets(); startRobbery(rk, true, 'hacker'); });
     } else if (kind === 'cashier') {
       const closed = (state.storeClosedUntil || 0) > state.day;
       eyebrow = T('activity.cashier'); title = T('activity.cashier');
@@ -4216,7 +4257,7 @@
       add(T('activity.startShift'), () => { hideSheets(); startStoreShift('cashier'); }, closed || state.energy < 20, closed ? T('robbery.closedStore') : T('hub.jobEnergy', { n: 20 }));
       add(T('robbery.store'), () => { hideSheets(); startRobbery('store'); }, closed || !hasPistol(), closed ? T('robbery.closedStore') : T('robbery.needGun'));
       if (coopPartnerNear()) {
-        add(T('coop.robberyStore'), () => { hideSheets(); startRobbery('store', true); }, closed || !hasPistol(), closed ? T('robbery.closedStore') : T('robbery.needGun'));
+        add(T('coop.robberyStore'), () => { hideSheets(); openActivity('coopRobberySetup', { robberyKind: 'store' }); }, closed || !hasPistol(), closed ? T('robbery.closedStore') : T('robbery.needGun'));
       }
     } else if (kind === 'merch') {
       eyebrow = T('activity.merch'); title = T('activity.merch');
@@ -4849,7 +4890,7 @@
       }
       add(T('robbery.bank'), () => { hideSheets(); startRobbery('bank'); }, closed || !hasPistol(), closed ? T('robbery.closedBank') : T('robbery.needGun'));
       if (coopPartnerNear()) {
-        add(T('coop.robberyBank'), () => { hideSheets(); startRobbery('bank', true); }, closed || !hasPistol(), closed ? T('robbery.closedBank') : T('robbery.needGun'));
+        add(T('coop.robberyBank'), () => { hideSheets(); openActivity('coopRobberySetup', { robberyKind: 'bank' }); }, closed || !hasPistol(), closed ? T('robbery.closedBank') : T('robbery.needGun'));
       }
     } else if (kind === 'impound') {
       eyebrow = T('impound.title'); title = T('impound.title');
@@ -4941,7 +4982,10 @@
     });
   }
   function startConsoleScene(coop) {
-    if (!window.GAME_CONSOLE) return;
+    if (!window.GAME_CONSOLE) {
+      if (window.GAME_LAZY) window.GAME_LAZY.ensure('console').then(ok => { if (ok) startConsoleScene(coop); });
+      return;
+    }
     overlay = 'console';
     els.body.classList.add('modal-open');
     window.GAME_CONSOLE.open(() => {
@@ -5477,11 +5521,11 @@
     if (co.peer.loc !== state.loc) return false;
     return Math.hypot(co.peer.x - player.x, co.peer.y - player.y) < (range || 220);
   }
-  function startRobbery(kind, partner) {
+  function startRobbery(kind, partner, role) {
     if (pregnancyLocked()) return;
     if (!hasPistol()) { toast(T('robbery.needGun'), '', '!'); return; }
     if (!window.GAME_ROBBERY) {
-      if (window.GAME_LAZY) window.GAME_LAZY.ensure('robbery').then(ok => { if (ok) startRobbery(kind, partner); });
+      if (window.GAME_LAZY) window.GAME_LAZY.ensure('robbery').then(ok => { if (ok) startRobbery(kind, partner, role); });
       return;
     }
     if (overlay) hideSheets();
@@ -5491,6 +5535,7 @@
       kind,
       mask: !!state.mask,
       partner: !!partner,
+      role: role || '',
       lockpick: state.lockpick || 0,
       drill: state.drill || 0,
       onDone: (res) => {
@@ -5534,6 +5579,7 @@
         }
         const baseWanted = kind === 'bank' ? 4 : 2;
         state.wanted = Math.min(5, Math.max(state.wanted || 0, Math.max(1, baseWanted - (state.mask ? 1 : 0))));
+        if (res.role === 'driver') state.wanted = Math.max(1, state.wanted - 1);
         if (window.GAME_POLICE) window.GAME_POLICE.clear();
         if (state.loc === 'street' && window.GAME_POLICE) window.GAME_POLICE.startChase(player.x, player.y, state.wanted);
         toast(T('robbery.police'), '', '!');
@@ -5626,7 +5672,10 @@
     save();
   }
   function startPostGame() {
-    if (!window.GAME_POST) { toast(T('post.tooLow'), '', '!'); return; }
+    if (!window.GAME_POST) {
+      if (window.GAME_LAZY) window.GAME_LAZY.ensure('post').then(ok => { if (ok) startPostGame(); });
+      return;
+    }
     if (state.energy < 20) { toast(T('post.tooLow'), '', '⚡'); return; }
     if (overlay) hideSheets();
     useEnergy(20);
@@ -6630,7 +6679,11 @@
     }
   }
   function startPregnancyTest() {
-    if (overlay || !window.GAME_PREGNANCY) return;
+    if (overlay) return;
+    if (!window.GAME_PREGNANCY) {
+      if (window.GAME_LAZY) window.GAME_LAZY.ensure('pregnancy').then(ok => { if (ok) startPregnancyTest(); });
+      return;
+    }
     overlay = 'pregnancy';
     els.body.classList.add('modal-open');
     window.GAME_PREGNANCY.open({
@@ -6646,7 +6699,11 @@
     });
   }
   function startBirth() {
-    if (overlay || !window.GAME_BIRTH) return;
+    if (overlay) return;
+    if (!window.GAME_BIRTH) {
+      if (window.GAME_LAZY) window.GAME_LAZY.ensure('birth').then(ok => { if (ok) startBirth(); });
+      return;
+    }
     overlay = 'birth';
     els.body.classList.add('modal-open');
     window.GAME_BIRTH.open({
@@ -7189,7 +7246,9 @@
       '<div class="jgrid">' +
       ACH.map(([id]) => {
         const got = (state.ach || []).indexOf(id) >= 0;
-        return '<div class="jrow"><span>' + (got ? '🏆 ' : '🔒 ') + T('ach.' + id) + '</span><strong>' + (got ? T('ach.done') : '') + '</strong></div>';
+        const p = got ? null : achProgress(id);
+        const val = got ? T('ach.done') : p ? p[0] + ' / ' + p[1] : '';
+        return '<div class="jrow"><span>' + (got ? '🏆 ' : '🔒 ') + T('ach.' + id) + '</span><strong>' + val + '</strong></div>';
       }).join('') +
       '</div>';
   }
@@ -7344,6 +7403,10 @@
     }
     if (kind === 'prison' && !window.GAME_PRISON && window.GAME_LAZY) {
       window.GAME_LAZY.ensure('prison').then(ok => { if (ok) showEnding(forceKind); });
+      return;
+    }
+    if ((kind === 'crime' || kind === 'escape' || kind === 'airport') && !window.GAME_FINALE && window.GAME_LAZY) {
+      window.GAME_LAZY.ensure('finale').then(ok => { if (ok) showEnding(forceKind); });
       return;
     }
     mode = 'ending'; overlay = 'ending';
@@ -7874,7 +7937,7 @@
     if (el) el.hidden = true;
     if (overlay === 'tutorial') overlay = null;
     els.body.classList.remove('modal-open');
-    try { localStorage.setItem('alice-ufa-tutorial-v1', '1'); } catch (e) { /* ignore */ }
+    try { localStorage.setItem('alice-ufa-tutorial-v2', '1'); } catch (e) { /* ignore */ }
     updateHint();
   }
   const tutorialDoneBtn = document.getElementById('tutorialDone');

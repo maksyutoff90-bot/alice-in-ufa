@@ -11,7 +11,12 @@
     prison: { file: 'js/prison.min.js', source: 'js/prison.js' },
     online: { file: 'js/online.min.js', source: 'js/online.js' },
     store: { file: 'js/store.min.js', source: 'js/store.js' },
-    robbery: { file: 'js/robbery.min.js', source: 'js/robbery.js' }
+    robbery: { file: 'js/robbery.min.js', source: 'js/robbery.js' },
+    post: { file: 'js/post.min.js', source: 'js/post.js' },
+    console: { file: 'js/console.min.js', source: 'js/console.js' },
+    pregnancy: { file: 'js/pregnancy.min.js', source: 'js/pregnancy.js' },
+    birth: { file: 'js/birth.min.js', source: 'js/birth.js' },
+    finale: { file: 'js/finale.min.js', source: 'js/finale.js' }
   };
   const loading = {};
 

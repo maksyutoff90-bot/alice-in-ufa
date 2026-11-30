@@ -16,7 +16,7 @@ const nodemailer = require('nodemailer');
 
 const ROOT = __dirname;
 loadEnv();
-const DATA_DIR = process.env.DATA_DIR || ROOT;
+const DATA_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : ROOT);
 try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) { /* ignore */ }
 const PORT = Number(process.env.PORT) || 8790;
 const HOST = process.env.HOST || '0.0.0.0';
