@@ -269,7 +269,7 @@
       'prison.tears': 'Tears fall on the photo.',
       'prison.end': 'The end',
       'console.done': 'An evening with the console. +5 energy',
-      'outfit.pink': 'Pink trench',
+      'outfit.cream': 'Cream puffer',
       'outfit.blue': 'Blue suit',
       'outfit.night': 'Evening look',
       'outfit.mint': 'Mint look',

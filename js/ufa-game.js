@@ -3742,7 +3742,7 @@
     const dist = Math.round(Math.hypot(nav.x - hero.x, nav.y - hero.y) / TILE * 4);
     drawWorldLabel(dist + (I.lang === 'en' ? ' m' : ' м'), ax, ay + (ay > H / 2 ? -13 : 15), '#ffe8b0');
   }
-  const PLAYER_LOOK = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'none', pants: '#2f3d4d', pin: 'heart', noStar: true, backpack: false, hero: 'alice' };
+  const PLAYER_LOOK = { skin: '#f0cfb2', hair: '#6b3a22', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', coat: '#f3e6c5', scarf: '#fff8ea', hatType: 'none', pants: '#14141d', pin: 'heart', noStar: true, backpack: false, hero: 'alice' };
   (function loadHeroSprites() {
     const load = (name, src) => {
       try {
@@ -3766,7 +3766,7 @@
     loadTex('wallpaper', 'assets/tex-wallpaper.png?v=1');
   })();
   const OUTFITS = [
-    { coat: '#e08aa8', scarf: '#fff0d8', pants: '#2f3d4d', hair: '#241a18', price: 0 },
+    { coat: '#f3e6c5', scarf: '#fff8ea', pants: '#14141d', hair: '#6b3a22', price: 0 },
     { coat: '#7fb8d8', scarf: '#f4ead6', pants: '#e8dcc8', hair: '#241a18', price: 0 },
     { coat: '#3a2f44', scarf: '#c8443b', pants: '#2a2530', hair: '#241a18', price: 0 },
     { coat: '#8fd8b8', scarf: '#f0fff4', pants: '#2f4d44', hair: '#3b2a20', price: 180 },
@@ -3777,7 +3777,7 @@
   ];
   const HAIR_STYLES = ['long', 'short', 'ponytail', 'braids', 'bald', 'buzz', 'undercut', 'mohawk'];
   const HAIR_PRICES = [0, 60, 90, 120, 220, 160, 200, 260];
-  const OUTFIT_KEYS = ['pink', 'blue', 'night', 'mint', 'red', 'gold', 'black', 'white'];
+  const OUTFIT_KEYS = ['cream', 'blue', 'night', 'mint', 'red', 'gold', 'black', 'white'];
   const ACH = [
     ['start', s => !!s.started],
     ['money100', s => s.money >= 100],
@@ -4500,7 +4500,7 @@
     } else if (kind === 'mirror') {
       text = T('activity.mirrorText');
       add(T('activity.practice'), () => { if (!useEnergy(10)) return; state.skill++; addTime(30); updateHUD(); save(); toast(T('toast.master', { n: state.skill }), 'ok', '✦'); renderActivity(kind); }, state.energy < 10, T('toast.needEnergy'));
-      add(T('outfit.pink'), () => setOutfit(0), state.outfit === 0, state.outfit === 0 ? T('outfit.current') : '');
+      add(T('outfit.cream'), () => setOutfit(0), state.outfit === 0, state.outfit === 0 ? T('outfit.current') : '');
       add(T('outfit.blue'), () => setOutfit(1), state.outfit === 1, state.outfit === 1 ? T('outfit.current') : '');
       add(T('outfit.night'), () => setOutfit(2), state.outfit === 2, state.outfit === 2 ? T('outfit.current') : '');
       OUTFITS.forEach((o, i) => {
