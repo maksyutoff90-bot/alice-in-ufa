@@ -3737,12 +3737,15 @@
     drawWorldLabel(dist + (I.lang === 'en' ? ' m' : ' м'), ax, ay + (ay > H / 2 ? -13 : 15), '#ffe8b0');
   }
   const PLAYER_LOOK = { skin: '#f0cfb2', hair: '#241a18', hairStyle: 'long', eyes: 'almond', lips: '#c85a6a', blush: '#e8a0a8', coat: '#e08aa8', scarf: '#fff0d8', hatType: 'none', pants: '#2f3d4d', pin: 'heart', noStar: true, backpack: false, hero: 'alice' };
-  (function loadAliceHero() {
-    try {
-      const img = new Image();
-      img.onload = () => { if (ART.setHeroSheet) ART.setHeroSheet(img); };
-      img.src = 'assets/alice-hero.png?v=3';
-    } catch (e) { /* остаёмся на процедурном спрайте */ }
+  (function loadHeroSprites() {
+    const load = (name, src) => {
+      try {
+        const img = new Image();
+        img.onload = () => { if (ART.setHeroSheet) ART.setHeroSheet(name, img); };
+        img.src = src;
+      } catch (e) { /* остаёмся на процедурном спрайте */ }
+    };
+    load('alice', 'assets/alice-hero.png?v=4');
   })();
   const OUTFITS = [
     { coat: '#e08aa8', scarf: '#fff0d8', pants: '#2f3d4d', hair: '#241a18', price: 0 },

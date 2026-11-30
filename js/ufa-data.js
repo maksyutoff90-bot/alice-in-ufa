@@ -531,7 +531,7 @@
     spawn: [11, 10],
     npc: {
       name: 'Роберт', role: 'твой парень', x: 7, y: 6,
-      look: { skin: '#e3b48d', hair: '#3b2a20', coat: '#c8443b', hat: '#c8443b', hatType: 'none', scarf: '#a83232', pants: '#315f8f', noStar: true },
+      look: { skin: '#e3b48d', hair: '#3b2a20', coat: '#c8443b', hat: '#c8443b', hatType: 'none', scarf: '#a83232', pants: '#315f8f', noStar: true, hero: 'robert' },
       greeting: [
         'Доброе утро, Элис! Как тебе наша квартира в Уфе?',
         'Мы переехали совсем недавно. Твоя цель — заработать $50 000 на квартиру в Таиланде и собственную студию макияжа.',

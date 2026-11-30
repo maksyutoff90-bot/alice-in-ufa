@@ -438,21 +438,24 @@
     }
   }
 
-  /* ------------------ герой-спрайт (Алиса, 64x64, 4 направления) ------------------ */
-  let heroSheet = null;
+  /* ------------------ герои-спрайты (64x64, 4 направления) ------------------ */
+  const heroSheets = {};
   const heroCache = {};
-  function setHeroSheet(img) {
-    heroSheet = img;
+  function setHeroSheet(name, img) {
+    heroSheets[name] = img;
     for (const k in heroCache) delete heroCache[k];
   }
-  function heroTintedSheet(look) {
-    const key = (look.coat || '') + '|' + (look.pants || '');
+  function heroSheetFor(look, name) {
+    const src = heroSheets[name];
+    if (!src) return null;
+    if (name !== 'alice') return src;
+    const key = name + '|' + (look.coat || '') + '|' + (look.pants || '');
     if (heroCache[key]) return heroCache[key];
     const cv = document.createElement('canvas');
-    cv.width = heroSheet.width; cv.height = heroSheet.height;
+    cv.width = src.width; cv.height = src.height;
     const cx = cv.getContext('2d');
     cx.imageSmoothingEnabled = false;
-    cx.drawImage(heroSheet, 0, 0);
+    cx.drawImage(src, 0, 0);
     const img = cx.getImageData(0, 0, cv.width, cv.height);
     const d = img.data;
     const coat = look.coat || '#f3e6c5';
@@ -476,8 +479,9 @@
     return cv;
   }
   let heroPrevX = null, heroPrevY = null, heroPhase = 0, heroLastT = 0;
-  function drawHeroSprite(c, px, py, look, dir, frame) {
-    const sheet = heroTintedSheet(look);
+  function drawHeroSprite(c, px, py, look, dir, frame, name) {
+    const sheet = heroSheetFor(look, name);
+    if (!sheet) return;
     const now = performance.now();
     const ix = Math.round(px), iy = Math.round(py);
     const moving = heroPrevX !== null && (ix !== heroPrevX || iy !== heroPrevY);
@@ -502,8 +506,9 @@
 
   function drawPerson(c, px, py, look, dir, frame, scale, opts) {
     opts = opts || {};
-    if (look && look.hero === 'alice' && heroSheet && heroSheet.complete && heroSheet.naturalWidth) {
-      drawHeroSprite(c, px, py, look, dir, frame);
+    const hs = look && look.hero && heroSheets[look.hero];
+    if (hs && hs.complete && hs.naturalWidth) {
+      drawHeroSprite(c, px, py, look, dir, frame, look.hero);
       return;
     }
     const s = scale || 1;
