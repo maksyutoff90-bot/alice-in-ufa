@@ -16,7 +16,8 @@
     console: { file: 'js/console.min.js', source: 'js/console.js' },
     pregnancy: { file: 'js/pregnancy.min.js', source: 'js/pregnancy.js' },
     birth: { file: 'js/birth.min.js', source: 'js/birth.js' },
-    finale: { file: 'js/finale.min.js', source: 'js/finale.js' }
+    finale: { file: 'js/finale.min.js', source: 'js/finale.js' },
+    wedding: { file: 'js/wedding.min.js', source: 'js/wedding.js' }
   };
   const loading = {};
 

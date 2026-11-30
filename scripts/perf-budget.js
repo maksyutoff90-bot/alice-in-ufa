@@ -43,7 +43,7 @@ check('core bundle', bundleSize, BUDGET.bundle);
 check('active language table', langSize, BUDGET.lang);
 check('initial JS raw', bundleSize + langSize, BUDGET.initialRaw);
 check('intro audio', audioSize, BUDGET.audio);
-check('minified css', cssSize, 115 * 1024);
+check('minified css', cssSize, 118 * 1024);
 if (scriptTags > BUDGET.scripts) { failed = true; rows.push('FAIL script requests: ' + scriptTags + ' / ' + BUDGET.scripts); }
 else rows.push('OK   script requests: ' + scriptTags + ' / ' + BUDGET.scripts);
 

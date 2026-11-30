@@ -34,7 +34,7 @@ const CORE = [
   'js/jobintro.js',
   'js/ufa-game.js'
 ];
-const LAZY = ['js/slots.js', 'js/roach.js', 'js/beach.js', 'js/prison.js', 'js/online.js', 'js/store.js', 'js/robbery.js', 'js/post.js', 'js/console.js', 'js/pregnancy.js', 'js/birth.js', 'js/finale.js'];
+const LAZY = ['js/slots.js', 'js/roach.js', 'js/beach.js', 'js/prison.js', 'js/online.js', 'js/store.js', 'js/robbery.js', 'js/post.js', 'js/console.js', 'js/pregnancy.js', 'js/birth.js', 'js/finale.js', 'js/wedding.js'];
 const LANGS = [
   { src: 'js/strings-ru.js', out: 'js/i18n-ru.min.js' },
   { src: 'js/strings-en.js', out: 'js/i18n-en.min.js' }

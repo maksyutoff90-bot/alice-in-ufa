@@ -2183,6 +2183,11 @@
         state.seasonSeen = si + 1;
         if (state.day > 1) toast(T('season.changed', { name: T('season.' + SEASONS[si]) }), 'ok', '🍂');
       }
+      if (state.married && state.weddingDay && state.day > state.weddingDay && (state.day - state.weddingDay) % 30 === 0) {
+        state.romance = clamp((state.romance || 0) + 10, 0, 100);
+        toast(T('wedding.anniversary', { n: Math.floor((state.day - state.weddingDay) / 30) }), 'ok', '💍');
+        updateHUD(); save();
+      }
       if (state.day % 30 === 0) {
         toast(T('holiday.' + (((state.day / 30 - 1) % 3) + 1)), 'ok', '🎉');
         const total = savings();
@@ -4233,16 +4238,7 @@
         });
       }
       if (!state.married && (state.romance || 0) >= 100 && !state.robertLeft) {
-        add(T('activity.wedding'), () => {
-          if (!spend(1000)) return;
-          state.married = true;
-          state.weddingDay = state.day;
-          state.romance = 100;
-          addTime(180);
-          updateHUD(); save();
-          toast(T('activity.weddingText'), 'ok', '💍');
-          hideSheets();
-        }, state.money < 1000, T('bank.noMoney'));
+        add(T('activity.wedding'), startWedding, state.money < 1000, T('bank.noMoney'));
       }
     } else if (kind === 'mirror') {
       text = T('activity.mirrorText');
@@ -5546,6 +5542,29 @@
     if (!co || !co.active || !co.peer) return false;
     if (co.peer.loc !== state.loc) return false;
     return Math.hypot(co.peer.x - player.x, co.peer.y - player.y) < (range || 220);
+  }
+  function startWedding() {
+    if (state.married || (state.romance || 0) < 100) return;
+    if (state.money < 1000) { toast(T('bank.noMoney'), '', '💍'); return; }
+    if (!window.GAME_WEDDING) {
+      if (window.GAME_LAZY) window.GAME_LAZY.ensure('wedding').then(ok => { if (ok) startWedding(); });
+      return;
+    }
+    if (!spend(1000)) return;
+    if (overlay) hideSheets();
+    overlay = 'wedding';
+    els.body.classList.add('modal-open');
+    window.GAME_WEDDING.open(() => {
+      overlay = null;
+      els.body.classList.remove('modal-open');
+      state.married = true;
+      state.weddingDay = state.day;
+      state.romance = 100;
+      addTime(180);
+      updateHUD(); save();
+      toast(T('wedding.done'), 'ok', '💍');
+      updateHint();
+    });
   }
   function startRobbery(kind, partner, role) {
     if (pregnancyLocked()) return;
@@ -7057,7 +7076,7 @@
     if (overlay === 'slots' && window.GAME_SLOTS && window.GAME_SLOTS.active) window.GAME_SLOTS.abort();
     if (overlay === 'roach' && window.GAME_ROACH && window.GAME_ROACH.active) { window.GAME_ROACH.abort(); roachBusy = false; }
     if (overlay === 'transit' && window.GAME_TRANSIT && window.GAME_TRANSIT.active) window.GAME_TRANSIT.abort();
-    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('achScreen'), document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('faintScreen'), document.getElementById('pregnancyScreen'), document.getElementById('birthScreen'), document.getElementById('touchTutorial'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen'), document.getElementById('pauseScreen')].forEach(e => { if (e) e.hidden = true; });
+    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('achScreen'), document.getElementById('weddingScreen'), document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('faintScreen'), document.getElementById('pregnancyScreen'), document.getElementById('birthScreen'), document.getElementById('touchTutorial'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen'), document.getElementById('pauseScreen')].forEach(e => { if (e) e.hidden = true; });
     overlay = null; els.body.classList.remove('modal-open');
     AUDIO.sfx('close');
     updateHint();
