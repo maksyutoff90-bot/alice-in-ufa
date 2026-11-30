@@ -500,6 +500,7 @@
       loc, w: mw, h: mh, ground: ART.buildGround(loc), entities: ART.mapEntities(loc),
       props: baseProps.map(p => Object.assign({}, p)), npcs, solids, minimap: null
     };
+    window.__scene = scene;
     if (loc.id === 'street') scene.minimap = makeMinimap(scene);
     ensureDealer();
     initOwnerRoutine(loc.id);
@@ -3745,7 +3746,8 @@
         img.src = src;
       } catch (e) { /* остаёмся на процедурном спрайте */ }
     };
-    load('alice', 'assets/alice-hero.png?v=5');
+    load('alice', 'assets/alice-hero.png?v=6');
+    load('robert', 'assets/robert-hero.png?v=2');
   })();
   const OUTFITS = [
     { coat: '#e08aa8', scarf: '#fff0d8', pants: '#2f3d4d', hair: '#241a18', price: 0 },

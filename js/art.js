@@ -489,8 +489,8 @@
     heroPrevX = ix; heroPrevY = iy;
     const row = dir === 'right' ? 1 : dir === 'up' ? 2 : dir === 'left' ? 3 : 0;
     const col = moving ? 1 + Math.floor(heroPhase) : 0;
-    const CW = 64, CH = 64;
-    const DW = 56, DH = 56;
+    const CW = 128, CH = 128;
+    const DW = 128, DH = 128;
     const dx = Math.round(px) - DW / 2;
     const dy = Math.round(py) - (DH - 1);
     c.save();
