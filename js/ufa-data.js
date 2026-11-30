@@ -381,7 +381,7 @@
     bld(99, 23, 5, 5, 101, {
       kind: 'pharmacy', sign: 'АПТЕКА', signEn: 'PHARMACY', sub: '24 ЧАСА', subEn: 'OPEN 24H',
       address: '3', title: 'Аптека', titleEn: 'Pharmacy',
-      action: 'hubTab', hubTab: 'shop'
+      action: 'enter', to: 'pharmacy', spawn: [5, 10]
     }),
     bld(88, 15, 14, 5, 92, {
       kind: 'generic', sign: 'ТЦ УФА', signEn: 'UFA MALL', sub: 'МАГАЗИНЫ', subEn: 'SHOPS',
@@ -455,7 +455,7 @@
     bld(64, 67, 8, 5, 68, {
       kind: 'photo', sign: 'ФОТО', signEn: 'PHOTO', sub: 'СТУДИЯ', subEn: 'STUDIO',
       address: '4', title: 'Фотостудия', titleEn: 'Photo studio',
-      action: 'photo'
+      action: 'enter', to: 'photoStudio', spawn: [5, 10]
     }),
     bld(74, 67, 8, 5, 78, {
       kind: 'bakery', sign: 'ПЕКАРНЯ', signEn: 'BAKERY', sub: 'ВЫПЕЧКА', subEn: 'PASTRY',
@@ -795,6 +795,89 @@
       { type: 'storeShelf', x: 16, y: 3, w: 3, h: 2, cat: 'produce', action: 'hubTab', hubTab: 'shop', title: 'Мёд и чай', titleEn: 'Honey and tea' },
       { type: 'plant', x: 20, y: 11, w: 1, h: 1 },
       { type: 'door', x: 3, y: 12, w: 2, h: 2, action: 'door', to: 'street', spawn: [46, 72], title: 'Выйти на улицу', titleEn: 'Go outside' }
+    ]
+  };
+
+  const PHARMACY_ROOM = {
+    id: 'pharmacy',
+    name: 'Аптека «Уфа»',
+    tag: 'Лекарства и витамины',
+    welcome: 'Прохладно, тихо и пахнет травами.',
+    ambient: 'none',
+    outdoor: false,
+    theme: STORE,
+    map: [
+      'wwwwwwwwwwwwwwwwwwwwwwww',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'wwwwwwwwwwwwwwwwwwwwwwww'
+    ],
+    spawn: [5, 10],
+    npc: {
+      name: 'Альбина', role: 'провизор', x: 8, y: 4,
+      look: { skin: '#f2cba8', hair: '#3b2a20', coat: '#e8eef4', hat: '#f4ead6', hatType: 'cap', item: 'bag', pants: '#33414f' },
+      greeting: ['Здравствуйте! Я Альбина, провизор.', 'Есть витамины, бинты и таблетки от всего.', 'Если ребёнок простудился — загляните сюда.'],
+      questions: [],
+      after: ['Будьте здоровы!']
+    },
+    props: [
+      { type: 'display', x: 4, y: 3, w: 4, h: 2, action: 'hubTab', hubTab: 'shop', title: 'Витрина', titleEn: 'Display' },
+      { type: 'storeShelf', x: 11, y: 3, w: 3, h: 2, cat: 'home', action: 'hubTab', hubTab: 'shop', title: 'Лекарства', titleEn: 'Medicine' },
+      { type: 'storeShelf', x: 16, y: 3, w: 3, h: 2, cat: 'produce', action: 'hubTab', hubTab: 'shop', title: 'Витамины', titleEn: 'Vitamins' },
+      { type: 'plant', x: 20, y: 11, w: 1, h: 1 },
+      { type: 'door', x: 3, y: 12, w: 2, h: 2, action: 'door', to: 'street', spawn: [101, 28], title: 'Выйти на улицу', titleEn: 'Go outside' }
+    ]
+  };
+
+  const PHOTO_ROOM = {
+    id: 'photoStudio',
+    name: 'Фотостудия «Свет»',
+    tag: 'Свет, камера и немного магии',
+    welcome: 'Белые стены, софтбоксы и запах бумаги.',
+    ambient: 'none',
+    outdoor: false,
+    theme: CAFE,
+    map: [
+      'wwwwwwwwwwwwwwwwwwwwwwww',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'wwwwwwwwwwwwwwwwwwwwwwww'
+    ],
+    spawn: [5, 10],
+    npc: {
+      name: 'Марк', role: 'фотограф', x: 8, y: 4, hours: [9, 20],
+      look: { skin: '#e0b08a', hair: '#3b2a20', coat: '#5b8f6a', hat: '#e8b45a', hatType: 'cap', item: 'camera', pants: '#3c4a55' },
+      greeting: ['Привет! Это моя студия.', 'Хочешь фото на память или заказ на макияж для съёмки?', 'Свет здесь лучший в Уфе.'],
+      questions: [],
+      after: ['Улыбнись!']
+    },
+    props: [
+      { type: 'display', x: 4, y: 3, w: 4, h: 2, action: 'photo', title: 'Фотозона', titleEn: 'Photo zone' },
+      { type: 'storeShelf', x: 12, y: 3, w: 3, h: 2, action: 'hubTab', hubTab: 'shop', title: 'Реквизит', titleEn: 'Props' },
+      { type: 'plant', x: 20, y: 11, w: 1, h: 1 },
+      { type: 'door', x: 3, y: 12, w: 2, h: 2, action: 'door', to: 'street', spawn: [68, 72], title: 'Выйти на улицу', titleEn: 'Go outside' }
     ]
   };
 
@@ -1258,7 +1341,7 @@
     ]
   };
 
-  const CITIES = [APARTMENT, STREET, SALON_ROOM, CAFE_ROOM, STORE_ROOM, MARKET_ROOM, BAKERY_ROOM, BAR_ROOM, CLUB_ROOM, METRO_ROOM, PRISON_ROOM, PRISON_SHOWER];
+  const CITIES = [APARTMENT, STREET, SALON_ROOM, CAFE_ROOM, STORE_ROOM, MARKET_ROOM, PHARMACY_ROOM, PHOTO_ROOM, BAKERY_ROOM, BAR_ROOM, CLUB_ROOM, METRO_ROOM, PRISON_ROOM, PRISON_SHOWER];
 
   const MAP_POINTS = {
     street: [50, 50],

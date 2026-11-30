@@ -201,7 +201,8 @@
       tg.imageSmoothingEnabled = false;
       tg.drawImage(out, 0, 0, 192, 120);
       const u = thumb.toDataURL('image/jpeg', 0.62);
-      state.photos.push({ u, d: state.day, l: current().name || '' });
+      const f = out.toDataURL('image/jpeg', 0.72);
+      state.photos.push({ u, f, d: state.day, l: current().name || '' });
       if (state.photos.length > 8) state.photos.shift();
       save();
     } catch (e) { /* ignore */ }
@@ -414,7 +415,7 @@
     st.jobShifts = clamp(Number(st.jobShifts) || 0, 0, 99999);
     st.saveVersion = clamp(Number(st.saveVersion) || 1, 1, 99);
     st.ngPlus = clamp(Number(st.ngPlus) || 0, 0, 99);
-    st.photos = Array.isArray(st.photos) ? st.photos.filter(p => p && typeof p.u === 'string' && p.u.indexOf('data:image/') === 0).slice(-8).map(p => ({ u: p.u.slice(0, 200000), d: clamp(Number(p.d) || 1, 1, 99999), l: String(p.l || '').slice(0, 24) })) : [];
+    st.photos = Array.isArray(st.photos) ? st.photos.filter(p => p && typeof p.u === 'string' && p.u.indexOf('data:image/') === 0).slice(-8).map(p => ({ u: p.u.slice(0, 200000), f: typeof p.f === 'string' && p.f.indexOf('data:image/') === 0 ? p.f.slice(0, 500000) : '', d: clamp(Number(p.d) || 1, 1, 99999), l: String(p.l || '').slice(0, 24) })) : [];
     st.souvenirs = Array.isArray(st.souvenirs) ? st.souvenirs.filter(x => typeof x === 'string').slice(0, 24) : [];
     if (!st.weapon) {
       for (const k of ['rocket', 'smg', 'pistol']) if (st.ammo[k] > 0) { st.weapon = k; break; }
@@ -2153,6 +2154,7 @@
     }
     if (invuln > 0) invuln -= dt;
     if (damageFlash > 0) damageFlash -= dt;
+    if (fireworksT > 0) fireworksT = Math.max(0, fireworksT - dt);
     if (storeScanFx > 0) storeScanFx -= dt;
     if (attackCool > 0) attackCool -= dt;
     if (attackAnim > 0) attackAnim -= dt;
@@ -2634,6 +2636,8 @@
   }
 
   let streetSceneTimer = 55;
+  let fireworksT = 0;
+  let fireworksParticles = [];
   let coopHomeSeen = false;
   function maybeCoopHome() {
     const co = window.GAME_WORLDCOOP;
@@ -2643,7 +2647,7 @@
       toast(T('coop.homeTogether', { name: co.peer.name || 'Robert' }), 'ok', '🏠');
     } else if (!together) coopHomeSeen = false;
   }
-  const SOUVENIRS = ['postcard', 'magnet', 'coin', 'ticket', 'shell', 'badge', 'photo', 'keychain'];
+  const SOUVENIRS = ['postcard', 'magnet', 'coin', 'ticket', 'shell', 'badge', 'photo', 'keychain', 'theater', 'honey', 'tram', 'globe'];
   const STREET_EVENTS = [
     {
       id: 'wallet',
@@ -2691,6 +2695,72 @@
     else if (i === 2) { state.energy = clamp(state.energy + 3, 0, 100); updateHUD(); }
     else if (i === 4) { state.romance = clamp((state.romance || 0) + 1, 0, 100); save(); }
     else if (i === 6) { state.energy = clamp(state.energy + 5, 0, 100); updateHUD(); }
+  }
+  function startFireworks() {
+    fireworksT = 4.5;
+    fireworksParticles = [];
+    const colors = ['#ffd98a', '#e05a8f', '#9fe0a8', '#8ad4ff', '#ff7a5e', '#f0b0ff'];
+    for (let i = 0; i < 56; i++) {
+      fireworksParticles.push({
+        x: 50 + Math.random() * 284,
+        y: 40 + Math.random() * 90,
+        c: colors[i % colors.length],
+        d: Math.random() * 1.6,
+        r: 10 + Math.random() * 22,
+        s: 0.8 + Math.random() * 1.2
+      });
+    }
+    if (window.GAME_AUDIO) AUDIO.sfx('level');
+  }
+  function drawFireworks(t) {
+    if (fireworksT <= 0) return;
+    for (const p of fireworksParticles) {
+      const age = (4.5 - fireworksT) - p.d;
+      if (age < 0 || age > 2.4) continue;
+      const a = Math.max(0, 1 - age / 2.4);
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = p.c;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * age * p.s + 2, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let k = 0; k < 6; k++) {
+        const ang = k * Math.PI / 3 + p.d;
+        const rr = p.r * age * p.s + 2;
+        ctx.fillStyle = p.c;
+        ctx.fillRect(p.x + Math.cos(ang) * rr - 1, p.y + Math.sin(ang) * rr - 1, 2, 2);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawSeasonGround(t) {
+    if (!scene || scene.loc.id !== 'street') return;
+    const s = seasonOf(state.day);
+    for (let i = 0; i < 26; i++) {
+      const x = cam.x + ((i * 61) % (W + 40)) - 20;
+      const y = cam.y + ((i * 43) % (H + 30)) - 15;
+      const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+      if (tx < 0 || ty < 0 || tx >= scene.w || ty >= scene.h) continue;
+      if (scene.solids && scene.solids[ty * scene.w + tx]) continue;
+      if (s === 'autumn') {
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = i % 2 ? '#c8602a' : '#d9a64f';
+        ctx.fillRect(x, y, 3, 2);
+      } else if (s === 'winter') {
+        ctx.globalAlpha = 0.16;
+        ctx.fillStyle = '#f4f9fc';
+        ctx.beginPath(); ctx.ellipse(x, y, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+      } else if (s === 'spring') {
+        ctx.globalAlpha = 0.4;
+        ctx.fillStyle = i % 2 ? '#f0b0c0' : '#ffe0e8';
+        ctx.fillRect(x, y, 2, 2);
+      } else {
+        ctx.globalAlpha = 0.08;
+        ctx.fillStyle = '#ffe8b0';
+        ctx.fillRect(x, y, 4, 1);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
   function drawSeasonFX(t) {
     const s = seasonOf(state.day);
@@ -2826,6 +2896,7 @@
     ctx.translate(-Math.round(cam.x) + swayX, -Math.round(cam.y) + swayY);
     ctx.drawImage(scene.ground, 0, 0);
     drawWeatherGround(t);
+    drawSeasonGround(t);
     drawParking(t);
     ART.drawWaterAnim(ctx, scene.loc, t, { x: cam.x, y: cam.y, w: W, h: H });
     if (scene.loc.bunting) for (const line of scene.loc.bunting) ART.drawBunting(ctx, line, scene.loc.theme, t);
@@ -3275,6 +3346,7 @@
     }
     if (state.loc === 'street' && state.day % 30 === 0) drawHolidayLights(t);
     ctx.restore();
+    if (fireworksT > 0) drawFireworks(t);
     const ph = phaseOf();
     if (ph === 'night') { ctx.fillStyle = 'rgba(7,14,38,.32)'; ctx.fillRect(0, 0, W, H); }
     else if (ph === 'evening') { ctx.fillStyle = 'rgba(255,140,70,.06)'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = 'rgba(30,20,60,.1)'; ctx.fillRect(0, 0, W, H); }
@@ -4956,7 +5028,7 @@
     } else if (kind === 'fair') {
       eyebrow = T('fair.kicker'); title = T('fair.title');
       text = T('fair.text');
-      add(T('fair.fireworks'), () => { hideSheets(); startSideJob({ mode: 'timing', title: T('fair.fireworks'), text: T('fair.fireworksText'), rounds: 3, payPerHit: 70, energy: 5, time: 60, label: T('fair.prize') }); }, state.energy < 5, T('toast.needEnergy'));
+      add(T('fair.fireworks'), () => { hideSheets(); startSideJob({ mode: 'timing', title: T('fair.fireworks'), text: T('fair.fireworksText'), rounds: 3, payPerHit: 70, energy: 5, time: 60, label: T('fair.prize'), onDone: () => startFireworks() }); }, state.energy < 5, T('toast.needEnergy'));
       add(T('fair.lottery'), () => {
         if (!spend(50)) return;
         const r = Math.random();
@@ -7206,7 +7278,7 @@
     if (overlay === 'slots' && window.GAME_SLOTS && window.GAME_SLOTS.active) window.GAME_SLOTS.abort();
     if (overlay === 'roach' && window.GAME_ROACH && window.GAME_ROACH.active) { window.GAME_ROACH.abort(); roachBusy = false; }
     if (overlay === 'transit' && window.GAME_TRANSIT && window.GAME_TRANSIT.active) window.GAME_TRANSIT.abort();
-    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('achScreen'), document.getElementById('weddingScreen'), document.getElementById('heistScreen'), document.getElementById('albumScreen'), document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('faintScreen'), document.getElementById('pregnancyScreen'), document.getElementById('birthScreen'), document.getElementById('touchTutorial'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen'), document.getElementById('pauseScreen')].forEach(e => { if (e) e.hidden = true; });
+    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('achScreen'), document.getElementById('weddingScreen'), document.getElementById('heistScreen'), document.getElementById('albumScreen'), document.getElementById('albumView'), document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('faintScreen'), document.getElementById('pregnancyScreen'), document.getElementById('birthScreen'), document.getElementById('touchTutorial'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen'), document.getElementById('pauseScreen')].forEach(e => { if (e) e.hidden = true; });
     overlay = null; els.body.classList.remove('modal-open');
     AUDIO.sfx('close');
     updateHint();
@@ -7536,8 +7608,21 @@
     if (!grid || !souv) return;
     const photos = state.photos || [];
     grid.innerHTML = photos.length
-      ? photos.slice().reverse().map(p => '<div class="album-shot"><img src="' + p.u + '" alt=""><span>#' + p.d + (p.l ? ' · ' + p.l : '') + '</span></div>').join('')
+      ? photos.map((p, idx) => ({ p, idx })).reverse().map(({ p, idx }) => '<button type="button" class="album-shot" data-i="' + idx + '"><img src="' + p.u + '" alt=""><span>#' + p.d + (p.l ? ' · ' + p.l : '') + '</span></button>').join('')
       : '<div class="album-empty">' + T('album.noPhotos') + '</div>';
+    grid.onclick = e => {
+      const b = e.target.closest('.album-shot');
+      if (!b) return;
+      const p = photos[Number(b.getAttribute('data-i'))];
+      if (!p) return;
+      const view = document.getElementById('albumView');
+      const img = document.getElementById('albumViewImg');
+      if (!view || !img) return;
+      img.src = p.f || p.u;
+      view.hidden = false;
+      overlay = 'albumView';
+      els.body.classList.add('modal-open');
+    };
     souv.innerHTML = SOUVENIRS.map(id => {
       const got = (state.souvenirs || []).indexOf(id) >= 0;
       return '<div class="album-souvenir ' + (got ? 'got' : '') + '">' + (got ? '★ ' : '☆ ') + T('souvenir.' + id) + '</div>';
@@ -8306,6 +8391,14 @@
   [['achFilterAll', 'all'], ['achFilterGot', 'got'], ['achFilterLocked', 'locked']].forEach(([id, key]) => {
     const b = document.getElementById(id);
     if (b) b.addEventListener('click', () => { achFilter = key; renderAchievements(); });
+  });
+  const albumViewClose = document.getElementById('albumViewClose');
+  if (albumViewClose) albumViewClose.addEventListener('click', () => {
+    const v = document.getElementById('albumView');
+    if (v) v.hidden = true;
+    if (overlay === 'albumView') overlay = null;
+    els.body.classList.remove('modal-open');
+    updateHint();
   });
 
   const saveSlotsEl = document.getElementById('saveSlots');

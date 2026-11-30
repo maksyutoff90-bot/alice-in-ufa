@@ -1259,6 +1259,9 @@ body.using-touch .arcade-foot{display:block}
 .album-souvenir{padding:8px 6px;border:1px solid var(--line-soft);background:rgba(255,255,255,.03);font-size:11px;color:var(--muted);text-align:center}
 .album-souvenir.got{border-color:rgba(232,180,90,.45);color:var(--cream);background:rgba(232,180,90,.07)}
 @media (max-width:640px){.album-grid{grid-template-columns:repeat(2,1fr)}.album-souvenirs{grid-template-columns:repeat(2,1fr)}}
+.album-view{background:rgba(3,6,10,.92)}
+.album-view-card{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:94vw}
+.album-view-card img{max-width:min(760px,94vw);max-height:78vh;image-rendering:pixelated;border:1px solid var(--line)}
 @media (max-width:640px){.ach-list{grid-template-columns:1fr}}
 .wedding-overlay{background:radial-gradient(90% 80% at 50% 20%,rgba(120,70,90,.55),rgba(5,8,14,.96))}
 .wedding-card{width:min(760px,96vw);padding:14px;background:#0c121c;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.6);text-align:center}
