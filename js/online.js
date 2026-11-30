@@ -680,6 +680,10 @@
         if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onHeist(m);
         return;
       }
+      if (m.type === 'world_prison') {
+        if (window.GAME_WORLDCOOP) window.GAME_WORLDCOOP.onPrison(m);
+        return;
+      }
       if (m.type === 'started') {
         started = true; state = m.state; keys = {};
         lobbyEl.hidden = true; gameWrap.hidden = false; overEl.hidden = true;

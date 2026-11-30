@@ -421,6 +421,7 @@ function makeRoom(kind) {
   return {
     code: code(), kind: kind === 'world' ? 'world' : 'game', players: [], started: false, tick: null,
     state: null, world: {}, worldQuest: { stage: 0, walk: 0 }, questTick: 0, worldMoney: null, worldBank: null, bankQuest: { stage: 0 }, worldTraffic: null,
+    wallets: { p1: null, p2: null },
     inputs: { p1: { left: false, right: false }, p2: { left: false, right: false } },
     createdAt: Date.now()
   };
@@ -598,6 +599,10 @@ wss.on('connection', ws => {
     if (room.kind === 'world') {
       if (m.type === 'world_state') {
         const st = m.state || {};
+        const prevWallet = room.wallets[player.role];
+        let money = Math.max(0, Math.min(999999, Math.round(Number(st.money) || 0)));
+        if (prevWallet != null && money > prevWallet + 30000) money = prevWallet + 30000;
+        room.wallets[player.role] = money;
         const clean = {
           x: Math.max(0, Math.min(4000, Number(st.x) || 0)),
           y: Math.max(0, Math.min(4000, Number(st.y) || 0)),
@@ -608,7 +613,7 @@ wss.on('connection', ws => {
           day: Math.max(1, Math.min(9999, Number(st.day) || 1)),
           time: Math.max(0, Math.min(1439, Number(st.time) || 0)),
           weather: ['clear', 'rain', 'snow'].indexOf(st.weather) !== -1 ? st.weather : 'clear',
-          money: Math.max(0, Math.min(999999, Math.round(Number(st.money) || 0))),
+          money,
           story: Math.max(0, Math.min(5, Number(st.story) || 0))
         };
         const prev = room.world[player.role];
@@ -664,7 +669,11 @@ wss.on('connection', ws => {
       }
       if (m.type === 'world_money') {
         if (room.worldMoney == null && player.role === 'p2') return;
-        room.worldMoney = Math.max(0, Math.min(999999, Math.round(Number(m.money) || 0)));
+        const prev = room.wallets[player.role];
+        const money = Math.max(0, Math.min(999999, Math.round(Number(m.money) || 0)));
+        if (prev != null && money > prev + 30000) return;
+        room.wallets[player.role] = money;
+        room.worldMoney = money;
         broadcast(room, { type: 'world_wallet', money: room.worldMoney });
         return;
       }
@@ -700,18 +709,18 @@ wss.on('connection', ws => {
         return;
       }
       if (m.type === 'world_share') {
-        const payload = {
-          amount: Math.max(0, Math.min(100000, Math.round(Number(m.amount) || 0))),
-          reason: String(m.reason || '').slice(0, 32)
-        };
+        const amount = Math.max(0, Math.min(100000, Math.round(Number(m.amount) || 0)));
+        const wallet = room.wallets[player.role];
+        if (wallet != null && amount > wallet + 500) return;
+        const payload = { amount, reason: String(m.reason || '').slice(0, 32) };
         for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_share', share: payload });
         return;
       }
       if (m.type === 'world_pay') {
-        const payload = {
-          amount: Math.max(0, Math.min(100000, Math.round(Number(m.amount) || 0))),
-          reason: String(m.reason || '').slice(0, 32)
-        };
+        const amount = Math.max(0, Math.min(100000, Math.round(Number(m.amount) || 0)));
+        const wallet = room.wallets[player.role];
+        if (wallet != null && amount > wallet + 500) return;
+        const payload = { amount, reason: String(m.reason || '').slice(0, 32) };
         for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_pay', pay: payload });
         return;
       }
@@ -720,9 +729,23 @@ wss.on('connection', ws => {
           action: String(m.action || '').slice(0, 16),
           role: String(m.role || '').slice(0, 16),
           kind: String(m.kind || '').slice(0, 16),
-          success: !!m.success
+          success: !!m.success,
+          state: m.state && typeof m.state === 'object' ? {
+            phase: String(m.state.phase || '').slice(0, 12),
+            alarm: Math.max(0, Math.min(100, Number(m.state.alarm) || 0)),
+            threat: Math.max(0, Math.min(100, Number(m.state.threat) || 0)),
+            loot: Math.max(0, Math.min(99999, Number(m.state.loot) || 0))
+          } : null
         };
         for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_heist', heist: payload });
+        return;
+      }
+      if (m.type === 'world_prison') {
+        const payload = {
+          action: String(m.action || '').slice(0, 16),
+          success: !!m.success
+        };
+        for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_prison', prison: payload });
         return;
       }
       if (m.type === 'leave') { removePlayer(ws); return; }

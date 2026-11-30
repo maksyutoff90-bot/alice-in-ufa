@@ -208,6 +208,22 @@
     const d = m.heist || m;
     window.dispatchEvent(new CustomEvent('worldcoop:heist', { detail: d }));
   }
+  function prison(payload) {
+    if (!active || !ws || ws.readyState !== 1 || !payload) return false;
+    try {
+      ws.send(JSON.stringify({
+        type: 'world_prison',
+        action: String(payload.action || ''),
+        success: !!payload.success
+      }));
+    } catch (e) { return false; }
+    return true;
+  }
+  function onPrison(m) {
+    if (!active || !m) return;
+    const d = m.prison || m;
+    window.dispatchEvent(new CustomEvent('worldcoop:prison', { detail: d }));
+  }
   function onTraffic(m) {
     if (!active || !m || !m.traffic) return;
     window.dispatchEvent(new CustomEvent('worldcoop:traffic', { detail: m.traffic }));
@@ -269,7 +285,7 @@
   function peerLook() { return ownRole === 'p2' ? ALICE : ROBERT; }
 
   window.GAME_WORLDCOOP = {
-    attach, detach, leaveWorld, update, tick, chat, emote, gift, traffic, ride, share, pay, heist, onState, onChat, onEmote, onGift, onQuest, onQuestDone, onWallet, onBank, onBankDone, onTraffic, onRide, onShare, onPay, onHeist,
+    attach, detach, leaveWorld, update, tick, chat, emote, gift, traffic, ride, share, pay, heist, prison, onState, onChat, onEmote, onGift, onQuest, onQuestDone, onWallet, onBank, onBankDone, onTraffic, onRide, onShare, onPay, onHeist, onPrison,
     lookForPeer, peerLook, selfLook,
     get active() { return active; },
     get peer() { return peer; },

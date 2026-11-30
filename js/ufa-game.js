@@ -4610,6 +4610,12 @@
       add(T('prison.tunnel'), () => escapePrison('tunnel'), !night || !state.prisonTool, !night ? T('prison.notNight') : T('prison.needTool'));
       add(T('prison.keys'), () => state.prisonKeys ? escapePrison('keys') : openActivity('prisonKeys'), false, state.prisonKeys ? '' : T('prison.keysGot'));
       add(T('prison.uniform'), () => state.prisonUniform ? escapePrison('uniform') : openActivity('prisonUniform'), false, state.prisonUniform ? '' : T('prison.uniformGot'));
+      if (window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active) {
+        add(T('prison.coopHelp'), () => {
+          prisonSend({ action: 'start' });
+          toast(T('prison.coopWait'), '', '🤝');
+        }, (state.escapePlan || 0) >= 100, T('prison.planFull'));
+      }
     } else if (kind === 'prisonRival') {
       eyebrow = T('prison.rival'); title = T('prison.rival');
       text = state.prisonRival === 'none' ? T('prison.rivalText') : state.prisonRival === 'killed' ? T('prison.killed') : T('prison.peaced');
@@ -5743,6 +5749,11 @@
       window.GAME_WORLDCOOP.heist(payload);
     }
   }
+  function prisonSend(payload) {
+    if (window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active && window.GAME_WORLDCOOP.prison) {
+      window.GAME_WORLDCOOP.prison(payload);
+    }
+  }
   function startWedding() {
     if (state.married || (state.romance || 0) < 100) return;
     if (state.money < 1000) { toast(T('bank.noMoney'), '', '💍'); return; }
@@ -5777,6 +5788,12 @@
     overlay = 'robbery';
     els.body.classList.add('modal-open');
     if (partner) heistSend({ action: 'start', kind, role: role || 'lookout' });
+    let heistTimer = 0;
+    if (partner) {
+      heistTimer = setInterval(() => {
+        if (window.GAME_ROBBERY && window.GAME_ROBBERY.active) heistSend({ action: 'state', state: window.GAME_ROBBERY.debug });
+      }, 800);
+    }
     window.GAME_ROBBERY.open({
       kind,
       mask: !!state.mask,
@@ -5787,6 +5804,7 @@
       onDone: (res) => {
         overlay = null; els.body.classList.remove('modal-open');
         if (partner) heistSend({ action: 'end' });
+        if (heistTimer) { clearInterval(heistTimer); heistTimer = 0; }
         if (res.usedDrill && state.drill > 0) state.drill--;
         if (res.loot > 0) {
           earn(res.loot, T('robbery.loot'));
@@ -5833,7 +5851,7 @@
         AUDIO.sfx('ring');
         updateHUD(); save(); updateHint();
       },
-      onExit: () => { overlay = null; els.body.classList.remove('modal-open'); if (partner) heistSend({ action: 'end' }); updateHint(); }
+      onExit: () => { overlay = null; els.body.classList.remove('modal-open'); if (partner) heistSend({ action: 'end' }); if (heistTimer) { clearInterval(heistTimer); heistTimer = 0; } updateHint(); }
     });
   }
   function startRing() {
@@ -8132,6 +8150,39 @@
         window.GAME_ROBBERY.assist(d.role || 'lookout');
       }
       if (d.success) toast(T('heist.assist', { role: T('heist.role_' + (d.role || 'lookout')) }), 'ok', '🤝');
+    } else if (d.action === 'state') {
+      if (window.GAME_HEIST) window.GAME_HEIST.updateState(d.state);
+    } else if (d.action === 'end') {
+      if (window.GAME_HEIST) window.GAME_HEIST.close();
+    }
+  });
+  window.addEventListener('worldcoop:prison', e => {
+    const d = e && e.detail;
+    if (!d || !d.action) return;
+    if (d.action === 'start') {
+      const openHelper = () => {
+        if (!window.GAME_HEIST) {
+          if (window.GAME_LAZY) window.GAME_LAZY.ensure('heist').then(ok => { if (ok) openHelper(); });
+          return;
+        }
+        window.GAME_HEIST.open({
+          role: 'distract',
+          kind: 'prison',
+          onHelp: ok => prisonSend({ action: 'help', success: !!ok }),
+          onClose: () => { if (overlay === 'heist') { overlay = null; els.body.classList.remove('modal-open'); updateHint(); } }
+        });
+        if (!overlay) { overlay = 'heist'; els.body.classList.add('modal-open'); }
+      };
+      openHelper();
+      toast(T('prison.coopStart'), 'ok', '🤝');
+    } else if (d.action === 'help') {
+      if (d.success) {
+        state.escapePlan = Math.min(100, (state.escapePlan || 0) + 25);
+        toast(T('prison.coopDone', { n: Math.round(state.escapePlan) }), 'ok', '🗝');
+        updateHUD(); save();
+      }
+      if (window.GAME_HEIST) window.GAME_HEIST.close();
+      prisonSend({ action: 'end' });
     } else if (d.action === 'end') {
       if (window.GAME_HEIST) window.GAME_HEIST.close();
     }
