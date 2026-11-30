@@ -151,6 +151,13 @@ const cssCodes = {};
 for (const [src, out] of CSS) {
   cssCodes[out] = esbuild.transformSync(read(src), { loader: 'css', minify: true, charset: 'utf8' }).code;
 }
+function inlineStyle(html, id, href, css) {
+  const link = new RegExp('<link rel="stylesheet" href="' + href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:\\?v=[^"\\\']*)?">');
+  const block = '<style id="' + id + '">' + css + '</style>';
+  if (link.test(html)) return html.replace(link, () => block);
+  const existing = new RegExp('<style id="' + id + '">[\\s\\S]*?</style>');
+  return html.replace(existing, () => block);
+}
 function versionedIndex() {
   let s = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const put = (file, hash) => {
@@ -159,8 +166,9 @@ function versionedIndex() {
   };
   put('js/i18n-boot.js', shortHash(read('js/i18n-boot.js')));
   put('js/bundle.min.js', shortHash(coreOut.code));
-  put('css/style.min.css', shortHash(cssCodes['css/style.min.css']));
-  put('assets/fonts/fonts.min.css', shortHash(cssCodes['assets/fonts/fonts.min.css']));
+  const fontCss = cssCodes['assets/fonts/fonts.min.css'].replace(/url\(([^)]+)\)/g, (m, p) => 'url(assets/fonts/' + p.replace(/^['"]|['"]$/g, '') + ')');
+  s = inlineStyle(s, 'inlineFonts', 'assets/fonts/fonts.min.css', fontCss);
+  s = inlineStyle(s, 'inlineAppCss', 'css/style.min.css', cssCodes['css/style.min.css']);
   return s;
 }
 const versioned = versionedIndex();

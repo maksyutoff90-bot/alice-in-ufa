@@ -4706,7 +4706,7 @@
       add(T('phone.bank'), () => openActivity('bank'));
       add(T('phone.business'), () => openActivity('business'));
       add(T('phone.clothes'), () => openActivity('boutique'));
-      add(T('phone.ach'), () => { hideSheets(); openSheet('journal'); });
+      add(T('phone.ach'), () => { hideSheets(); openAchievements(); });
       add(T('phone.taxiJob'), () => { hideSheets(); startTaxiJob(); }, !state.carActive, T('taxiJob.needCar'));
       add(T('phone.photo'), takePhoto);
       add(T('phone.dealer'), () => openActivity('carDealer'));
@@ -6989,7 +6989,7 @@
     if (overlay === 'slots' && window.GAME_SLOTS && window.GAME_SLOTS.active) window.GAME_SLOTS.abort();
     if (overlay === 'roach' && window.GAME_ROACH && window.GAME_ROACH.active) { window.GAME_ROACH.abort(); roachBusy = false; }
     if (overlay === 'transit' && window.GAME_TRANSIT && window.GAME_TRANSIT.active) window.GAME_TRANSIT.abort();
-    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('faintScreen'), document.getElementById('pregnancyScreen'), document.getElementById('birthScreen'), document.getElementById('touchTutorial'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen'), document.getElementById('pauseScreen')].forEach(e => { if (e) e.hidden = true; });
+    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('achScreen'), document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('faintScreen'), document.getElementById('pregnancyScreen'), document.getElementById('birthScreen'), document.getElementById('touchTutorial'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen'), document.getElementById('pauseScreen')].forEach(e => { if (e) e.hidden = true; });
     overlay = null; els.body.classList.remove('modal-open');
     AUDIO.sfx('close');
     updateHint();
@@ -7251,6 +7251,60 @@
         return '<div class="jrow"><span>' + (got ? '🏆 ' : '🔒 ') + T('ach.' + id) + '</span><strong>' + val + '</strong></div>';
       }).join('') +
       '</div>';
+  }
+
+  /* ------------------------------ achievements ------------------------------ */
+  let achFilter = 'all';
+  const ACH_TITLES = [
+    [40, 'ach.title5'],
+    [30, 'ach.title4'],
+    [20, 'ach.title3'],
+    [10, 'ach.title2'],
+    [0, 'ach.title1']
+  ];
+  function achTitleKey(n) {
+    for (const [need, key] of ACH_TITLES) if (n >= need) return key;
+    return 'ach.title1';
+  }
+  function renderAchievements() {
+    const list = document.getElementById('achList');
+    const summary = document.getElementById('achSummary');
+    if (!list || !summary) return;
+    const got = state.ach || [];
+    const points = got.length * 10;
+    const level = 1 + Math.floor(points / 100);
+    summary.innerHTML = T('ach.summary', {
+      n: got.length, m: ACH.length, points, level,
+      title: T(achTitleKey(got.length))
+    });
+    const ids = ACH.map(x => x[0]).filter(id => {
+      const has = got.indexOf(id) >= 0;
+      return achFilter === 'all' || (achFilter === 'got' ? has : !has);
+    });
+    list.innerHTML = ids.map(id => {
+      const has = got.indexOf(id) >= 0;
+      const p = has ? null : achProgress(id);
+      const pct = has ? 100 : p ? Math.round(p[0] / p[1] * 100) : 0;
+      const val = has ? T('ach.done') : p ? p[0] + ' / ' + p[1] : '';
+      return '<div class="ach-card ' + (has ? 'got' : 'locked') + '">' +
+        '<div class="ach-name"><span>' + (has ? '🏆 ' : '🔒 ') + T('ach.' + id) + '</span><em>' + val + '</em></div>' +
+        '<small>' + T('ach.' + id + '.hint') + '</small>' +
+        '<span class="ach-bar"><b style="width:' + pct + '%"></b></span>' +
+        '</div>';
+    }).join('');
+    ['all', 'got', 'locked'].forEach(k => {
+      const b = document.getElementById('achFilter' + k.charAt(0).toUpperCase() + k.slice(1));
+      if (b) b.classList.toggle('active', achFilter === k);
+    });
+  }
+  function openAchievements() {
+    const el = document.getElementById('achScreen');
+    if (!el) return;
+    if (overlay) hideSheets();
+    overlay = 'achievements';
+    els.body.classList.add('modal-open');
+    el.hidden = false;
+    renderAchievements();
   }
 
   /* ------------------------------ map ------------------------------ */
@@ -7942,6 +7996,11 @@
   }
   const tutorialDoneBtn = document.getElementById('tutorialDone');
   if (tutorialDoneBtn) tutorialDoneBtn.addEventListener('click', closeTouchTutorial);
+
+  [['achFilterAll', 'all'], ['achFilterGot', 'got'], ['achFilterLocked', 'locked']].forEach(([id, key]) => {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener('click', () => { achFilter = key; renderAchievements(); });
+  });
 
   const saveSlotsEl = document.getElementById('saveSlots');
   const saveExportBtn = document.getElementById('saveExport');
