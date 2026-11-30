@@ -383,9 +383,20 @@
       address: '3', title: 'Аптека', titleEn: 'Pharmacy',
       action: 'enter', to: 'pharmacy', spawn: [5, 10]
     }),
+    bld(42, 41, 8, 3, 44, {
+      kind: 'generic', sign: 'ПАРК', signEn: 'PARK', sub: 'САЛАВАТ', subEn: 'SALAVAT',
+      address: 'Парк', title: 'Парк Салавата', titleEn: 'Salavat Park',
+      action: 'enter', to: 'park', spawn: [5, 10]
+    }),
+    bld(108, 46, 8, 4, 114, {
+      kind: 'generic', sign: 'НАБЕРЕЖНАЯ', signEn: 'EMBANKMENT', sub: 'БЕЛАЯ', subEn: 'BELAYA',
+      address: 'Набережная', title: 'Набережная', titleEn: 'Embankment',
+      action: 'enter', to: 'embankment', spawn: [5, 10]
+    }),
     bld(88, 15, 14, 5, 92, {
       kind: 'generic', sign: 'ТЦ УФА', signEn: 'UFA MALL', sub: 'МАГАЗИНЫ', subEn: 'SHOPS',
-      address: '1А'
+      address: '1А', title: 'ТЦ «Уфа»', titleEn: 'Ufa Mall',
+      action: 'enter', to: 'mall', spawn: [5, 10]
     }),
 
     /* ---------- Советский район: спортзал, площадь, бар ---------- */
@@ -881,6 +892,173 @@
     ]
   };
 
+  const FAIR_ROOM = {
+    id: 'fair',
+    name: 'Ярмарка',
+    tag: 'Салют, палатки и сладости',
+    welcome: 'Музыка, огни и запах сладкой ваты. Сегодня город гуляет.',
+    ambient: 'none',
+    outdoor: true,
+    theme: CAFE,
+    map: [
+      'wwwwwwwwwwwwwwwwwwwwwwww',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'wwwwwwwwwwwwwwwwwwwwwwww'
+    ],
+    spawn: [5, 10],
+    npc: {
+      name: 'Зарина', role: 'хозяйка ярмарки', x: 8, y: 4,
+      look: { skin: '#e0b08a', hair: '#3b2a20', coat: '#c8443b', hat: '#ffd98a', hatType: 'scarf', item: 'bag', pants: '#33414f' },
+      greeting: ['Добро пожаловать на ярмарку!', 'Салют будет позже, а пока — лотерея и сладости.', 'Загляни в сувенирный ряд, там новые открытки.'],
+      questions: [],
+      after: ['Хорошего праздника!']
+    },
+    props: [
+      { type: 'display', x: 4, y: 3, w: 4, h: 2, action: 'fair', title: 'Игры и салют', titleEn: 'Games and fireworks' },
+      { type: 'display', x: 11, y: 3, w: 4, h: 2, action: 'souvenirStall', title: 'Сувениры', titleEn: 'Souvenirs' },
+      { type: 'storeShelf', x: 17, y: 3, w: 3, h: 2, cat: 'sweets', action: 'hubTab', hubTab: 'shop', title: 'Сладости', titleEn: 'Sweets' },
+      { type: 'plant', x: 20, y: 11, w: 1, h: 1 },
+      { type: 'door', x: 3, y: 12, w: 2, h: 2, action: 'door', to: 'street', spawn: [46, 72], title: 'Выйти на улицу', titleEn: 'Go outside' }
+    ]
+  };
+
+  const MALL_ROOM = {
+    id: 'mall',
+    name: 'ТЦ «Уфа»',
+    tag: 'Магазины, бутик и сувениры',
+    welcome: 'Стекло, свет и музыка из колонок. Здесь можно обновить образ.',
+    ambient: 'none',
+    outdoor: false,
+    theme: STORE,
+    map: [
+      'wwwwwwwwwwwwwwwwwwwwwwww',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'wwwwwwwwwwwwwwwwwwwwwwww'
+    ],
+    spawn: [5, 10],
+    npc: {
+      name: 'Алина', role: 'консультант', x: 8, y: 4,
+      look: { skin: '#f2cba8', hair: '#8c5a33', coat: '#7a4a62', hat: '#e8b45a', hatType: 'none', item: 'bag', pants: '#33414f' },
+      greeting: ['Добро пожаловать в ТЦ «Уфа»!', 'У нас бутик, сувениры и сладости.', 'Если хочешь новый образ — загляни в бутик.'],
+      questions: [],
+      after: ['Удачных покупок!']
+    },
+    props: [
+      { type: 'display', x: 4, y: 3, w: 4, h: 2, action: 'boutique', title: 'Бутик', titleEn: 'Boutique' },
+      { type: 'display', x: 11, y: 3, w: 4, h: 2, action: 'souvenirStall', title: 'Сувениры', titleEn: 'Souvenirs' },
+      { type: 'storeShelf', x: 17, y: 3, w: 3, h: 2, cat: 'sweets', action: 'hubTab', hubTab: 'shop', title: 'Сладости', titleEn: 'Sweets' },
+      { type: 'plant', x: 20, y: 11, w: 1, h: 1 },
+      { type: 'door', x: 3, y: 12, w: 2, h: 2, action: 'door', to: 'street', spawn: [92, 20], title: 'Выйти на улицу', titleEn: 'Go outside' }
+    ]
+  };
+
+  const PARK_ROOM = {
+    id: 'park',
+    name: 'Парк Салавата',
+    tag: 'Музыка, скамейки и воздух',
+    welcome: 'Шелест листьев, уличный музыкант и вид на город.',
+    ambient: 'leaves',
+    outdoor: true,
+    theme: CAFE,
+    map: [
+      'wwwwwwwwwwwwwwwwwwwwwwww',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'wwwwwwwwwwwwwwwwwwwwwwww'
+    ],
+    spawn: [5, 10],
+    npc: {
+      name: 'Салават', role: 'уличный музыкант', x: 8, y: 4, hours: [16, 23],
+      look: { skin: '#c99672', hair: '#241a18', coat: '#3d6c99', hat: '#e8b45a', hatType: 'cap', item: 'guitar', pants: '#33414f' },
+      greeting: ['Привет! Я играю здесь по вечерам.', 'Хочешь — послушай, хочешь — подпой.', 'Иногда городу нужна музыка.'],
+      questions: [],
+      after: ['Хорошего вечера!']
+    },
+    props: [
+      { type: 'display', x: 4, y: 3, w: 4, h: 2, action: 'parkMusic', title: 'Сцена', titleEn: 'Stage' },
+      { type: 'storeShelf', x: 11, y: 3, w: 3, h: 2, cat: 'sweets', action: 'hubTab', hubTab: 'shop', title: 'Кофе', titleEn: 'Coffee' },
+      { type: 'plant', x: 18, y: 10, w: 1, h: 1 },
+      { type: 'plant', x: 5, y: 6, w: 1, h: 1 },
+      { type: 'door', x: 3, y: 12, w: 2, h: 2, action: 'door', to: 'street', spawn: [44, 44], title: 'Выйти на улицу', titleEn: 'Go outside' }
+    ]
+  };
+
+  const EMBANKMENT_ROOM = {
+    id: 'embankment',
+    name: 'Набережная Белой',
+    tag: 'Вода, ветер и закаты',
+    welcome: 'Река блестит, чайки кричат, вдали — панорама города.',
+    ambient: 'none',
+    outdoor: true,
+    theme: CAFE,
+    map: [
+      'wwwwwwwwwwwwwwwwwwwwwwww',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'wwwwwwwwwwwwwwwwwwwwwwww'
+    ],
+    spawn: [5, 10],
+    npc: {
+      name: 'Ильдар', role: 'рыбак', x: 8, y: 4, hours: [6, 20],
+      look: { skin: '#c99672', hair: '#3b2a20', coat: '#5b6b4a', hat: '#3a2a20', hatType: 'cap', item: 'rod', pants: '#33414f' },
+      greeting: ['Тихо здесь, да?', 'Я Ильдар, рыбачу с утра.', 'Если хочешь поймать рыбу — удочка у меня.'],
+      questions: [],
+      after: ['Клёва!']
+    },
+    props: [
+      { type: 'display', x: 4, y: 3, w: 4, h: 2, action: 'embankmentFish', title: 'Рыбалка', titleEn: 'Fishing' },
+      { type: 'storeShelf', x: 11, y: 3, w: 3, h: 2, cat: 'drinks', action: 'hubTab', hubTab: 'shop', title: 'Напитки', titleEn: 'Drinks' },
+      { type: 'plant', x: 18, y: 10, w: 1, h: 1 },
+      { type: 'door', x: 3, y: 12, w: 2, h: 2, action: 'door', to: 'street', spawn: [114, 50], title: 'Выйти на улицу', titleEn: 'Go outside' }
+    ]
+  };
+
   const BAKERY_ROOM = {
     id: 'bakery',
     name: 'Пекарня «Уфа»',
@@ -1341,7 +1519,7 @@
     ]
   };
 
-  const CITIES = [APARTMENT, STREET, SALON_ROOM, CAFE_ROOM, STORE_ROOM, MARKET_ROOM, PHARMACY_ROOM, PHOTO_ROOM, BAKERY_ROOM, BAR_ROOM, CLUB_ROOM, METRO_ROOM, PRISON_ROOM, PRISON_SHOWER];
+  const CITIES = [APARTMENT, STREET, SALON_ROOM, CAFE_ROOM, STORE_ROOM, MARKET_ROOM, PHARMACY_ROOM, PHOTO_ROOM, FAIR_ROOM, MALL_ROOM, PARK_ROOM, EMBANKMENT_ROOM, BAKERY_ROOM, BAR_ROOM, CLUB_ROOM, METRO_ROOM, PRISON_ROOM, PRISON_SHOWER];
 
   const MAP_POINTS = {
     street: [50, 50],

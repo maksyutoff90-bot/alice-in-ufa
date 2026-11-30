@@ -202,7 +202,7 @@
       tg.drawImage(out, 0, 0, 192, 120);
       const u = thumb.toDataURL('image/jpeg', 0.62);
       const f = out.toDataURL('image/jpeg', 0.72);
-      state.photos.push({ u, f, d: state.day, l: current().name || '' });
+      state.photos.push({ u, f, d: state.day, l: current().name || '', c: T('photo.caption', { day: state.day, time: timeStr(state.time) }) });
       if (state.photos.length > 8) state.photos.shift();
       save();
     } catch (e) { /* ignore */ }
@@ -415,7 +415,7 @@
     st.jobShifts = clamp(Number(st.jobShifts) || 0, 0, 99999);
     st.saveVersion = clamp(Number(st.saveVersion) || 1, 1, 99);
     st.ngPlus = clamp(Number(st.ngPlus) || 0, 0, 99);
-    st.photos = Array.isArray(st.photos) ? st.photos.filter(p => p && typeof p.u === 'string' && p.u.indexOf('data:image/') === 0).slice(-8).map(p => ({ u: p.u.slice(0, 200000), f: typeof p.f === 'string' && p.f.indexOf('data:image/') === 0 ? p.f.slice(0, 500000) : '', d: clamp(Number(p.d) || 1, 1, 99999), l: String(p.l || '').slice(0, 24) })) : [];
+    st.photos = Array.isArray(st.photos) ? st.photos.filter(p => p && typeof p.u === 'string' && p.u.indexOf('data:image/') === 0).slice(-8).map(p => ({ u: p.u.slice(0, 200000), f: typeof p.f === 'string' && p.f.indexOf('data:image/') === 0 ? p.f.slice(0, 500000) : '', d: clamp(Number(p.d) || 1, 1, 99999), l: String(p.l || '').slice(0, 24), c: String(p.c || '').slice(0, 60) })) : [];
     st.souvenirs = Array.isArray(st.souvenirs) ? st.souvenirs.filter(x => typeof x === 'string').slice(0, 24) : [];
     if (!st.weapon) {
       for (const k of ['rocket', 'smg', 'pistol']) if (st.ammo[k] > 0) { st.weapon = k; break; }
@@ -841,12 +841,24 @@
     }
     return look;
   }
+  function patronOnDuty(p) {
+    if (!p || !p.hours) return true;
+    const h = (((state.time % 1440) + 1440) % 1440) / 60;
+    const a = Number(p.hours[0]) || 0, b = Number(p.hours[1]) || 24;
+    return b <= a ? (h >= a || h < b) : (h >= a && h < b);
+  }
   function initPatrons(room) {
     patrons = [];
     staff = [];
     const plan = PATRON_PLANS[room];
     if (!plan) return;
     const picks = plan.spots.slice().sort(() => Math.random() - 0.5).slice(0, plan.count);
+    const HOURS = {
+      cafe: [[7, 15], [11, 20], [16, 23]],
+      bar: [[15, 22], [18, 2], [20, 4]],
+      club: [[20, 2], [22, 4], [23, 5]]
+    };
+    let pi = 0;
     for (const [sx, sy] of picks) {
       patrons.push({
         x: (sx + 0.5) * TILE, y: (sy + 0.5) * TILE + 6,
@@ -854,7 +866,8 @@
         phase: 'idle', timer: 0.6 + Math.random() * 1.8,
         action: '', actionT: 0, chat: '', chatT: 0, lookT: 0.6 + Math.random() * 1.2,
         dir: Math.random() < 0.5 ? 'down' : 'up',
-        frame: 0, anim: Math.random() * 4, look: patronLook(room), room
+        frame: 0, anim: Math.random() * 4, look: patronLook(room), room,
+        hours: (HOURS[room] || [])[pi++ % 3] || null
       });
     }
     const sp = STAFF_PLANS[room];
@@ -913,6 +926,8 @@
     const plan = PATRON_PLANS[state.loc];
     if (!plan) { patrons = []; staff = []; return; }
     for (const p of patrons) {
+      if (!patronOnDuty(p)) { p.hidden = true; continue; }
+      p.hidden = false;
       if (p.actionT > 0) p.actionT -= dt;
       if (p.chatT > 0) p.chatT -= dt;
       if (p.phase === 'walk') {
@@ -2647,7 +2662,7 @@
       toast(T('coop.homeTogether', { name: co.peer.name || 'Robert' }), 'ok', '🏠');
     } else if (!together) coopHomeSeen = false;
   }
-  const SOUVENIRS = ['postcard', 'magnet', 'coin', 'ticket', 'shell', 'badge', 'photo', 'keychain', 'theater', 'honey', 'tram', 'globe'];
+  const SOUVENIRS = ['postcard', 'magnet', 'coin', 'ticket', 'shell', 'badge', 'photo', 'keychain', 'theater', 'honey', 'tram', 'globe', 'pc_center', 'pc_zaton', 'pc_dema', 'pc_park', 'vinyl_ufa', 'vinyl_jazz', 'program_theater', 'program_opera'];
   const STREET_EVENTS = [
     {
       id: 'wallet',
@@ -2761,6 +2776,28 @@
       }
     }
     ctx.globalAlpha = 1;
+  }
+  function drawSeasonProps(t) {
+    if (!scene || scene.loc.id !== 'street') return;
+    const s = seasonOf(state.day);
+    if (s !== 'winter' && s !== 'autumn') return;
+    for (const p of scene.props) {
+      if (p.type !== 'building') continue;
+      const px = p.x * TILE, py = p.y * TILE, pw = p.w * TILE, ph = p.h * TILE;
+      if (!inView(px, py, pw, ph)) continue;
+      if (s === 'winter') {
+        ctx.globalAlpha = 0.5;
+        ctx.fillStyle = '#f4f9fc';
+        ctx.fillRect(px + 1, py + 1, pw - 2, 2);
+        ctx.fillRect(px + 2, py + 3, Math.max(2, pw - 6), 1);
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = '#d98a3a';
+        for (let i = 0; i < 4; i++) ctx.fillRect(px + 3 + (i * 7) % Math.max(4, pw - 6), py + ph - 4, 3, 2);
+        ctx.globalAlpha = 1;
+      }
+    }
   }
   function drawSeasonFX(t) {
     const s = seasonOf(state.day);
@@ -2959,6 +2996,7 @@
       if (merchShift) list.push({ kind: 'handcart', ref: merchShift.cart, base: merchShift.cart.y });
     }
     for (const p of patrons) {
+      if (p.hidden) continue;
       if (!inView(p.x - 10, p.y - 26, 20, 30)) continue;
       list.push({ kind: 'patron', ref: p, base: p.y });
     }
@@ -3345,6 +3383,7 @@
       ctx.textAlign = 'left';
     }
     if (state.loc === 'street' && state.day % 30 === 0) drawHolidayLights(t);
+    drawSeasonProps(t);
     ctx.restore();
     if (fireworksT > 0) drawFireworks(t);
     const ph = phaseOf();
@@ -4913,7 +4952,7 @@
       add(T('phone.clothes'), () => openActivity('boutique'));
       add(T('phone.ach'), () => { hideSheets(); openAchievements(); });
       add(T('phone.album'), () => { hideSheets(); openAlbum(); });
-      add(T('phone.fair'), () => openActivity('fair'), state.day % 30 !== 0, T('fair.closed'));
+      add(T('phone.fair'), () => { hideSheets(); if (state.loc === 'fair') openActivity('fair'); else changeLocation('fair', [5, 10]); }, state.day % 30 !== 0, T('fair.closed'));
       add(T('phone.taxiJob'), () => { hideSheets(); startTaxiJob(); }, !state.carActive, T('taxiJob.needCar'));
       add(T('phone.photo'), takePhoto);
       add(T('phone.dealer'), () => openActivity('carDealer'));
@@ -5031,6 +5070,16 @@
         }, owned || !!order || state.money < f.price,
           owned ? T('furniture.owned') : order ? T('furniture.orderedHint', { day: order.day }) : desc + ' · ' + T('furniture.delivery'));
       }
+    } else if (kind === 'parkMusic') {
+      eyebrow = T('park.kicker'); title = T('park.music');
+      text = T('park.musicText');
+      add(T('park.listen'), () => { addTime(20); state.energy = clamp(state.energy + 8, 0, 100); state.romance = clamp((state.romance || 0) + 2, 0, 100); toast(T('park.listenText'), 'ok', '♪'); updateHUD(); save(); hideSheets(); });
+      add(T('park.walk'), () => { addTime(30); state.energy = clamp(state.energy + 4, 0, 100); state.hunger = clamp(state.hunger - 4, 0, 100); toast(T('park.walkText'), 'ok', '🌳'); updateHUD(); save(); hideSheets(); });
+    } else if (kind === 'embankmentFish') {
+      eyebrow = T('embankment.kicker'); title = T('embankment.fish');
+      text = T('embankment.fishText');
+      add(T('embankment.cast'), () => { hideSheets(); startSideJob({ mode: 'timing', title: T('embankment.fish'), text: T('embankment.fishText'), rounds: 3, payPerHit: 70, energy: 10, time: 90, label: T('job.fish') }); }, state.energy < 10, T('toast.needEnergy'));
+      add(T('embankment.watch'), () => { addTime(20); state.romance = clamp((state.romance || 0) + 2, 0, 100); toast(T('embankment.watchText'), 'ok', '🌅'); updateHUD(); save(); hideSheets(); });
     } else if (kind === 'fair') {
       eyebrow = T('fair.kicker'); title = T('fair.title');
       text = T('fair.text');
@@ -7620,19 +7669,21 @@
   }
 
   /* ------------------------------ album ------------------------------ */
+  let albumIndex = -1;
   function renderAlbum() {
     const grid = document.getElementById('albumGrid');
     const souv = document.getElementById('albumSouvenirs');
     if (!grid || !souv) return;
     const photos = state.photos || [];
     grid.innerHTML = photos.length
-      ? photos.map((p, idx) => ({ p, idx })).reverse().map(({ p, idx }) => '<button type="button" class="album-shot" data-i="' + idx + '"><img src="' + p.u + '" alt=""><span>#' + p.d + (p.l ? ' · ' + p.l : '') + '</span></button>').join('')
+      ? photos.map((p, idx) => ({ p, idx })).reverse().map(({ p, idx }) => '<button type="button" class="album-shot" data-i="' + idx + '"><img src="' + p.u + '" alt=""><span>' + (p.c || ('#' + p.d + (p.l ? ' · ' + p.l : ''))) + '</span></button>').join('')
       : '<div class="album-empty">' + T('album.noPhotos') + '</div>';
     grid.onclick = e => {
       const b = e.target.closest('.album-shot');
       if (!b) return;
       const p = photos[Number(b.getAttribute('data-i'))];
       if (!p) return;
+      albumIndex = Number(b.getAttribute('data-i'));
       const view = document.getElementById('albumView');
       const img = document.getElementById('albumViewImg');
       if (!view || !img) return;
@@ -8444,12 +8495,33 @@
     if (b) b.addEventListener('click', () => { achFilter = key; renderAchievements(); });
   });
   const albumViewClose = document.getElementById('albumViewClose');
-  if (albumViewClose) albumViewClose.addEventListener('click', () => {
+  const closeAlbumView = () => {
     const v = document.getElementById('albumView');
     if (v) v.hidden = true;
     if (overlay === 'albumView') overlay = null;
     els.body.classList.remove('modal-open');
     updateHint();
+  };
+  if (albumViewClose) albumViewClose.addEventListener('click', closeAlbumView);
+  const albumCaptionBtn = document.getElementById('albumCaption');
+  if (albumCaptionBtn) albumCaptionBtn.addEventListener('click', () => {
+    const p = (state.photos || [])[albumIndex];
+    if (!p) return;
+    const v = prompt(T('album.captionPrompt'), p.c || '');
+    if (v == null) return;
+    p.c = String(v).slice(0, 60);
+    save();
+    renderAlbum();
+    document.getElementById('albumViewImg').alt = p.c;
+  });
+  const albumDeleteBtn = document.getElementById('albumDelete');
+  if (albumDeleteBtn) albumDeleteBtn.addEventListener('click', () => {
+    if (albumIndex < 0) return;
+    state.photos.splice(albumIndex, 1);
+    albumIndex = -1;
+    save();
+    closeAlbumView();
+    renderAlbum();
   });
 
   const saveSlotsEl = document.getElementById('saveSlots');
