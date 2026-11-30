@@ -78,7 +78,7 @@
       furniture: [], furnitureOrders: [],
       gun: null, ammo: { pistol: 0, smg: 0, rocket: 0 }, weapon: null, melee: null, arenaWeapon: 'fists', arenaBest: 0, arenaTop: [], scrap: 0, sold: false,
       businessKiosk: false, businessWash: false, rentDue: 0, escapePlan: 0, seasonSeen: 0, investValue: 0,
-      businessPending: 0, jobRep: 0, jobShifts: 0, saveVersion: 2,
+      businessPending: 0, jobRep: 0, jobShifts: 0, saveVersion: 2, ngPlus: 0,
       jointKiosk: false, jointWash: false, loan: 0, loanDue: 0, loanTakenDay: 0, collectors: 0,
       ach: [], robberyCount: 0, bankRobbed: 0, rentPaidTotal: 0, beenPrison: false, taxiDone: 0,
       hairStyle: 'long', clothes: [0, 1, 2, 'hair_long'],
@@ -401,6 +401,7 @@
     st.jobRep = clamp(Number(st.jobRep) || 0, 0, 100);
     st.jobShifts = clamp(Number(st.jobShifts) || 0, 0, 99999);
     st.saveVersion = clamp(Number(st.saveVersion) || 1, 1, 99);
+    st.ngPlus = clamp(Number(st.ngPlus) || 0, 0, 99);
     if (!st.weapon) {
       for (const k of ['rocket', 'smg', 'pistol']) if (st.ammo[k] > 0) { st.weapon = k; break; }
     }
@@ -2620,11 +2621,39 @@
       toast(T('coop.homeTogether', { name: co.peer.name || 'Robert' }), 'ok', '🏠');
     } else if (!together) coopHomeSeen = false;
   }
+  const STREET_EVENTS = [
+    {
+      id: 'wallet',
+      choices: [
+        { key: 'event.wallet.return', fn: () => { earn(20, T('event.wallet.return')); state.romance = clamp((state.romance || 0) + 2, 0, 100); state.jobRep = clamp((state.jobRep || 0) + 1, 0, 100); } },
+        { key: 'event.wallet.keep', fn: () => { earn(80, T('event.wallet.keep')); state.badPoints = Math.min(99, (state.badPoints || 0) + 1); } }
+      ]
+    },
+    {
+      id: 'musician',
+      choices: [
+        { key: 'event.musician.tip', fn: () => { if (!spend(20)) return; state.romance = clamp((state.romance || 0) + 2, 0, 100); toast(T('event.musician.thanks'), 'ok', '♪'); } },
+        { key: 'event.musician.listen', fn: () => { state.energy = clamp(state.energy + 4, 0, 100); toast(T('event.musician.listenText'), 'ok', '♪'); } }
+      ]
+    },
+    {
+      id: 'child',
+      choices: [
+        { key: 'event.child.help', fn: () => { state.energy = clamp(state.energy - 5, 0, 100); earn(30, T('event.child.help')); state.romance = clamp((state.romance || 0) + 3, 0, 100); } },
+        { key: 'event.child.pass', fn: () => { state.badPoints = Math.min(99, (state.badPoints || 0) + 1); toast(T('event.child.passText'), '', '…'); } }
+      ]
+    }
+  ];
+  function openStreetEvent() {
+    const ev = STREET_EVENTS[Math.floor(Math.random() * STREET_EVENTS.length)];
+    openActivity('streetEvent', { event: ev });
+  }
   function maybeStreetScene(dt) {
     if (state.loc !== 'street' || mode !== 'play' || overlay || dialog.active || arrest || state.inPrison) return;
     streetSceneTimer -= dt;
     if (streetSceneTimer > 0) return;
     streetSceneTimer = 45 + Math.random() * 55;
+    if (Math.random() < 0.28) { openStreetEvent(); return; }
     const i = 1 + Math.floor(Math.random() * 8);
     toast(T('scene.' + i), '', '🏙');
     if (i === 1) { state.money += 10; updateHUD(); save(); }
@@ -4262,6 +4291,12 @@
         const owned = state.clothes.indexOf('hair_' + h) >= 0;
         add(T('hair.' + h) + (owned ? '' : ' — $' + HAIR_PRICES[i]), () => buyHair(i), state.hairStyle === h || (!owned && state.money < HAIR_PRICES[i]), state.hairStyle === h ? T('outfit.current') : owned ? '' : T('shop.buy'));
       });
+    } else if (kind === 'streetEvent') {
+      const ev = prop && prop.event;
+      if (!ev) { hideSheets(); return; }
+      eyebrow = T('event.streetKicker'); title = T('event.choiceTitle');
+      text = T('event.' + ev.id + '.text');
+      ev.choices.forEach(ch => add(T(ch.key), () => { hideSheets(); ch.fn(); updateHUD(); save(); }));
     } else if (kind === 'coopRobberySetup') {
       const rk = prop && prop.robberyKind === 'bank' ? 'bank' : 'store';
       eyebrow = T('coop.roleTitle'); title = T('coop.roleTitle');
@@ -7604,6 +7639,11 @@
       '<div><strong>' + state.day + '</strong><span>' + T('cert.souvenirs') + '</span></div>' +
       '<div><strong>$' + Math.floor(state.money) + '</strong><span>' + T('cert.minutes') + '</span></div>';
     els.certFrom.textContent = I.lang === 'en' ? 'With love, Robert ♥' : 'С любовью, Роберт ♥';
+    const ng = document.getElementById('btnCertNG');
+    if (ng) {
+      ng.hidden = savings() < GOAL;
+      ng.textContent = T('cert.ng') + ' ' + ((state.ngPlus || 0) + 1);
+    }
     AUDIO.sfx('level');
   }
   function closeEnding() {
@@ -7618,6 +7658,31 @@
     updateHint();
   }
 
+  function startNGPlus() {
+    if (savings() < GOAL) return;
+    const keep = {
+      ach: (state.ach || []).slice(),
+      clothes: (state.clothes || []).slice(),
+      hairStyle: state.hairStyle || 'long',
+      ngPlus: (state.ngPlus || 0) + 1
+    };
+    closeEnding();
+    state = fresh();
+    state.started = true;
+    state.ach = keep.ach;
+    state.clothes = keep.clothes;
+    state.hairStyle = keep.hairStyle;
+    state.ngPlus = keep.ngPlus;
+    state.money = START_MONEY + keep.ngPlus * 500;
+    state.saveVersion = 2;
+    applyOutfit();
+    els.title.hidden = true;
+    els.body.classList.remove('is-title');
+    mode = 'play';
+    build('apartment');
+    updateHUD(); save();
+    toast(T('cert.ngStart', { n: keep.ngPlus, bonus: keep.ngPlus * 500 }), 'ok', '✨');
+  }
   /* ------------------------------ title / start ------------------------------ */
   function updateTitle() {
     els.btnContinue.hidden = !hasSave();
@@ -8212,6 +8277,8 @@
   }
   els.btnCertJournal.addEventListener('click', () => { closeEnding(); openSheet('journal'); });
   els.btnCertContinue.addEventListener('click', closeEnding);
+  const btnCertNG = document.getElementById('btnCertNG');
+  if (btnCertNG) btnCertNG.addEventListener('click', startNGPlus);
   els.dlgNext.addEventListener('click', e => { e.stopPropagation(); advanceDialog(); });
   els.dialogue.addEventListener('click', e => { if (!e.target.closest('button')) advanceDialog(); });
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => hideSheets()));
