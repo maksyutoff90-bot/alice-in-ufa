@@ -265,23 +265,50 @@
     }
   }
 
-  function paintWall2x(c, px, py, det) {
-    const tex = groundTextures.wallpaper;
+  function paintWall2x(c, px, py, det, theme) {
+    const tex = theme.parquet ? groundTextures.wallpaper : null;
     const S = TILE * det;
     if (tex) {
       c.drawImage(tex, (px / det) % tex.width, (py / det) % tex.height, S / det, S / det, px, py, S, S);
     } else {
-      R(c, px, py, S, S, '#e6d3ac');
-      for (let i = 0; i < 4; i++) R(c, px + 2 + i * 8, py + 2, 1, S - 12, 'rgba(140,110,70,.08)');
+      const wall = (theme && theme.wall) || '#e6d3ac';
+      R(c, px, py, S, S, wall);
+      R(c, px, py, S, 1, shade(wall, 0.1));
+      for (let i = 0; i < 6; i++) R(c, px + 2 + i * 5, py + 2, 1, S - 12, shade(wall, -0.05));
+      for (let i = 0; i < 2; i++) {
+        P(c, px + 6 + i * 12, py + 8, shade(wall, -0.09));
+        P(c, px + 7 + i * 12, py + 9, shade(wall, -0.09));
+      }
     }
-    R(c, px, py + S * 0.72, S, S * 0.28, 'rgba(92,62,36,.3)');
+    R(c, px, py + S * 0.72, S, S * 0.28, shade((theme && theme.wall) || '#e6d3ac', -0.24));
     R(c, px, py + S * 0.72, S, 1, 'rgba(255,246,224,.35)');
     R(c, px, py + S - 1, S, 1, 'rgba(92,62,36,.45)');
   }
 
+  function paintFloor2x(c, px, py, det, theme) {
+    if (theme.parquet) { paintParquet2x(c, px, py, det); return; }
+    const S = TILE * det;
+    const base = (theme && theme.ground) || '#b08050';
+    R(c, px, py, S, S, base);
+    // мелкая плитка/текстура
+    for (let i = 0; i < 10; i++) {
+      const hx = hash(px + i, py, i + 3), hy = hash(py + i, px, i + 7);
+      R(c, px + hx * (S - 3), py + hy * (S - 3), 2, 1, shade(base, hx > 0.5 ? 0.06 : -0.05));
+    }
+    R(c, px, py, S, 1, shade(base, -0.08));
+    R(c, px, py, 1, S, shade(base, -0.08));
+  }
+
   function buildGround(city) {
     const mw = city.map[0].length, mh = city.map.length;
-    const det = city.theme && city.theme.hiDetail ? 2 : 1;
+    let simple = true;
+    for (let y = 0; y < mh && simple; y++) {
+      for (let x = 0; x < mw; x++) {
+        const ch = city.map[y][x];
+        if (ch !== '.' && ch !== 'w') { simple = false; break; }
+      }
+    }
+    const det = (!city.outdoor && simple) ? 2 : 1;
     const cv = document.createElement('canvas');
     cv.width = mw * TILE * det;
     cv.height = mh * TILE * det;
@@ -292,8 +319,8 @@
         const ch = city.map[y][x];
         if (det > 1 && (ch === '.' || ch === 'w')) {
           const px = x * TILE * det, py = y * TILE * det;
-          if (ch === '.') paintParquet2x(c, px, py, det);
-          else paintWall2x(c, px, py, det);
+          if (ch === '.') paintFloor2x(c, px, py, det, city.theme);
+          else paintWall2x(c, px, py, det, city.theme);
         } else {
           paintGroundTile(c, ch, x, y, city.theme);
         }
