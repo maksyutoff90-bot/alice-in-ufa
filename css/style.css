@@ -1247,6 +1247,18 @@ body.using-touch .arcade-foot{display:block}
 .ach-card.got{border-color:rgba(127,224,160,.45);background:rgba(127,224,160,.06)}
 .ach-card.got .ach-name{color:#bff0c8}
 .ach-card.got .ach-bar b{background:#7fe0a0}
+.album-sheet{width:min(820px,100%)}
+.album-body{padding:14px 22px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.album-body h3{margin:4px 0 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold-soft)}
+.album-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.album-shot{position:relative;border:1px solid var(--line-soft);background:#0a1018;overflow:hidden}
+.album-shot img{display:block;width:100%;height:auto;image-rendering:pixelated}
+.album-shot span{display:block;padding:4px 6px;font-size:10px;color:var(--muted)}
+.album-empty{padding:12px;border:1px dashed var(--line-soft);font-size:12px;color:var(--muted)}
+.album-souvenirs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.album-souvenir{padding:8px 6px;border:1px solid var(--line-soft);background:rgba(255,255,255,.03);font-size:11px;color:var(--muted);text-align:center}
+.album-souvenir.got{border-color:rgba(232,180,90,.45);color:var(--cream);background:rgba(232,180,90,.07)}
+@media (max-width:640px){.album-grid{grid-template-columns:repeat(2,1fr)}.album-souvenirs{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:640px){.ach-list{grid-template-columns:1fr}}
 .wedding-overlay{background:radial-gradient(90% 80% at 50% 20%,rgba(120,70,90,.55),rgba(5,8,14,.96))}
 .wedding-card{width:min(760px,96vw);padding:14px;background:#0c121c;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.6);text-align:center}

@@ -79,6 +79,7 @@
       gun: null, ammo: { pistol: 0, smg: 0, rocket: 0 }, weapon: null, melee: null, arenaWeapon: 'fists', arenaBest: 0, arenaTop: [], scrap: 0, sold: false,
       businessKiosk: false, businessWash: false, rentDue: 0, escapePlan: 0, seasonSeen: 0, investValue: 0,
       businessPending: 0, jobRep: 0, jobShifts: 0, saveVersion: 2, ngPlus: 0,
+      photos: [], souvenirs: [],
       jointKiosk: false, jointWash: false, loan: 0, loanDue: 0, loanTakenDay: 0, collectors: 0,
       ach: [], robberyCount: 0, bankRobbed: 0, rentPaidTotal: 0, beenPrison: false, taxiDone: 0,
       hairStyle: 'long', clothes: [0, 1, 2, 'hair_long'],
@@ -193,6 +194,17 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
+    try {
+      const thumb = document.createElement('canvas');
+      thumb.width = 192; thumb.height = 120;
+      const tg = thumb.getContext('2d');
+      tg.imageSmoothingEnabled = false;
+      tg.drawImage(out, 0, 0, 192, 120);
+      const u = thumb.toDataURL('image/jpeg', 0.62);
+      state.photos.push({ u, d: state.day, l: current().name || '' });
+      if (state.photos.length > 8) state.photos.shift();
+      save();
+    } catch (e) { /* ignore */ }
     toast(T('photo.saved'), 'ok', '📸');
   }
   function phaseOf() {
@@ -402,6 +414,8 @@
     st.jobShifts = clamp(Number(st.jobShifts) || 0, 0, 99999);
     st.saveVersion = clamp(Number(st.saveVersion) || 1, 1, 99);
     st.ngPlus = clamp(Number(st.ngPlus) || 0, 0, 99);
+    st.photos = Array.isArray(st.photos) ? st.photos.filter(p => p && typeof p.u === 'string' && p.u.indexOf('data:image/') === 0).slice(-8).map(p => ({ u: p.u.slice(0, 200000), d: clamp(Number(p.d) || 1, 1, 99999), l: String(p.l || '').slice(0, 24) })) : [];
+    st.souvenirs = Array.isArray(st.souvenirs) ? st.souvenirs.filter(x => typeof x === 'string').slice(0, 24) : [];
     if (!st.weapon) {
       for (const k of ['rocket', 'smg', 'pistol']) if (st.ammo[k] > 0) { st.weapon = k; break; }
     }
@@ -1405,11 +1419,18 @@
     if (!scene || tx < 0 || ty < 0 || tx >= scene.w || ty >= scene.h) return true;
     return !!scene.solids[ty * scene.w + tx];
   }
+  function npcOnDuty(n) {
+    if (!n || !n.hours) return true;
+    const h = (((state.time % 1440) + 1440) % 1440) / 60;
+    const a = Number(n.hours[0]) || 0, b = Number(n.hours[1]) || 24;
+    return b <= a ? (h >= a || h < b) : (h >= a && h < b);
+  }
   function canStand(x, y) {
     const pts = [[x - 5, y - 6], [x + 5, y - 6], [x - 5, y - 1], [x + 5, y - 1]];
     for (const [px, py] of pts) if (solidAt(Math.floor(px / TILE), Math.floor(py / TILE))) return false;
     if (state.loc === 'street' && window.GAME_TRAFFIC && window.GAME_TRAFFIC.carNear(x, y, 13)) return false;
     for (const n of scene.npcs) {
+      if (!npcOnDuty(n)) continue;
       const nx = n.x * TILE + 8, ny = n.y * TILE + 12;
       if (Math.hypot(x - nx, y - ny) < 11) return false;
     }
@@ -1509,6 +1530,7 @@
       }
     }
     for (const n of scene.npcs) {
+      if (!npcOnDuty(n)) continue;
       const nx = n.x * TILE + 8, ny = n.y * TILE + 13;
       const d = Math.hypot(player.x - nx, player.y - ny);
       if (d < 32 && (!best || d < best.d)) best = { kind: 'npc', d, npc: n, mx: nx, my: n.y * TILE - 20 };
@@ -2621,6 +2643,7 @@
       toast(T('coop.homeTogether', { name: co.peer.name || 'Robert' }), 'ok', '🏠');
     } else if (!together) coopHomeSeen = false;
   }
+  const SOUVENIRS = ['postcard', 'magnet', 'coin', 'ticket', 'shell', 'badge', 'photo', 'keychain'];
   const STREET_EVENTS = [
     {
       id: 'wallet',
@@ -2653,6 +2676,14 @@
     streetSceneTimer -= dt;
     if (streetSceneTimer > 0) return;
     streetSceneTimer = 45 + Math.random() * 55;
+    const missing = SOUVENIRS.filter(id => (state.souvenirs || []).indexOf(id) === -1);
+    if (missing.length && Math.random() < 0.12) {
+      const id = missing[Math.floor(Math.random() * missing.length)];
+      state.souvenirs.push(id);
+      toast(T('souvenir.found', { name: T('souvenir.' + id) }), 'ok', '🎁');
+      save();
+      return;
+    }
     if (Math.random() < 0.28) { openStreetEvent(); return; }
     const i = 1 + Math.floor(Math.random() * 8);
     toast(T('scene.' + i), '', '🏙');
@@ -2660,6 +2691,34 @@
     else if (i === 2) { state.energy = clamp(state.energy + 3, 0, 100); updateHUD(); }
     else if (i === 4) { state.romance = clamp((state.romance || 0) + 1, 0, 100); save(); }
     else if (i === 6) { state.energy = clamp(state.energy + 5, 0, 100); updateHUD(); }
+  }
+  function drawSeasonFX(t) {
+    const s = seasonOf(state.day);
+    const n = s === 'autumn' ? 26 : s === 'winter' ? 20 : s === 'summer' ? 14 : 16;
+    for (let i = 0; i < n; i++) {
+      const speed = 8 + (i % 5) * 3;
+      const x = cam.x + ((i * 73 + t * speed) % (W + 40)) - 20;
+      const y = cam.y + ((i * 47 + t * speed * 0.7) % (H + 30)) - 15;
+      if (s === 'autumn') {
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = i % 2 ? '#d98a3a' : '#c8602a';
+        ctx.fillRect(Math.round(x), Math.round(y), 3, 2);
+        ctx.fillRect(Math.round(x + 1), Math.round(y + 2), 2, 1);
+      } else if (s === 'spring') {
+        ctx.globalAlpha = 0.5;
+        ctx.fillStyle = i % 2 ? '#f0b0c0' : '#ffe0e8';
+        ctx.beginPath(); ctx.arc(x, y, 1.5, 0, Math.PI * 2); ctx.fill();
+      } else if (s === 'summer') {
+        ctx.globalAlpha = 0.35 + 0.3 * Math.sin(t * 2 + i);
+        ctx.fillStyle = '#ffe89a';
+        ctx.beginPath(); ctx.arc(x, y, 1.5, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(x), Math.round(y), 1, 2);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
   function drawHolidayLights(t) {
     const step = 56;
@@ -2799,6 +2858,7 @@
       list.push({ kind: 'entity', ref: e, base: (e.y + 1) * TILE });
     }
     for (const n of scene.npcs) {
+      if (!npcOnDuty(n)) continue;
       if (!inView(n.x * TILE, n.y * TILE, TILE, TILE * 2)) continue;
       list.push({ kind: 'npc', ref: n, base: n.y * TILE + 14 });
     }
@@ -3221,6 +3281,7 @@
     else if (ph === 'morning') { ctx.fillStyle = 'rgba(255,190,160,.07)'; ctx.fillRect(0, 0, W, H); }
     if (scene.loc.ambient === 'steam') drawSteam(t); else ART.drawWeather(ctx, particles, scene.loc.ambient === 'leaves' ? 'leaves' : scene.loc.ambient, t);
     ART.drawTint(ctx, scene.loc.id);
+    if (state.loc === 'street') drawSeasonFX(t);
     if (state.drunk > 0) drawDrunkFX(t);
     if (damageFlash > 0) {
       ctx.fillStyle = 'rgba(190,30,30,' + (damageFlash * 0.45).toFixed(3) + ')';
@@ -4291,6 +4352,18 @@
         const owned = state.clothes.indexOf('hair_' + h) >= 0;
         add(T('hair.' + h) + (owned ? '' : ' — $' + HAIR_PRICES[i]), () => buyHair(i), state.hairStyle === h || (!owned && state.money < HAIR_PRICES[i]), state.hairStyle === h ? T('outfit.current') : owned ? '' : T('shop.buy'));
       });
+    } else if (kind === 'souvenirStall') {
+      eyebrow = T('souvenir.kicker'); title = T('souvenir.stall');
+      text = T('souvenir.stallText');
+      const missing = SOUVENIRS.filter(id => (state.souvenirs || []).indexOf(id) === -1);
+      if (!missing.length) text += ' · ' + T('souvenir.all');
+      add(T('souvenir.buy', { n: 40 }), () => {
+        if (!spend(40)) return;
+        const id = missing[0];
+        state.souvenirs.push(id);
+        toast(T('souvenir.bought', { name: T('souvenir.' + id) }), 'ok', '🎁');
+        updateHUD(); save(); renderActivity('souvenirStall');
+      }, !missing.length || state.money < 40, !missing.length ? T('souvenir.all') : T('bank.noMoney'));
     } else if (kind === 'streetEvent') {
       const ev = prop && prop.event;
       if (!ev) { hideSheets(); return; }
@@ -4761,6 +4834,8 @@
       add(T('phone.business'), () => openActivity('business'));
       add(T('phone.clothes'), () => openActivity('boutique'));
       add(T('phone.ach'), () => { hideSheets(); openAchievements(); });
+      add(T('phone.album'), () => { hideSheets(); openAlbum(); });
+      add(T('phone.fair'), () => openActivity('fair'), state.day % 30 !== 0, T('fair.closed'));
       add(T('phone.taxiJob'), () => { hideSheets(); startTaxiJob(); }, !state.carActive, T('taxiJob.needCar'));
       add(T('phone.photo'), takePhoto);
       add(T('phone.dealer'), () => openActivity('carDealer'));
@@ -4878,6 +4953,19 @@
         }, owned || !!order || state.money < f.price,
           owned ? T('furniture.owned') : order ? T('furniture.orderedHint', { day: order.day }) : desc + ' · ' + T('furniture.delivery'));
       }
+    } else if (kind === 'fair') {
+      eyebrow = T('fair.kicker'); title = T('fair.title');
+      text = T('fair.text');
+      add(T('fair.fireworks'), () => { hideSheets(); startSideJob({ mode: 'timing', title: T('fair.fireworks'), text: T('fair.fireworksText'), rounds: 3, payPerHit: 70, energy: 5, time: 60, label: T('fair.prize') }); }, state.energy < 5, T('toast.needEnergy'));
+      add(T('fair.lottery'), () => {
+        if (!spend(50)) return;
+        const r = Math.random();
+        const prize = r < 0.55 ? 0 : r < 0.85 ? 40 : r < 0.97 ? 150 : 500;
+        if (prize) earn(prize, T('fair.lottery'));
+        toast(prize ? T('fair.lotteryWin', { n: prize }) : T('fair.lotteryLose'), prize ? 'ok' : '', '🎟');
+        renderActivity('fair');
+      }, state.money < 50, T('bank.noMoney'));
+      add(T('fair.sweets'), () => { if (!spend(30)) return; state.hunger = clamp(state.hunger + 15, 0, 100); toast(T('fair.sweetsText'), 'ok', '🍬'); updateHUD(); save(); renderActivity('fair'); }, state.money < 30, T('bank.noMoney'));
     } else if (kind === 'business') {
       eyebrow = T('business.kicker'); title = T('business.title');
       text = T('business.text');
@@ -7118,7 +7206,7 @@
     if (overlay === 'slots' && window.GAME_SLOTS && window.GAME_SLOTS.active) window.GAME_SLOTS.abort();
     if (overlay === 'roach' && window.GAME_ROACH && window.GAME_ROACH.active) { window.GAME_ROACH.abort(); roachBusy = false; }
     if (overlay === 'transit' && window.GAME_TRANSIT && window.GAME_TRANSIT.active) window.GAME_TRANSIT.abort();
-    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('achScreen'), document.getElementById('weddingScreen'), document.getElementById('heistScreen'), document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('faintScreen'), document.getElementById('pregnancyScreen'), document.getElementById('birthScreen'), document.getElementById('touchTutorial'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen'), document.getElementById('pauseScreen')].forEach(e => { if (e) e.hidden = true; });
+    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('achScreen'), document.getElementById('weddingScreen'), document.getElementById('heistScreen'), document.getElementById('albumScreen'), document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('faintScreen'), document.getElementById('pregnancyScreen'), document.getElementById('birthScreen'), document.getElementById('touchTutorial'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen'), document.getElementById('pauseScreen')].forEach(e => { if (e) e.hidden = true; });
     overlay = null; els.body.classList.remove('modal-open');
     AUDIO.sfx('close');
     updateHint();
@@ -7439,6 +7527,30 @@
     els.body.classList.add('modal-open');
     el.hidden = false;
     renderAchievements();
+  }
+
+  /* ------------------------------ album ------------------------------ */
+  function renderAlbum() {
+    const grid = document.getElementById('albumGrid');
+    const souv = document.getElementById('albumSouvenirs');
+    if (!grid || !souv) return;
+    const photos = state.photos || [];
+    grid.innerHTML = photos.length
+      ? photos.slice().reverse().map(p => '<div class="album-shot"><img src="' + p.u + '" alt=""><span>#' + p.d + (p.l ? ' · ' + p.l : '') + '</span></div>').join('')
+      : '<div class="album-empty">' + T('album.noPhotos') + '</div>';
+    souv.innerHTML = SOUVENIRS.map(id => {
+      const got = (state.souvenirs || []).indexOf(id) >= 0;
+      return '<div class="album-souvenir ' + (got ? 'got' : '') + '">' + (got ? '★ ' : '☆ ') + T('souvenir.' + id) + '</div>';
+    }).join('');
+  }
+  function openAlbum() {
+    const el = document.getElementById('albumScreen');
+    if (!el) return;
+    if (overlay) hideSheets();
+    overlay = 'album';
+    els.body.classList.add('modal-open');
+    el.hidden = false;
+    renderAlbum();
   }
 
   /* ------------------------------ map ------------------------------ */

@@ -445,7 +445,7 @@
     bld(40, 67, 12, 5, 46, {
       kind: 'market', sign: 'РЫНОК', signEn: 'MARKET', sub: 'ОВОЩИ · МЯСО · МЁД', subEn: 'GREENS · MEAT · HONEY',
       address: '1', title: 'Рынок', titleEn: 'Market',
-      action: 'hubTab', hubTab: 'shop'
+      action: 'enter', to: 'market', spawn: [5, 10]
     }),
     bld(40, 59, 14, 5, 47, {
       kind: 'office', sign: 'ПОЧТА', signEn: 'POST', sub: 'УФА', subEn: 'UFA',
@@ -574,7 +574,7 @@
     },
     visitors: [
       {
-        id: 'ufa-mark', name: 'Марк', role: 'фотограф', x: 50, y: 44,
+        id: 'ufa-mark', name: 'Марк', role: 'фотограф', x: 50, y: 44, hours: [9, 20],
         look: { skin: '#e0b08a', hair: '#3b2a20', coat: '#5b8f6a', hat: '#e8b45a', hatType: 'cap', item: 'camera', pants: '#3c4a55' },
         hello: 'Привет! Я Марк, фотограф. Снимаю в Уфе всё — от рассветов до свадеб.',
         lines: [
@@ -584,7 +584,7 @@
         ]
       },
       {
-        id: 'ufa-lina', name: 'Лина', role: 'студентка', x: 44, y: 48,
+        id: 'ufa-lina', name: 'Лина', role: 'студентка', x: 44, y: 48, hours: [16, 24],
         look: { skin: '#f2cba8', hair: '#8c5a33', coat: '#c8443b', hat: '#e8a0b8', hatType: 'beanie', item: 'books', pants: '#33414f' },
         hello: 'Привет! Я Лина, учусь в уфимском университете.',
         lines: [
@@ -749,6 +749,52 @@
       { type: 'stockCart', x: 18, y: 9, w: 2, h: 2, action: 'merch', title: 'Тележка с товаром', titleEn: 'Stock cart' },
       { type: 'plant', x: 21, y: 12, w: 1, h: 1 },
       { type: 'door', x: 3, y: 12, w: 2, h: 2, action: 'door', to: 'street', spawn: [92, 28], title: 'Выйти на улицу', titleEn: 'Go outside' }
+    ]
+  };
+
+  const MARKET_ROOM = {
+    id: 'market',
+    name: 'Рынок «Уфа»',
+    tag: 'Сувениры, мёд и городские сладости',
+    welcome: 'Шумно, ярко и пахнет мёдом. Здесь можно найти открытки и магниты.',
+    ambient: 'none',
+    outdoor: false,
+    theme: STORE,
+    map: [
+      'wwwwwwwwwwwwwwwwwwwwwwww',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'w......................w',
+      'wwwwwwwwwwwwwwwwwwwwwwww'
+    ],
+    spawn: [5, 10],
+    npc: {
+      name: 'Гульнара', role: 'продавщица сувениров', x: 8, y: 4,
+      look: { skin: '#e0b08a', hair: '#3b2a20', coat: '#8a5a9a', hat: '#e8b45a', hatType: 'scarf', item: 'bag', pants: '#33414f' },
+      greeting: [
+        'Салам! Я Гульнара, держу сувенирный ряд.',
+        'Открытки, магниты, значки — всё про Уфу.',
+        'Если чего-то не хватает в коллекции, загляни ко мне.'
+      ],
+      questions: [],
+      after: ['Хорошего дня! И не теряй билетики.']
+    },
+    props: [
+      { type: 'display', x: 4, y: 3, w: 4, h: 2, action: 'souvenirStall', title: 'Сувениры', titleEn: 'Souvenirs' },
+      { type: 'storeShelf', x: 11, y: 3, w: 3, h: 2, cat: 'sweets', action: 'hubTab', hubTab: 'shop', title: 'Сладости', titleEn: 'Sweets' },
+      { type: 'storeShelf', x: 16, y: 3, w: 3, h: 2, cat: 'produce', action: 'hubTab', hubTab: 'shop', title: 'Мёд и чай', titleEn: 'Honey and tea' },
+      { type: 'plant', x: 20, y: 11, w: 1, h: 1 },
+      { type: 'door', x: 3, y: 12, w: 2, h: 2, action: 'door', to: 'street', spawn: [46, 72], title: 'Выйти на улицу', titleEn: 'Go outside' }
     ]
   };
 
@@ -1212,7 +1258,7 @@
     ]
   };
 
-  const CITIES = [APARTMENT, STREET, SALON_ROOM, CAFE_ROOM, STORE_ROOM, BAKERY_ROOM, BAR_ROOM, CLUB_ROOM, METRO_ROOM, PRISON_ROOM, PRISON_SHOWER];
+  const CITIES = [APARTMENT, STREET, SALON_ROOM, CAFE_ROOM, STORE_ROOM, MARKET_ROOM, BAKERY_ROOM, BAR_ROOM, CLUB_ROOM, METRO_ROOM, PRISON_ROOM, PRISON_SHOWER];
 
   const MAP_POINTS = {
     street: [50, 50],
