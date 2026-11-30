@@ -482,16 +482,15 @@
   function drawHeroSprite(c, px, py, look, dir, frame, name) {
     const sheet = heroSheetFor(look, name);
     if (!sheet) return;
-    const now = performance.now();
     const ix = Math.round(px), iy = Math.round(py);
-    const moving = heroPrevX !== null && (ix !== heroPrevX || iy !== heroPrevY);
-    const dt = heroLastT ? Math.min(220, now - heroLastT) : 0;
-    if (moving) heroPhase = (heroPhase + dt / 110) % 6; else heroPhase = 0;
-    heroPrevX = ix; heroPrevY = iy; heroLastT = now;
+    const moved = heroPrevX !== null ? Math.hypot(ix - heroPrevX, iy - heroPrevY) : 0;
+    const moving = moved > 0.2;
+    if (moving) heroPhase = (heroPhase + moved / 9) % 6; else heroPhase = 0;
+    heroPrevX = ix; heroPrevY = iy;
     const row = dir === 'right' ? 1 : dir === 'up' ? 2 : dir === 'left' ? 3 : 0;
     const col = moving ? 1 + Math.floor(heroPhase) : 0;
-    const CW = 48, CH = 48;
-    const DW = 48, DH = 48;
+    const CW = 64, CH = 64;
+    const DW = 56, DH = 56;
     const dx = Math.round(px) - DW / 2;
     const dy = Math.round(py) - (DH - 1);
     c.save();

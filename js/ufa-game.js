@@ -3745,7 +3745,7 @@
         img.src = src;
       } catch (e) { /* остаёмся на процедурном спрайте */ }
     };
-    load('alice', 'assets/alice-hero.png?v=4');
+    load('alice', 'assets/alice-hero.png?v=5');
   })();
   const OUTFITS = [
     { coat: '#e08aa8', scarf: '#fff0d8', pants: '#2f3d4d', hair: '#241a18', price: 0 },
