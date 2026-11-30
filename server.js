@@ -715,6 +715,16 @@ wss.on('connection', ws => {
         for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_pay', pay: payload });
         return;
       }
+      if (m.type === 'world_heist') {
+        const payload = {
+          action: String(m.action || '').slice(0, 16),
+          role: String(m.role || '').slice(0, 16),
+          kind: String(m.kind || '').slice(0, 16),
+          success: !!m.success
+        };
+        for (const p of room.players) if (p !== player) send(p.ws, { type: 'world_heist', heist: payload });
+        return;
+      }
       if (m.type === 'leave') { removePlayer(ws); return; }
       return;
     }

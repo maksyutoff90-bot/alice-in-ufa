@@ -36,7 +36,10 @@
       drillHint: 'Удерживай кнопку — сверли замок. Тревога растёт.', pickHint: 'Лови щелчок и фиксируй отмычку.',
       guardSee: 'Охрана заметила лицо!', guardMask: 'Маска скрывает лицо.',
       alarmLabel: 'ТРЕВОГА', noiseLabel: 'ШУМ', storeShort: 'МАГАЗИН', bankShort: 'БАНК · СЕЙФ',
-      lookout: 'РОБЕРТ НА ШУХЕРЕ'
+      lookout: 'РОБЕРТ НА ШУХЕРЕ',
+      assistLookout: 'Роберт предупредил: тревога снижена.',
+      assistHacker: 'Роберт ускорил взлом.',
+      assistDriver: 'Роберт держит мотор готовым.'
     },
     en: {
       store: 'STORE · TILL', bank: 'BANK · SAFE', final: 'THE BIG JOB · BANK', robbery: 'ROBBERY',
@@ -52,7 +55,10 @@
       drillHint: 'Hold the button to drill the lock. The alarm grows.', pickHint: 'Catch the click and set the pick.',
       guardSee: 'Security saw your face!', guardMask: 'The mask hides your face.',
       alarmLabel: 'ALARM', noiseLabel: 'NOISE', storeShort: 'STORE', bankShort: 'BANK · SAFE',
-      lookout: 'ROBERT IS THE LOOKOUT'
+      lookout: 'ROBERT IS THE LOOKOUT',
+      assistLookout: 'Robert warned you: alarm reduced.',
+      assistHacker: 'Robert sped up the breach.',
+      assistDriver: 'Robert keeps the engine ready.'
     }
   };
   const L = () => STR[window.UFA_I18N && window.UFA_I18N.lang === 'en' ? 'en' : 'ru'];
@@ -73,6 +79,7 @@
   let t = 0, raf = 0, last = 0, msg = '', msgT = 0, flash = 0;
   let dialAngle = 0, dialTarget = 0, dialStep = 0, dialDir = 1, clickCool = 0, near = false;
   let finished = false, credited = false;
+  let getaway = 0;
   let mask = false, lockpick = 0, drill = 0, noise = 0, lockType = 'dial', drillProgress = 0;
   const TARGETS = 3;
 
@@ -95,7 +102,7 @@
     noise = 0; drillProgress = 0;
     lockType = kind === 'bank' ? ['dial', 'pick', 'drill'][Math.floor(Math.random() * 3)] : 'dial';
     if (finalJob) lockType = 'drill';
-    t = 0; msg = ''; msgT = 0; flash = 0; finished = false; credited = false;
+    t = 0; msg = ''; msgT = 0; flash = 0; finished = false; credited = false; getaway = 0;
     dialAngle = 0; dialDir = 1; dialStep = 0; clickCool = 0; near = false;
     dialTarget = Math.floor(rand() * 100);
     alarm = (mask || partner) ? 0 : kind === 'bank' ? 10 : 6;
@@ -130,7 +137,7 @@
     if (finished) return;
     finished = true; active = false;
     if (raf) cancelAnimationFrame(raf);
-    const res = { loot: success ? Math.floor(loot) : 0, failed: !success, kind, alarm: Math.floor(alarm), usedDrill: success && lockType === 'drill', partner, role: partnerRole };
+    const res = { loot: success ? Math.floor(loot) : 0, failed: !success, kind, alarm: Math.floor(alarm), usedDrill: success && lockType === 'drill', partner, role: partnerRole, getaway };
     screen.hidden = true;
     const f = cb; cb = null;
     if (f) f(res);
@@ -200,6 +207,29 @@
       if (alarm >= 100) finish(false);
     }
     updateHud();
+  }
+  function assist(role) {
+    if (!active || finished) return false;
+    if (role === 'lookout') {
+      alarm = clamp(alarm - 14, 0, 100);
+      say(S('assistLookout'), 1.6);
+    } else if (role === 'hacker') {
+      alarm = clamp(alarm - 8, 0, 100);
+      if (phase === 'vault' && lockType === 'drill') {
+        drillProgress = clamp(drillProgress + 22, 0, 100);
+        if (drillProgress >= 100) { holding = false; phase = 'loot'; loot = 0; say(S('vaultOpen'), 2.2); sfx('level'); }
+      }
+      say(S('assistHacker'), 1.6);
+    } else if (role === 'driver') {
+      getaway = Math.min(2, getaway + 1);
+      say(S('assistDriver'), 1.6);
+    } else {
+      alarm = clamp(alarm - 10, 0, 100);
+      say(S('assistLookout'), 1.6);
+    }
+    sfx('ok');
+    updateHud();
+    return true;
   }
   function leave() {
     if (!active || finished) return;
@@ -451,5 +481,5 @@
   });
   if (window.UFA_I18N) window.UFA_I18N.onChange(() => { if (active) { titleEl.textContent = kind === 'bank' ? S('bank') : S('store'); kickerEl.textContent = S('robbery'); const al = document.getElementById('robberyAlarmLabel'); const nl = document.getElementById('robberyNoiseLabel'); const tl = document.getElementById('robberyThreatLabel'); if (al) al.textContent = S('alarmLabel'); if (nl) nl.textContent = S('noiseLabel'); if (tl) tl.textContent = S('threat'); updateHud(); } });
 
-  window.GAME_ROBBERY = { open, abort, get active() { return active; }, get debug() { return { phase, threat, alarm, loot, dialStep, near, maxLoot, partner }; } };
+  window.GAME_ROBBERY = { open, abort, assist, get active() { return active; }, get debug() { return { phase, threat, alarm, loot, dialStep, near, maxLoot, partner, role: partnerRole, getaway }; } };
 })();

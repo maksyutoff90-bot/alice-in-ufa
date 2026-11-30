@@ -5543,6 +5543,11 @@
     if (co.peer.loc !== state.loc) return false;
     return Math.hypot(co.peer.x - player.x, co.peer.y - player.y) < (range || 220);
   }
+  function heistSend(payload) {
+    if (window.GAME_WORLDCOOP && window.GAME_WORLDCOOP.active && window.GAME_WORLDCOOP.heist) {
+      window.GAME_WORLDCOOP.heist(payload);
+    }
+  }
   function startWedding() {
     if (state.married || (state.romance || 0) < 100) return;
     if (state.money < 1000) { toast(T('bank.noMoney'), '', '💍'); return; }
@@ -5576,6 +5581,7 @@
     if (overlay) hideSheets();
     overlay = 'robbery';
     els.body.classList.add('modal-open');
+    if (partner) heistSend({ action: 'start', kind, role: role || 'lookout' });
     window.GAME_ROBBERY.open({
       kind,
       mask: !!state.mask,
@@ -5585,6 +5591,7 @@
       drill: state.drill || 0,
       onDone: (res) => {
         overlay = null; els.body.classList.remove('modal-open');
+        if (partner) heistSend({ action: 'end' });
         if (res.usedDrill && state.drill > 0) state.drill--;
         if (res.loot > 0) {
           earn(res.loot, T('robbery.loot'));
@@ -5624,14 +5631,14 @@
         }
         const baseWanted = kind === 'bank' ? 4 : 2;
         state.wanted = Math.min(5, Math.max(state.wanted || 0, Math.max(1, baseWanted - (state.mask ? 1 : 0))));
-        if (res.role === 'driver') state.wanted = Math.max(1, state.wanted - 1);
+        if (res.role === 'driver') state.wanted = Math.max(1, state.wanted - 1 - (res.getaway || 0));
         if (window.GAME_POLICE) window.GAME_POLICE.clear();
         if (state.loc === 'street' && window.GAME_POLICE) window.GAME_POLICE.startChase(player.x, player.y, state.wanted);
         toast(T('robbery.police'), '', '!');
         AUDIO.sfx('ring');
         updateHUD(); save(); updateHint();
       },
-      onExit: () => { overlay = null; els.body.classList.remove('modal-open'); updateHint(); }
+      onExit: () => { overlay = null; els.body.classList.remove('modal-open'); if (partner) heistSend({ action: 'end' }); updateHint(); }
     });
   }
   function startRing() {
@@ -7076,7 +7083,7 @@
     if (overlay === 'slots' && window.GAME_SLOTS && window.GAME_SLOTS.active) window.GAME_SLOTS.abort();
     if (overlay === 'roach' && window.GAME_ROACH && window.GAME_ROACH.active) { window.GAME_ROACH.abort(); roachBusy = false; }
     if (overlay === 'transit' && window.GAME_TRANSIT && window.GAME_TRANSIT.active) window.GAME_TRANSIT.abort();
-    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('achScreen'), document.getElementById('weddingScreen'), document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('faintScreen'), document.getElementById('pregnancyScreen'), document.getElementById('birthScreen'), document.getElementById('touchTutorial'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen'), document.getElementById('pauseScreen')].forEach(e => { if (e) e.hidden = true; });
+    [els.hub, els.activity, els.journal, els.map, els.help, document.getElementById('achScreen'), document.getElementById('weddingScreen'), document.getElementById('heistScreen'), document.getElementById('postScreen'), document.getElementById('robberyScreen'), document.getElementById('beachScreen'), document.getElementById('prisonScreen'), document.getElementById('consoleScreen'), document.getElementById('onlineScreen'), document.getElementById('justiceScreen'), document.getElementById('resistScreen'), document.getElementById('ringScreen'), document.getElementById('faintScreen'), document.getElementById('pregnancyScreen'), document.getElementById('birthScreen'), document.getElementById('touchTutorial'), document.getElementById('finaleScreen'), document.getElementById('slotsScreen'), document.getElementById('roachScreen'), document.getElementById('transitScreen'), document.getElementById('pauseScreen')].forEach(e => { if (e) e.hidden = true; });
     overlay = null; els.body.classList.remove('modal-open');
     AUDIO.sfx('close');
     updateHint();
@@ -7836,6 +7843,36 @@
     if (!window.GAME_WORLDCOOP || window.GAME_WORLDCOOP.role !== 'p2') return;
     if (state.loc !== 'street') return;
     window.GAME_TRAFFIC.applyRemote(e.detail);
+  });
+  window.addEventListener('worldcoop:heist', e => {
+    const d = e && e.detail;
+    if (!d || !d.action) return;
+    if (d.action === 'start') {
+      const openHelper = () => {
+        if (!window.GAME_HEIST) {
+          if (window.GAME_LAZY) window.GAME_LAZY.ensure('heist').then(ok => { if (ok) openHelper(); });
+          return;
+        }
+        window.GAME_HEIST.open({
+          role: d.role || 'lookout',
+          kind: d.kind || 'store',
+          onHelp: ok => heistSend({ action: 'help', role: d.role || 'lookout', success: !!ok }),
+          onClose: () => {
+            if (overlay === 'heist') { overlay = null; els.body.classList.remove('modal-open'); updateHint(); }
+          }
+        });
+        if (!overlay) { overlay = 'heist'; els.body.classList.add('modal-open'); }
+      };
+      openHelper();
+      toast(T('heist.started'), 'ok', '🤝');
+    } else if (d.action === 'help') {
+      if (d.success && window.GAME_ROBBERY && window.GAME_ROBBERY.active && window.GAME_ROBBERY.assist) {
+        window.GAME_ROBBERY.assist(d.role || 'lookout');
+      }
+      if (d.success) toast(T('heist.assist', { role: T('heist.role_' + (d.role || 'lookout')) }), 'ok', '🤝');
+    } else if (d.action === 'end') {
+      if (window.GAME_HEIST) window.GAME_HEIST.close();
+    }
   });
   window.addEventListener('worldcoop:pay', e => {
     const d = e && e.detail;

@@ -17,7 +17,8 @@
     pregnancy: { file: 'js/pregnancy.min.js', source: 'js/pregnancy.js' },
     birth: { file: 'js/birth.min.js', source: 'js/birth.js' },
     finale: { file: 'js/finale.min.js', source: 'js/finale.js' },
-    wedding: { file: 'js/wedding.min.js', source: 'js/wedding.js' }
+    wedding: { file: 'js/wedding.min.js', source: 'js/wedding.js' },
+    heist: { file: 'js/heist.min.js', source: 'js/heist.js' }
   };
   const loading = {};
 
