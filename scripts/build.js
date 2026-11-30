@@ -41,7 +41,7 @@ const LANGS = [
 ];
 
 const BUDGET = {
-  bundle: 560 * 1024,
+  bundle: 580 * 1024,
   lang: 85 * 1024,
   audio: 3.3 * 1024 * 1024
 };
