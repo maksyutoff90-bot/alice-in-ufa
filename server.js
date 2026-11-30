@@ -396,7 +396,7 @@ const server = http.createServer(async (req, res) => {
 
 /* ----------------------------- online rooms ----------------------------- */
 const rooms = new Map();
-const wss = new WebSocketServer({ server, path: '/ws' });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
 
 function code() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -517,6 +517,14 @@ wss.on('connection', ws => {
   send(ws, { type: 'hello' });
   ws.on('pong', () => { ws.isAlive = true; });
   ws.on('message', raw => {
+    const now = Date.now();
+    if (!ws._msgTimes) ws._msgTimes = [];
+    ws._msgTimes = ws._msgTimes.filter(t => now - t < 1000);
+    if (ws._msgTimes.length >= 40) {
+      try { ws.close(1008, 'rate limit'); } catch (e) { /* ignore */ }
+      return;
+    }
+    ws._msgTimes.push(now);
     let m; try { m = JSON.parse(raw.toString()); } catch (e) { return; }
     if (!m || typeof m.type !== 'string') return;
     if (m.type === 'create') {
