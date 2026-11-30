@@ -285,6 +285,58 @@
     R(c, px, py + S - 1, S, 1, 'rgba(92,62,36,.45)');
   }
 
+  function paintTile2x(c, ch, px, py, det, theme) {
+    const S = TILE * det;
+    let kind = baseChar(ch);
+    if (ch === 'b' || ch === 'l' || ch === 'x') kind = 'path';
+    if (kind === 'wallpaper' || kind === 'wall') { paintWall2x(c, px, py, det, theme); return; }
+    if (kind === 'ground' && theme.parquet) { paintParquet2x(c, px, py, det); return; }
+    const col = {
+      ground: theme.ground, path: theme.path, road: theme.road || '#3b3f45',
+      water: theme.water, snow: theme.snow || '#eef4f2', bridge: '#8a6242'
+    }[kind] || theme.ground;
+    R(c, px, py, S, S, col);
+    if (kind === 'ground') {
+      for (let i = 0; i < 16; i++) {
+        const hx = hash(px + i, py, i + 1), hy = hash(py + i, px, i + 7);
+        R(c, px + hx * (S - 2), py + hy * (S - 3), 1, 1 + Math.floor(hx * 2), shade(col, hx > 0.5 ? 0.08 : -0.06));
+      }
+      if (hash(px, py, 5) > 0.7) R(c, px + hash(px, py, 6) * (S - 4), py + hash(py, px, 7) * (S - 4), 2, 1, shade(col, -0.1));
+    } else if (kind === 'path') {
+      R(c, px, py, S, 1, shade(col, -0.1));
+      R(c, px, py, 1, S, shade(col, -0.1));
+      R(c, px + S / 2, py, 1, S, shade(col, -0.06));
+      R(c, px, py + S / 2, S, 1, shade(col, -0.06));
+      for (let i = 0; i < 8; i++) {
+        const hx = hash(px + i, py, i + 11), hy = hash(py + i, px, i + 13);
+        P(c, px + hx * (S - 1), py + hy * (S - 1), shade(col, hx > 0.5 ? 0.07 : -0.05));
+      }
+    } else if (kind === 'road') {
+      for (let i = 0; i < 20; i++) {
+        const hx = hash(px + i, py, i + 21), hy = hash(py + i, px, i + 23);
+        P(c, px + hx * (S - 1), py + hy * (S - 1), shade(col, hx > 0.5 ? 0.06 : -0.06));
+      }
+      if (ch === 'v' && py % (S * 2) === 0) R(c, px + S / 2 - 1, py + 3, 2, S - 6, 'rgba(232,215,160,.6)');
+      if (ch === 'h' && px % (S * 2) === 0) R(c, px + 3, py + S / 2 - 1, S - 6, 2, 'rgba(232,215,160,.6)');
+      if (ch === 'R') for (let i = 0; i < 6; i++) R(c, px + 3 + i * 5, py + 4, 3, S - 8, 'rgba(244,234,214,.6)');
+    } else if (kind === 'water') {
+      R(c, px, py + S - 4, S, 4, shade(col, -0.12));
+      for (let i = 0; i < 6; i++) {
+        const hx = hash(px + i, py, i + 31), hy = hash(py + i, px, i + 37);
+        R(c, px + hx * (S - 8), py + hy * (S - 3), 4 + hx * 4, 1, shade(col, 0.18));
+      }
+    } else if (kind === 'bridge') {
+      for (let i = 0; i < S; i += 4) R(c, px, py + i, S, 1, i % 8 ? '#755136' : '#9a7250');
+      R(c, px, py, 1, S, '#5e4128');
+      R(c, px + S - 1, py, 1, S, '#5e4128');
+    } else if (kind === 'snow') {
+      for (let i = 0; i < 10; i++) {
+        const hx = hash(px + i, py, i + 41), hy = hash(py + i, px, i + 43);
+        P(c, px + hx * (S - 1), py + hy * (S - 1), hx > 0.5 ? '#ffffff' : '#cfdde8');
+      }
+    }
+  }
+
   function paintFloor2x(c, px, py, det, theme) {
     if (theme.parquet) { paintParquet2x(c, px, py, det); return; }
     const S = TILE * det;
@@ -308,7 +360,7 @@
         if (ch !== '.' && ch !== 'w') { simple = false; break; }
       }
     }
-    const det = (!city.outdoor && simple) ? 2 : 1;
+    const det = ((!city.outdoor && simple) || (city.outdoor && mw * mh <= 12000)) ? 2 : 1;
     const cv = document.createElement('canvas');
     cv.width = mw * TILE * det;
     cv.height = mh * TILE * det;
@@ -317,10 +369,8 @@
     for (let y = 0; y < mh; y++) {
       for (let x = 0; x < mw; x++) {
         const ch = city.map[y][x];
-        if (det > 1 && (ch === '.' || ch === 'w')) {
-          const px = x * TILE * det, py = y * TILE * det;
-          if (ch === '.') paintFloor2x(c, px, py, det, city.theme);
-          else paintWall2x(c, px, py, det, city.theme);
+        if (det > 1) {
+          paintTile2x(c, ch, x * TILE * det, y * TILE * det, det, city.theme);
         } else {
           paintGroundTile(c, ch, x, y, city.theme);
         }
