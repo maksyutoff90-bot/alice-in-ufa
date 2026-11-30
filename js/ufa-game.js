@@ -500,7 +500,7 @@
       loc, w: mw, h: mh, ground: ART.buildGround(loc), entities: ART.mapEntities(loc),
       props: baseProps.map(p => Object.assign({}, p)), npcs, solids, minimap: null
     };
-    window.__scene = scene;
+    // window.__scene used only for a temporary debug pass (удалено).
     if (loc.id === 'street') scene.minimap = makeMinimap(scene);
     ensureDealer();
     initOwnerRoutine(loc.id);
@@ -3380,7 +3380,11 @@
         ellipsePx(ctx, target.mx, target.my + 4, 10, 4, '#ffd98a');
         ctx.globalAlpha = 1;
       } else {
-        ART.drawMarker(ctx, target.mx - 6, Math.max(14, target.my), t, isTouch ? 'A' : 'E');
+        let mmx = target.mx - 6, mmy = Math.max(14, target.my);
+      if (Math.hypot(target.mx - player.x, target.my - player.y) < 70) {
+        mmx = player.x - 6; mmy = player.y - 72;
+      }
+      ART.drawMarker(ctx, mmx, mmy, t, isTouch ? 'A' : 'E');
       }
     }
     if (cashPop) {
