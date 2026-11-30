@@ -1037,6 +1037,12 @@
       'walker.bye': 'Right, I’m off!',
 
       'activity.kitchen': 'Kitchen',
+      'activity.shower': 'Shower',
+      'activity.showerText': 'A glass cabin, warm water and steam. Wash the tiredness away.',
+      'activity.wash': 'Take a shower (+15 energy)',
+      'activity.washText': 'A warm shower. +15 energy, +5 health.',
+      'activity.showerRelax': 'Stand under the water',
+      'activity.showerRelaxText': 'Steam and water. +8 energy.',
       'activity.kitchenText': 'Cook something and restore your strength.',
       'activity.cook': 'Cook (+30 hunger, +5 energy)',
       'activity.eat': 'Eat something (+35 hunger)',

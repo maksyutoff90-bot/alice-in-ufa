@@ -104,6 +104,7 @@
   let target = null;
   let lastHint = '';
   let lastTime = 0, timeSpeed = 1.8, locTimer = null, stepTimer = 0;
+  let apartmentBg = null;
   let dialog = { active: false, lines: [], i: 0, onDone: null, typing: false, full: '', timer: null, resolve: null };
   let particles = [];
   let lastSaveMin = -1;
@@ -468,7 +469,7 @@
     if (loc.id === 'apartment' && state.baby && state.childChoice !== 'moscow') {
       const st = childStage();
       baseProps.push({
-        type: 'crib', x: 19, y: 10, w: 2, h: 2, action: 'child', stage: st, sex: state.childSex,
+        type: 'crib', x: 23, y: 11, w: 2, h: 2, action: 'child', stage: st, sex: state.childSex,
         title: T(st === 'baby' ? 'child.crib' : st === 'teen' ? 'child.roomTeen' : 'child.roomAdult'),
         titleEn: 'Child room'
       });
@@ -491,7 +492,7 @@
     if (loc.id === 'apartment' && state.baby && (state.childChoice !== 'moscow' || state.childVisitDay === state.day) && childStage() !== 'baby') {
       npcs.push({
         name: state.childName, role: T('child.role'), roleEn: 'your child',
-        x: 18.2, y: 10.6, look: childLook(),
+        x: 22.3, y: 12.6, look: childLook(),
         greeting: [T('child.greet', { name: state.childName })],
         questions: [], after: [T('child.after')], idx: npcs.length
       });
@@ -2062,16 +2063,16 @@
       else if (h < 22) pick = Math.random() < 0.6 ? 'tv' : 'eat';
       else pick = Math.random() < 0.6 ? 'tv' : 'eat';
       const actions = {
-        sleep: { x: 18, y: 9.2, bubble: '💤', min: 18, max: 30, face: 'up', action: 'sleep' },
-        cook: { x: 16.5, y: 3.2, bubble: '🍳', min: 6, max: 11, face: 'up', action: 'cook' },
-        eat: { x: 17, y: 6.2, bubble: '🍽', min: 5, max: 9, face: 'up', action: 'eat' },
-        tv: { x: 5.5, y: 5.4, bubble: '🎮', min: 8, max: 16, face: 'up', action: 'tv' },
+        sleep: { x: 22.5, y: 19.6, bubble: '💤', min: 18, max: 30, face: 'up', action: 'sleep' },
+        cook: { x: 22.5, y: 3.6, bubble: '🍳', min: 6, max: 11, face: 'up', action: 'cook' },
+        eat: { x: 20.5, y: 10.7, bubble: '🍽', min: 5, max: 9, face: 'up', action: 'eat' },
+        tv: { x: 11.5, y: 6.4, bubble: '🎮', min: 8, max: 16, face: 'up', action: 'tv' },
         wander: null
       };
       let a = actions[pick];
       if (pick === 'wander' || !a) {
         for (let i = 0; i < 30; i++) {
-          const x = 1 + Math.floor(Math.random() * 20), y = 1 + Math.floor(Math.random() * 12);
+          const x = 1 + Math.floor(Math.random() * (scene.w - 2)), y = 1 + Math.floor(Math.random() * (scene.h - 2));
           if (tilePassable(x, y)) { a = { x: x + 0.5, y: y + 0.7, bubble: '', min: 3, max: 7, face: 'down', action: 'wander' }; break; }
         }
         if (!a) a = { x: 7.5, y: 7, bubble: '', min: 2, max: 4, face: 'down', action: 'wander' };
@@ -2113,7 +2114,7 @@
     ai.timer -= dt;
     if (!ai.target && ai.timer <= 0) {
       for (let i = 0; i < 30; i++) {
-        const x = 1 + Math.floor(Math.random() * 20), y = 1 + Math.floor(Math.random() * 12);
+        const x = 1 + Math.floor(Math.random() * (scene.w - 2)), y = 1 + Math.floor(Math.random() * (scene.h - 2));
         if (tilePassable(x, y)) { ai.target = { x: x + 0.5, y: y + 0.6 }; break; }
       }
       if (!ai.target) ai.timer = 2;
@@ -3382,7 +3383,7 @@
       } else {
         let mmx = target.mx - 6, mmy = Math.max(14, target.my);
       if (Math.hypot(target.mx - player.x, target.my - player.y) < 70) {
-        mmx = player.x - 6; mmy = player.y - 72;
+        mmx = player.x - 6; mmy = player.y - 132;
       }
       ART.drawMarker(ctx, mmx, mmy, t, isTouch ? 'A' : 'E');
       }
@@ -3750,8 +3751,19 @@
         img.src = src;
       } catch (e) { /* остаёмся на процедурном спрайте */ }
     };
-    load('alice', 'assets/alice-hero.png?v=6');
-    load('robert', 'assets/robert-hero.png?v=2');
+    load('alice', 'assets/alice-hero.png?v=8');
+    load('robert', 'assets/robert-hero.png?v=4');
+    const loadTex = (name, src) => {
+      try {
+        const img = new Image();
+        img.onload = () => {
+          if (ART.setGroundTexture) ART.setGroundTexture(name, img);
+          if (scene && state.loc === 'apartment') scene.ground = ART.buildGround(scene.loc);
+        };
+        img.src = src;
+      } catch (e) { /* остаёмся на процедурном фоне */ }
+    };
+    loadTex('wallpaper', 'assets/tex-wallpaper.png?v=1');
   })();
   const OUTFITS = [
     { coat: '#e08aa8', scarf: '#fff0d8', pants: '#2f3d4d', hair: '#241a18', price: 0 },
@@ -4265,9 +4277,25 @@
     const buttons = [];
     let eyebrow = T('activity.' + kind), title = T('activity.' + kind), text = T('activity.' + kind + 'Text') || '', foot = '';
     const add = (label, fn, disabled, hint) => buttons.push({ label, fn, disabled, hint });
-    if (kind === 'kitchen') {
-      text = T('activity.kitchenText');
-      add(T('activity.cook'), () => { addTime(30); state.hunger = clamp(state.hunger + 30, 0, 100); state.energy = clamp(state.energy + 5, 0, 100); updateHUD(); save(); toast(T('toast.eat'), 'ok', '✚'); hideSheets(); });
+    if (kind === 'shower') {
+      eyebrow = T('activity.shower'); title = T('activity.shower');
+      text = T('activity.showerText');
+      add(T('activity.wash'), () => {
+        addTime(30);
+        state.energy = clamp(state.energy + 15, 0, 100);
+        state.health = clamp(state.health + 5, 0, 100);
+        state.romance = clamp((state.romance || 0) + 1, 0, 100);
+        toast(T('activity.washText'), 'ok', '🚿');
+        updateHUD(); save(); hideSheets();
+      }, state.energy > 98, T('hub.fullEnergy'));
+      add(T('activity.showerRelax'), () => {
+        addTime(20);
+        state.energy = clamp(state.energy + 8, 0, 100);
+        toast(T('activity.showerRelaxText'), 'ok', '💧');
+        updateHUD(); save(); hideSheets();
+      });
+    } else if (kind === 'kitchen') {
+      text = T('activity.kitchenText');      add(T('activity.cook'), () => { addTime(30); state.hunger = clamp(state.hunger + 30, 0, 100); state.energy = clamp(state.energy + 5, 0, 100); updateHUD(); save(); toast(T('toast.eat'), 'ok', '✚'); hideSheets(); });
       add(T('activity.eat'), () => { addTime(15); state.hunger = clamp(state.hunger + 35, 0, 100); updateHUD(); save(); toast(T('toast.eat'), 'ok', '✚'); hideSheets(); });
     } else if (kind === 'bed') {
       text = T('activity.bedText');

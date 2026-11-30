@@ -1031,6 +1031,12 @@
       'walker.bye': 'Ладно, побежал!',
 
       'activity.kitchen': 'Кухня',
+      'activity.shower': 'Душевая',
+      'activity.showerText': 'Стеклянная кабина, тёплая вода и пар. Можно смыть усталость.',
+      'activity.wash': 'Принять душ (+15 энергии)',
+      'activity.washText': 'Тёплый душ. +15 энергии, +5 здоровья.',
+      'activity.showerRelax': 'Постоять под водой',
+      'activity.showerRelaxText': 'Пар и вода. +8 энергии.',
       'activity.kitchenText': 'Можно приготовить еду и восстановить силы.',
       'activity.cook': 'Приготовить (+30 голода, +5 энергии)',
       'activity.eat': 'Съесть что-нибудь (+35 голода)',

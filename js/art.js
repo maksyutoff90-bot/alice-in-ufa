@@ -84,9 +84,20 @@
     return 'ground';
   }
 
+  const groundTextures = {};
+  function setGroundTexture(name, img) { if (img) groundTextures[name] = img; }
+
   function paintGroundTile(c, ch, tx, ty, theme) {
     const x = tx * TILE, y = ty * TILE;
     let kind = baseChar(ch);
+    if (kind === 'wallpaper' && theme.texturedWall && groundTextures.wallpaper) {
+      const t = groundTextures.wallpaper;
+      c.drawImage(t, x % t.width, y % t.height, TILE, TILE, x, y, TILE, TILE);
+      R(c, x, y + 11, TILE, 5, 'rgba(92,62,36,.34)');
+      R(c, x, y + 11, TILE, 1, 'rgba(255,246,224,.4)');
+      R(c, x, y + 15, TILE, 1, 'rgba(92,62,36,.5)');
+      return;
+    }
     if (ch === 'b' || ch === 'l' || ch === 'x') kind = 'path';
     if (kind === 'water') {
       R(c, x, y, TILE, TILE, theme.water);
@@ -152,14 +163,25 @@
     }
     if (kind === 'wallpaper') {
       R(c, x, y, TILE, TILE, theme.wall);
-      R(c, x, y, TILE, 1, shade(theme.wall, 0.12));
-      R(c, x, y + 11, TILE, 5, shade(theme.wall, -0.18));
-      R(c, x, y + 11, TILE, 1, shade(theme.wall, -0.05));
-      for (let i = 0; i < 2; i++) R(c, x + 3 + i * 8, y + 2, 1, 9, shade(theme.wall, 0.05));
-      if (hash(tx, ty, 131) > 0.82) {
+      R(c, x, y, TILE, 1, shade(theme.wall, 0.1));
+      // вертикальные полосы обоев
+      for (let i = 0; i < 4; i++) R(c, x + 1 + i * 4, y + 1, 1, 10, shade(theme.wall, -0.04));
+      // мелкий узор
+      for (let i = 0; i < 2; i++) {
+        P(c, x + 3 + i * 8, y + 3, shade(theme.wall, -0.09));
+        P(c, x + 4 + i * 8, y + 4, shade(theme.wall, -0.09));
+        P(c, x + 3 + i * 8, y + 5, shade(theme.wall, -0.09));
+        P(c, x + 2 + i * 8, y + 4, shade(theme.wall, -0.09));
+      }
+      // плинтус и панель
+      R(c, x, y + 11, TILE, 5, shade(theme.wall, -0.2));
+      R(c, x, y + 11, TILE, 1, shade(theme.wall, -0.02));
+      R(c, x, y + 15, TILE, 1, shade(theme.wall, -0.3));
+      if (hash(tx, ty, 131) > 0.88) {
         // картина на стене
-        R(c, x + 4, y + 3, 8, 6, '#3a2a20');
-        R(c, x + 5, y + 4, 6, 4, hash(tx, ty, 132) > 0.5 ? '#8a6242' : '#3d6c99');
+        R(c, x + 4, y + 2, 8, 7, '#6b4a2e');
+        R(c, x + 5, y + 3, 6, 5, hash(tx, ty, 132) > 0.5 ? '#8fb8d0' : '#c88a6a');
+        R(c, x + 5, y + 3, 6, 1, 'rgba(255,255,255,.35)');
       }
       return;
     }
@@ -168,6 +190,27 @@
       for (let i = 0; i < 5; i++) {
         const hx = hash(tx, ty, i + 60), hy = hash(ty, tx, i + 61);
         R(c, x + 1 + hx * 13, y + 1 + hy * 13, 1, 1, hx > 0.6 ? '#ffffff' : '#cfdde8');
+      }
+      return;
+    }
+    if (kind === 'ground' && theme.parquet) {
+      const plank = 6;
+      const tones = ['#c78c54', '#bf824a', '#cf955c', '#b97c46'];
+      for (let py = 0; py < TILE; py += plank) {
+        const gy = y + py;
+        const row = Math.floor(gy / plank);
+        const base = tones[Math.floor(hash(row, 3, 9) * 4)];
+        R(c, x, gy, TILE, plank, base);
+        R(c, x, gy, TILE, 1, 'rgba(96,56,26,.2)');
+        R(c, x, gy + 1, TILE, 1, 'rgba(255,224,180,.08)');
+        // прожилки дерева
+        const gx = hash(row, tx, 1) * (TILE - 8);
+        R(c, x + gx, gy + 2, 5 + hash(row, tx, 4) * 4, 1, 'rgba(96,56,26,.1)');
+        if (hash(row, tx, 9) > 0.9) R(c, x + 4 + hash(row, tx, 8) * 8, gy + 3, 2, 1, 'rgba(80,44,20,.3)');
+        // вертикальный стык досок
+        const phase = (row * 23) % 96;
+        const jx = (x + 96 - phase) % 96;
+        if (jx < TILE) R(c, x + jx, gy, 1, plank, 'rgba(88,50,24,.26)');
       }
       return;
     }
@@ -213,6 +256,30 @@
       for (let x = 0; x < mw; x++) {
         paintGroundTile(c, city.map[y][x], x, y, city.theme);
       }
+    }
+    if (city.theme && city.theme.parquet) {
+      const g = c.createLinearGradient(0, 0, cv.width * 0.85, cv.height);
+      g.addColorStop(0, 'rgba(255,232,180,.16)');
+      g.addColorStop(0.45, 'rgba(255,232,180,.05)');
+      g.addColorStop(1, 'rgba(60,30,10,.06)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, cv.width, cv.height);
+      // солнечные лучи из окна
+      const w = cv.width, h = cv.height;
+      c.save();
+      c.globalAlpha = 0.1;
+      c.fillStyle = '#fff2cc';
+      const beams = [[0.13, 0.2], [0.26, 0.28], [0.39, 0.16]];
+      for (const [sx, sw] of beams) {
+        c.beginPath();
+        c.moveTo(w * sx, TILE);
+        c.lineTo(w * (sx + sw), TILE);
+        c.lineTo(w * (sx + sw) + w * 0.5, h);
+        c.lineTo(w * sx + w * 0.5, h);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
     }
     return cv;
   }
@@ -467,6 +534,7 @@
     add('#c1a58e', shade(coat, -0.22));
     add('#dcc6a9', shade(coat, -0.12));
     add('#ccb198', shade(coat, -0.3));
+    add('#ba9c84', shade(coat, -0.2));
     add('#14141d', pants);
     add('#272c32', shade(pants, 0.22));
     for (let i = 0; i < d.length; i += 4) {
@@ -501,14 +569,14 @@
     heroDebug.phase = st.phase; heroDebug.col = col; heroDebug.moving = moving; heroDebug.moved = moved;
     const CW = Math.max(1, Math.floor(sheet.width / 7));
     const CH = Math.max(1, Math.floor(sheet.height / 4));
-    const DW = name === 'alice' ? 64 : CW;
-    const DH = name === 'alice' ? 64 : CH;
+    const DW = CW;
+    const DH = CH;
     const dx = Math.round(px) - DW / 2;
     const dy = Math.round(py) - (DH - 1);
     c.save();
     c.fillStyle = 'rgba(0,0,0,.25)';
     c.beginPath();
-    c.ellipse(Math.round(px), Math.round(py) - 1, 9, 3, 0, 0, Math.PI * 2);
+    c.ellipse(Math.round(px), Math.round(py) - 1, Math.max(9, Math.round(DW * 0.14)), Math.max(3, Math.round(DW * 0.045)), 0, 0, Math.PI * 2);
     c.fill();
     c.imageSmoothingEnabled = false;
     c.drawImage(sheet, col * CW, row * CH, CW, CH, dx, dy, DW, DH);
@@ -2070,105 +2138,348 @@
     c.globalAlpha = 1;
   }
 
-  function drawTV(c, x, y, time) {
-    R(c, x + 2, y + 30, 44, 2, 'rgba(0,0,0,.22)');
-    R(c, x + 6, y + 22, 36, 4, '#2a201a');
-    R(c, x + 9, y + 26, 4, 5, '#2a201a');
-    R(c, x + 35, y + 26, 4, 5, '#2a201a');
-    R(c, x + 4, y + 2, 40, 21, '#1b2026');
-    R(c, x + 5, y + 3, 38, 18, '#0d1722');
+  function drawTV(c, x, y, time, prop) {
+    const W = Math.max(48, ((prop && prop.w) || 3) * 16);
+    const H = Math.max(32, ((prop && prop.h) || 2) * 16);
+    const t = time || 0;
+    R(c, x + 2, y + H - 3, W - 4, 3, 'rgba(0,0,0,.22)');
+    // тумба под телевизор
+    const consH = Math.max(10, Math.round(H * 0.34));
+    const consY = y + H - consH - 1;
+    R(c, x + 1, consY, W - 2, consH, '#5b3f2a');
+    R(c, x + 1, consY, W - 2, 2, '#8f6a49');
+    R(c, x + 1, consY + consH - 2, W - 2, 2, '#3a281c');
+    const bw = (W - 8) / 2;
+    for (let i = 0; i < 2; i++) {
+      const bx = x + 3 + i * bw;
+      R(c, bx, consY + 4, bw - 4, consH - 8, '#6d4c33');
+      R(c, bx, consY + 4, bw - 4, 1, '#8a6242');
+      P(c, bx + bw / 2 - 2, consY + 4 + (consH - 8) / 2, '#e8b45a');
+    }
+    // игровая приставка и геймпады
+    const midX = x + Math.round(W / 2);
+    R(c, midX - 8, consY - 5, 16, 5, '#2f3339');
+    R(c, midX - 7, consY - 4, 14, 3, '#3d444c');
+    P(c, midX - 5, consY - 3, '#5bd1c8');
+    P(c, midX + 4, consY - 3, '#e8b45a');
+    R(c, x + 5, consY - 4, 9, 4, '#2a2e33');
+    P(c, x + 6, consY - 3, '#c8443b');
+    P(c, x + 11, consY - 3, '#5bd1c8');
+    // корпус телевизора
+    const scrW = Math.round(W * 0.78);
+    const scrH = Math.max(12, consY - y - 5);
+    const sx = x + Math.round((W - scrW) / 2);
+    const sy = y + 1;
+    R(c, sx + Math.round(scrW / 2) - 7, sy + scrH, 14, 3, '#20242a');
+    R(c, sx - 2, sy - 1, scrW + 4, scrH + 3, '#11151a');
+    R(c, sx, sy, scrW, scrH, '#242b33');
+    R(c, sx + 1, sy + 1, scrW - 2, scrH - 2, '#0b1622');
     // пиксельная игра на экране
-    R(c, x + 7, y + 5, 34, 14, '#15283a');
-    R(c, x + 9, y + 15, 30, 2, '#3f6b4a');
-    for (let i = 0; i < 4; i++) R(c, x + 11 + i * 8, y + 12 - (i % 2) * 2, 3, 3, ['#e8b45a', '#c8443b', '#5bd1c8', '#f4ead6'][i]);
-    R(c, x + 20, y + 8, 2, 2, '#f4ead6');
-    // консоль
-    R(c, x + 15, y + 19, 10, 3, '#3d3d3d');
-    P(c, x + 21, y + 20, '#c8443b');
-    // блик
-    c.globalAlpha = 0.08 + 0.03 * Math.sin(time * 3);
-    R(c, x + 5, y + 3, 38, 18, '#9fd0e8');
+    const ix = sx + 3, iy = sy + 2, iw = scrW - 6, ih = scrH - 4;
+    R(c, ix, iy, iw, ih, '#15283a');
+    R(c, ix, iy, iw, Math.max(3, Math.round(ih * 0.38)), '#1d3550');
+    R(c, ix, iy + ih - Math.max(3, Math.round(ih * 0.3)), iw, Math.max(3, Math.round(ih * 0.3)), '#3f6b4a');
+    for (let i = 0; i < 3; i++) {
+      const cx = ix + 3 + ((t * 14 + i * iw / 3) % Math.max(1, iw - 8));
+      const cy = iy + ih - Math.max(3, Math.round(ih * 0.3)) - 2;
+      R(c, cx, cy + 2, 7, 3, ['#e8b45a', '#c8443b', '#5bd1c8'][i]);
+      R(c, cx + 1, cy, 4, 2, ['#fff0d0', '#f4ead6', '#dff8ff'][i]);
+    }
+    P(c, ix + iw - 8, iy + 3, '#ffe8a0');
+    P(c, ix + iw - 9, iy + 3, '#ffe8a0');
+    P(c, ix + 5, iy + 4, '#cfe6f4');
+    // подсветка экрана
+    c.globalAlpha = 0.1 + 0.03 * Math.sin(t * 3);
+    R(c, sx + 1, sy + 1, scrW - 2, scrH - 2, '#9fd0e8');
     c.globalAlpha = 1;
   }
 
-  function drawSofa(c, x, y, theme) {
-    const col = theme.accent || '#7b4b3a';
-    R(c, x + 1, y + 27, 62, 3, 'rgba(0,0,0,.2)');
-    R(c, x + 1, y + 10, 62, 16, col);
-    R(c, x + 1, y + 8, 62, 4, shade(col, 0.14));
-    R(c, x + 1, y + 22, 62, 6, shade(col, -0.2));
-    R(c, x + 4, y + 13, 26, 8, shade(col, 0.08));
-    R(c, x + 34, y + 13, 26, 8, shade(col, 0.08));
-    R(c, x + 3, y + 26, 4, 5, '#3a2a20');
-    R(c, x + 57, y + 26, 4, 5, '#3a2a20');
-    R(c, x + 3, y + 10, 4, 14, '#5b3b2a');
-    R(c, x + 57, y + 10, 4, 14, '#5b3b2a');
-    for (let i = 0; i < 4; i++) P(c, x + 18 + i * 8, y + 16, shade(col, -0.15));
+  function drawSofa(c, x, y, theme, prop) {
+    const W = Math.max(48, ((prop && prop.w) || 4) * 16);
+    const H = Math.max(24, ((prop && prop.h) || 2) * 16);
+    const col = (theme && theme.sofa) || '#6f8a7e';
+    const backH = Math.round(H * 0.36);
+    const seatH = Math.round(H * 0.48);
+    R(c, x + 2, y + H - 3, W - 4, 3, 'rgba(0,0,0,.2)');
+    // спинка
+    R(c, x + 4, y + 1, W - 8, backH, shade(col, -0.3));
+    R(c, x + 4, y + 1, W - 8, 2, shade(col, 0.02));
+    // спинные подушки
+    const seats = Math.max(2, Math.round(W / 34));
+    const sw = (W - 10) / seats;
+    for (let i = 0; i < seats; i++) {
+      R(c, x + 5 + i * sw, y + 3, sw - 2, backH - 3, shade(col, -0.1));
+      R(c, x + 5 + i * sw, y + 3, sw - 2, 1, shade(col, 0.08));
+      R(c, x + 5 + i * sw + sw - 3, y + 3, 1, backH - 3, shade(col, -0.4));
+    }
+    // сиденье
+    R(c, x + 3, y + backH, W - 6, seatH, shade(col, 0.1));
+    R(c, x + 3, y + backH, W - 6, 1, shade(col, 0.26));
+    R(c, x + 3, y + backH + seatH - 1, W - 6, 1, shade(col, -0.28));
+    // декоративная подушка
+    R(c, x + Math.round(W * 0.34), y + backH + 2, Math.round(W * 0.22), Math.round(seatH * 0.6), '#f4ead6');
+    R(c, x + Math.round(W * 0.34), y + backH + 2, Math.round(W * 0.22), 1, '#fff8ea');
+    P(c, x + Math.round(W * 0.45), y + backH + Math.round(seatH * 0.4), '#c26a82');
+    // подлокотники
+    R(c, x, y + 3, 4, H - 7, shade(col, -0.3));
+    R(c, x + W - 4, y + 3, 4, H - 7, shade(col, -0.3));
+    R(c, x, y + 3, 4, 2, shade(col, 0.05));
+    R(c, x + W - 4, y + 3, 4, 2, shade(col, 0.05));
+    // ножки
+    R(c, x + 5, y + H - 2, 3, 3, '#3a2a20');
+    R(c, x + W - 8, y + H - 2, 3, 3, '#3a2a20');
   }
 
-  function drawCoffeeTable(c, x, y) {
-    R(c, x + 1, y + 8, 30, 3, '#8a6242');
-    R(c, x + 1, y + 8, 30, 1, '#b08a5a');
-    R(c, x + 4, y + 11, 2, 5, '#5e4128');
-    R(c, x + 26, y + 11, 2, 5, '#5e4128');
-    R(c, x + 8, y + 5, 4, 3, '#f4ead6');
-    R(c, x + 9, y + 4, 2, 1, '#5b3b2a');
-    R(c, x + 17, y + 6, 8, 2, '#3d6c99');
+  function drawCoffeeTable(c, x, y, prop) {
+    const W = Math.max(24, ((prop && prop.w) || 2) * 16);
+    const H = Math.max(12, ((prop && prop.h) || 1) * 16);
+    const topY = y + Math.round(H * 0.2);
+    const topH = Math.max(6, Math.round(H * 0.5));
+    R(c, x + 2, y + H - 2, W - 4, 2, 'rgba(0,0,0,.18)');
+    R(c, x + 2, topY, W - 4, topH, '#8a6242');
+    R(c, x + 2, topY, W - 4, 1, '#b08a5a');
+    R(c, x + 2, topY + topH - 1, W - 4, 1, '#5e4128');
+    R(c, x + 5, topY + topH, 2, Math.max(2, H - topH - 2), '#5e4128');
+    R(c, x + W - 7, topY + topH, 2, Math.max(2, H - topH - 2), '#5e4128');
+    // чашка и книга
+    R(c, x + Math.round(W * 0.22), topY + 1, 4, 3, '#f4ead6');
+    R(c, x + Math.round(W * 0.22) + 1, topY, 2, 1, '#c8443b');
+    R(c, x + Math.round(W * 0.55), topY + 2, 7, 2, '#3d6c99');
+    R(c, x + Math.round(W * 0.55), topY + 2, 7, 1, '#6a9ac4');
   }
 
-  function drawKitchen(c, x, y, time) {
-    R(c, x + 2, y + 30, 62, 2, 'rgba(0,0,0,.2)');
-    R(c, x + 2, y + 8, 62, 22, '#b8895a');
-    R(c, x + 2, y + 8, 62, 3, '#d1a978');
-    R(c, x + 2, y + 26, 62, 4, '#8a6242');
+  function drawKitchen(c, x, y, time, prop) {
+    const W = Math.max(64, ((prop && prop.w) || 4) * 16);
+    const H = Math.max(32, ((prop && prop.h) || 2) * 16);
+    const t = time || 0;
+    R(c, x + 2, y + H - 2, W - 4, 3, 'rgba(0,0,0,.2)');
+    // корпус
+    R(c, x + 1, y + 8, W - 2, H - 10, '#b8895a');
+    R(c, x + 1, y + 8, W - 2, 2, '#d1a978');
+    R(c, x + 1, y + H - 4, W - 2, 3, '#7a5535');
+    // столешница
+    R(c, x + 1, y + 5, W - 2, 5, '#c9a06a');
+    R(c, x + 1, y + 5, W - 2, 1, '#e4c28e');
+    // фасады ящиков
+    const bays = Math.max(3, Math.round(W / 22));
+    const bw = (W - 8) / bays;
+    for (let i = 0; i < bays; i++) {
+      const bx = x + 4 + i * bw;
+      R(c, bx, y + 12, bw - 3, H - 18, '#9a7148');
+      R(c, bx, y + 12, bw - 3, 1, '#b8895a');
+      R(c, bx + Math.round((bw - 3) / 2) - 2, y + 12 + Math.round((H - 18) / 2), 5, 1, '#e8b45a');
+    }
     // холодильник
-    R(c, x + 3, y + 4, 14, 22, '#e8eef2');
-    R(c, x + 3, y + 13, 14, 1, '#b8c4cc');
-    R(c, x + 13, y + 9, 1, 3, '#8a939c');
+    const fw = Math.max(14, Math.round(W * 0.17));
+    R(c, x + 2, y - 7, fw, H + 2, '#e8eef2');
+    R(c, x + 2, y - 7, fw, 2, '#ffffff');
+    R(c, x + 2, y - 7, 2, H + 2, '#f7fbfd');
+    R(c, x + 2, y + Math.round(H * 0.3), fw, 1, '#b8c4cc');
+    R(c, x + fw - 3, y + 1, 2, 6, '#8a939c');
+    P(c, x + fw - 3, y - 5, '#c8443b');
     // плита
-    R(c, x + 23, y + 5, 22, 3, '#3a3a38');
-    ellipsePx(c, x + 28, y + 6, 2, 2, '#e05a63');
-    ellipsePx(c, x + 40, y + 6, 2, 2, '#5bd1c8');
-    // чайник
-    R(c, x + 26, y + 0, 8, 5, '#c8443b');
-    R(c, x + 26, y + 0, 8, 1, '#e88a7d');
-    R(c, x + 34, y + 1, 3, 3, '#c8443b');
+    const stX = x + Math.round(W * 0.3);
+    const stW = Math.max(18, Math.round(W * 0.22));
+    R(c, stX, y + 1, stW, 5, '#33383d');
+    R(c, stX + 1, y + 2, stW - 2, 3, '#22272b');
+    ellipsePx(c, stX + 5, y + 3, 2, 1, '#e05a63');
+    ellipsePx(c, stX + stW - 6, y + 3, 2, 1, '#e05a63');
+    R(c, stX + 3, y + 9, stW - 6, 3, '#3a3f45');
+    // раковина
+    const skX = x + Math.round(W * 0.62);
+    R(c, skX, y + 2, Math.round(W * 0.16), 6, '#8a939c');
+    R(c, skX + 1, y + 3, Math.round(W * 0.16) - 2, 4, '#5f6a72');
+    R(c, skX + 3, y + 3, Math.round(W * 0.16) - 6, 1, '#9fd0e8');
+    R(c, skX + Math.round(W * 0.08) - 1, y - 1, 2, 4, '#c8d0d6');
+    // чайник и пар
+    const kX = x + Math.round(W * 0.86);
+    R(c, kX, y - 1, 8, 6, '#c8443b');
+    R(c, kX, y - 1, 8, 1, '#e88a7d');
+    R(c, kX + 8, y + 1, 3, 3, '#c8443b');
     for (let i = 0; i < 3; i++) {
-      const u = ((time * 0.4 + i * 0.3) % 1);
+      const u = ((t * 0.4 + i * 0.33) % 1);
       c.globalAlpha = 0.3 * (1 - u);
-      ellipsePx(c, x + 30 + Math.sin(time + i) * 2, y - 2 - u * 9, 2, 2, '#f4ead6');
+      ellipsePx(c, kX + 4 + Math.sin(t + i) * 2, y - 4 - u * 9, 2, 2, '#f4ead6');
       c.globalAlpha = 1;
     }
-    // ящики и полки
-    R(c, x + 7, y + 18, 10, 6, '#8a6242');
-    R(c, x + 8, y + 19, 2, 2, '#c8443b');
-    R(c, x + 11, y + 19, 2, 2, '#e8b45a');
-    R(c, x + 48, y + 12, 12, 3, '#8a6242');
-    for (let i = 0; i < 3; i++) R(c, x + 49 + i * 4, y + 9, 3, 3, ['#c8443b', '#5b9b67', '#e8b45a'][i]);
+    // полка со специями
+    R(c, x + Math.round(W * 0.42), y + 9, Math.round(W * 0.16), 2, '#8a6242');
+    for (let i = 0; i < 4; i++) {
+      R(c, x + Math.round(W * 0.43) + i * 7, y + 6, 4, 4, ['#c8443b', '#5b9b67', '#e8b45a', '#7b4b8a'][i]);
+      R(c, x + Math.round(W * 0.43) + i * 7, y + 6, 4, 1, 'rgba(255,255,255,.35)');
+    }
   }
 
-  function drawDiningTable(c, x, y) {
-    R(c, x + 1, y + 8, 30, 4, '#a07c50');
-    R(c, x + 1, y + 8, 30, 1, '#c99a66');
-    R(c, x + 4, y + 12, 3, 18, '#5e4128');
-    R(c, x + 25, y + 12, 3, 18, '#5e4128');
-    R(c, x + 6, y + 4, 6, 4, '#f4ead6');
-    R(c, x + 18, y + 3, 5, 4, '#3d6c99');
-    R(c, x + 13, y + 5, 4, 3, '#e8b45a');
+  function drawDiningTable(c, x, y, prop) {
+    const W = Math.max(40, ((prop && prop.w) || 2) * 16);
+    const H = Math.max(32, ((prop && prop.h) || 2) * 16);
+    const tw = Math.round(W * 0.66);
+    const th = Math.round(H * 0.56);
+    const tx = x + Math.round((W - tw) / 2);
+    const ty = y + Math.round((H - th) / 2);
+    R(c, x + 3, y + H - 3, W - 6, 3, 'rgba(0,0,0,.18)');
+    // стулья
+    const cw = Math.max(12, Math.round(W * 0.17));
+    const chh = Math.max(9, Math.round(H * 0.22));
+    const chair = (cx, cy) => {
+      R(c, cx - cw / 2, cy, cw, 3, '#7c5a3c');
+      R(c, cx - cw / 2, cy, cw, 1, '#a07c50');
+      R(c, cx - cw / 2 + 2, cy + 3, cw - 4, chh - 5, '#a07c50');
+      R(c, cx - cw / 2 + 2, cy + 3, cw - 4, 1, '#c9a06a');
+      R(c, cx - cw / 2 + 1, cy + chh - 2, 2, 2, '#5e4128');
+      R(c, cx + cw / 2 - 3, cy + chh - 2, 2, 2, '#5e4128');
+    };
+    chair(x + Math.round(W * 0.24), y + Math.round(H * 0.04));
+    chair(x + Math.round(W * 0.76), y + Math.round(H * 0.04));
+    chair(x + Math.round(W * 0.24), y + Math.round(H * 0.78));
+    chair(x + Math.round(W * 0.76), y + Math.round(H * 0.78));
+    // столешница
+    const tableY = ty;
+    R(c, tx + 2, tableY + th - 3, 3, 6, '#5e4128');
+    R(c, tx + tw - 5, tableY + th - 3, 3, 6, '#5e4128');
+    R(c, tx, tableY, tw, th, '#a07c50');
+    R(c, tx, tableY, tw, 2, '#cf9f6a');
+    R(c, tx + 2, tableY + 3, tw - 4, th - 6, '#b08658');
+    R(c, tx + 2, tableY + 3, tw - 4, 1, '#d6ac74');
+    // тарелки с едой
+    const plate = (px) => {
+      ellipsePx(c, px, tableY + Math.round(th * 0.45), 4, 2, '#b87850');
+      ellipsePx(c, px, tableY + Math.round(th * 0.45), 3, 1, '#d8a060');
+      P(c, px, tableY + Math.round(th * 0.45), '#c8443b');
+    };
+    plate(tx + Math.round(tw * 0.14));
+    plate(tx + Math.round(tw * 0.86));
+    // бокалы
+    R(c, tx + Math.round(tw * 0.26), tableY + 3, 2, 3, '#bfe4f0');
+    R(c, tx + Math.round(tw * 0.74), tableY + 3, 2, 3, '#bfe4f0');
+    // свеча по центру
+    R(c, tx + Math.round(tw / 2) - 1, tableY + Math.round(th * 0.55), 2, 5, '#f4ead6');
+    P(c, tx + Math.round(tw / 2), tableY + Math.round(th * 0.55) - 1, '#ffd98a');
+    // ваза с цветами
+    R(c, tx + Math.round(tw / 2) - 2, tableY + Math.round(th * 0.24), 4, 8, '#3d6c99');
+    R(c, tx + Math.round(tw / 2) - 2, tableY + Math.round(th * 0.24), 4, 1, '#6a9ac4');
+    P(c, tx + Math.round(tw / 2) - 1, tableY + Math.round(th * 0.24) - 3, '#e05a8f');
+    P(c, tx + Math.round(tw / 2) + 1, tableY + Math.round(th * 0.24) - 4, '#c8443b');
+    P(c, tx + Math.round(tw / 2), tableY + Math.round(th * 0.24) - 2, '#5b9b67');
   }
 
-  function drawBed(c, x, y) {
-    R(c, x + 1, y + 26, 62, 3, 'rgba(0,0,0,.2)');
-    R(c, x + 1, y + 8, 62, 20, '#5b4128');
-    R(c, x + 3, y + 10, 58, 16, '#f4ead6');
-    R(c, x + 3, y + 10, 58, 3, '#e8dcc4');
-    R(c, x + 3, y + 18, 58, 8, '#c8443b');
-    R(c, x + 3, y + 18, 58, 1, '#e88a7d');
-    R(c, x + 6, y + 11, 14, 6, '#f4f9fc');
-    R(c, x + 1, y + 4, 62, 5, '#7c5a3c');
-    R(c, x + 1, y + 4, 62, 1, '#a07c50');
-    R(c, x + 2, y + 27, 4, 4, '#3a2a20');
-    R(c, x + 58, y + 27, 4, 4, '#3a2a20');
+  function heartPx(c, hx, hy, col) {
+    R(c, hx + 1, hy, 2, 1, col);
+    R(c, hx + 4, hy, 2, 1, col);
+    R(c, hx, hy + 1, 7, 2, col);
+    R(c, hx + 1, hy + 3, 5, 1, col);
+    R(c, hx + 2, hy + 4, 3, 1, col);
+    R(c, hx + 3, hy + 5, 1, 1, col);
+  }
+
+  function drawBed(c, x, y, prop) {
+    const W = Math.max(48, ((prop && prop.w) || 4) * 16);
+    const H = Math.max(32, ((prop && prop.h) || 2) * 16);
+    const postW = Math.max(3, Math.round(W / 26));
+    const headH = Math.max(5, Math.round(H * 0.2));
+    const my = y + headH + 2;
+    R(c, x + 3, y + H - 2, W - 6, 4, 'rgba(0,0,0,.22)');
+    // балдахин: стойки и занавеси
+    R(c, x + 2, y - 9, postW, H - 4, '#5b3b28');
+    R(c, x + W - 2 - postW, y - 9, postW, H - 4, '#5b3b28');
+    R(c, x + 2, y - 9, postW, 3, '#8a6242');
+    R(c, x + W - 2 - postW, y - 9, postW, 3, '#8a6242');
+    const curW = Math.max(6, Math.round(W * 0.16));
+    const curH = Math.round(H * 0.52);
+    R(c, x + 2 + postW, y - 8, curW, curH, 'rgba(232,150,175,.5)');
+    R(c, x + W - 2 - postW - curW, y - 8, curW, curH, 'rgba(232,150,175,.5)');
+    R(c, x + 2 + postW, y - 8, 2, curH, 'rgba(255,220,232,.65)');
+    R(c, x + W - 4 - postW, y - 8, 2, curH, 'rgba(255,220,232,.65)');
+    R(c, x + 2 + postW, y - 8, curW + 2, 2, '#c26a82');
+    R(c, x + W - 4 - postW - curW, y - 8, curW + 2, 2, '#c26a82');
+    // рама
+    R(c, x + 4, y + 2, W - 8, H - 5, '#6b482c');
+    R(c, x + 4, y + 2, W - 8, 2, '#8a6242');
+    // изголовье с каретной стяжкой
+    R(c, x + 5, y + 3, W - 10, headH, '#8a5a3c');
+    R(c, x + 5, y + 3, W - 10, 2, '#a87a52');
+    for (let i = 0; i < 4; i++) {
+      const bx = x + 8 + i * ((W - 16) / 3.4);
+      P(c, bx, y + 4 + headH * 0.5, '#5e3a26');
+      P(c, bx + 6, y + 4 + headH * 0.5, '#5e3a26');
+    }
+    // матрас
+    R(c, x + 6, my, W - 12, H - (my - y) - 4, '#f4ead6');
+    R(c, x + 6, my, W - 12, 1, '#fff8ea');
+    // подушки
+    const py = my + 2;
+    const pw = Math.round((W - 22) / 2);
+    const ph = Math.max(5, Math.round(H * 0.15));
+    R(c, x + 9, py, pw, ph, '#fff8ea');
+    R(c, x + W - 9 - pw, py, pw, ph, '#fff8ea');
+    R(c, x + 9, py, pw, 1, '#ffffff');
+    R(c, x + W - 9 - pw, py, pw, 1, '#ffffff');
+    R(c, x + 9 + pw - 1, py, 1, ph, '#e8dcc4');
+    R(c, x + W - 9 - pw, py, 1, ph, '#e8dcc4');
+    // одеяло
+    const dy = y + Math.round(H * 0.5);
+    const dh = y + H - 6 - dy;
+    R(c, x + 6, dy, W - 12, dh, '#c0566e');
+    R(c, x + 6, dy, W - 12, 2, '#d97a90');
+    R(c, x + 6, dy, W - 12, 1, '#e895a8');
+    R(c, x + 6, dy + Math.round(dh * 0.5), W - 12, 1, 'rgba(255,255,255,.16)');
+    R(c, x + 6, dy + dh - 2, W - 12, 2, '#a8465e');
+    // отворот простыни
+    R(c, x + 8, dy, W - 16, Math.max(2, Math.round(H * 0.06)), '#f8e2e8');
+    R(c, x + 8, dy, W - 16, 1, '#ffffff');
+    // сердечко на одеяле
+    heartPx(c, x + Math.round(W / 2) - 4, dy + Math.round(dh * 0.55), '#f4a8b8');
+    // ножки
+    R(c, x + 6, y + H - 3, 3, 3, '#3a2a20');
+    R(c, x + W - 9, y + H - 3, 3, 3, '#3a2a20');
+  }
+
+  function drawShowerCabin(c, x, y, prop, time) {
+    const W = Math.max(32, ((prop && prop.w) || 4) * 16);
+    const H = Math.max(32, ((prop && prop.h) || 4) * 16);
+    const t = time || 0;
+    // плитка
+    R(c, x + 1, y + 1, W - 2, H - 2, '#8fb0b8');
+    for (let ty = 0; ty < H - 2; ty += 8) {
+      R(c, x + 1, y + 1 + ty, W - 2, 1, '#7ba0a8');
+    }
+    for (let tx = 0; tx < W - 2; tx += 8) {
+      R(c, x + 1 + tx, y + 1, 1, H - 2, '#7ba0a8');
+    }
+    // поддон
+    R(c, x + 2, y + H - 6, W - 4, 4, '#c8d6da');
+    R(c, x + 2, y + H - 6, W - 4, 1, '#e8f2f5');
+    // стекло
+    c.globalAlpha = 0.35;
+    R(c, x + 1, y + 1, W - 2, H - 3, '#cfeaf2');
+    R(c, x + 2, y + 2, 3, H - 5, 'rgba(255,255,255,.6)');
+    c.globalAlpha = 1;
+    // каркас
+    R(c, x + 1, y + 1, 2, H - 2, '#9aa4aa');
+    R(c, x + W - 3, y + 1, 2, H - 2, '#9aa4aa');
+    R(c, x + 1, y + 1, W - 2, 2, '#9aa4aa');
+    R(c, x + Math.round(W / 2) - 1, y + 1, 2, H - 2, '#8a949a');
+    // душевая лейка
+    R(c, x + Math.round(W * 0.6), y + 2, 2, 8, '#c8d0d6');
+    R(c, x + Math.round(W * 0.6) - 4, y + 9, 10, 3, '#e0e8ec');
+    R(c, x + Math.round(W * 0.6) - 3, y + 12, 8, 1, '#8a949a');
+    // вода
+    c.globalAlpha = 0.4 + 0.1 * Math.sin(t * 7);
+    for (let i = 0; i < 5; i++) {
+      const dy2 = (t * 46 + i * 6) % Math.max(6, H - 16);
+      R(c, x + Math.round(W * 0.6) - 3 + (i % 3) * 3, y + 13 + dy2, 1, 3, '#bfe8ff');
+    }
+    c.globalAlpha = 1;
+    // пар
+    for (let i = 0; i < 3; i++) {
+      const u = ((t * 0.25 + i * 0.33) % 1);
+      c.globalAlpha = 0.18 * (1 - u);
+      ellipsePx(c, x + 6 + i * (W / 4), y + H - 8 - u * 12, 4, 3, '#ffffff');
+      c.globalAlpha = 1;
+    }
+    // полотенце
+    R(c, x + 2, y + Math.round(H * 0.55), 4, Math.round(H * 0.3), '#f4ead6');
+    R(c, x + 2, y + Math.round(H * 0.55), 4, 1, '#e8dcc4');
   }
 
   function drawCrib(c, x, y, prop, time) {
@@ -2377,13 +2688,38 @@
     P(c, x + 8, y - 1, '#7bc07a');
   }
 
-  function drawWindowProp(c, x, y) {
-    R(c, x + 1, y + 1, 30, 14, '#f4ead6');
-    R(c, x + 2, y + 2, 28, 12, '#8fc7e0');
-    R(c, x + 16, y + 2, 1, 12, '#f4ead6');
-    R(c, x + 2, y + 7, 28, 1, '#f4ead6');
-    R(c, x + 3, y + 3, 5, 3, '#d9f2fb');
-    R(c, x + 1, y + 13, 30, 2, '#b08a5a');
+  function drawWindowProp(c, x, y, prop) {
+    const W = Math.max(16, ((prop && prop.w) || 2) * 16);
+    const H = Math.max(12, ((prop && prop.h) || 1) * 16);
+    // небо и город за стеклом
+    R(c, x + 1, y + 1, W - 2, H - 4, '#8fc7e0');
+    R(c, x + 1, y + 1, W - 2, Math.round(H * 0.45), '#a9dcf2');
+    R(c, x + 1, y + Math.round(H * 0.55), W - 2, Math.round(H * 0.3), '#f0d09a');
+    for (let i = 0; i < 4; i++) {
+      const bx = x + 3 + i * Math.max(6, Math.round((W - 8) / 4));
+      const bh = 3 + (i % 3);
+      R(c, bx, y + H - 4 - bh, 4, bh, '#7a8a96');
+      if (i % 2) P(c, bx + 1, y + H - 5 - bh, '#b8c8d0');
+    }
+    // рама
+    R(c, x, y, W, 2, '#f4ead6');
+    R(c, x, y, 2, H, '#f4ead6');
+    R(c, x + W - 2, y, 2, H, '#f4ead6');
+    R(c, x, y + H - 3, W, 3, '#b08a5a');
+    R(c, x + W / 2 - 1, y, 2, H - 2, '#f4ead6');
+    R(c, x, y + Math.round(H * 0.5), W, 1, '#f4ead6');
+    R(c, x + 3, y + 2, Math.max(3, Math.round(W * 0.18)), Math.round(H * 0.3), 'rgba(255,255,255,.55)');
+    // занавески
+    if (W >= 48) {
+      const cw = Math.round(W * 0.14);
+      R(c, x - 2, y, cw, H + 2, 'rgba(232,150,175,.85)');
+      R(c, x + W + 2 - cw, y, cw, H + 2, 'rgba(232,150,175,.85)');
+      R(c, x - 2, y, cw, 2, '#c26a82');
+      R(c, x + W + 2 - cw, y, cw, 2, '#c26a82');
+      R(c, x + Math.round(cw / 2) - 1, y, 2, H + 2, 'rgba(255,220,232,.5)');
+      R(c, x + W + 1 - Math.round(cw / 2), y, 2, H + 2, 'rgba(255,220,232,.5)');
+      R(c, x - 4, y - 2, W + 8, 2, '#8a6242');
+    }
   }
 
   function drawFacade(c, x, y, variant, time) {
@@ -3438,25 +3774,38 @@
 
   function drawRug(c, x, y, w, h) {
     const W = w * 16, H = h * 16;
-    R(c, x, y, W, H, '#5a1e2a');
-    R(c, x + 2, y + 2, W - 4, H - 4, '#7a2a38');
-    R(c, x + 4, y + 4, W - 8, H - 8, '#8a3444');
-    R(c, x + 7, y + 7, W - 14, H - 14, '#5a1e2a');
-    R(c, x + 9, y + 9, W - 18, H - 18, '#a04050');
-    // узор
+    // мягкая тень по краю
+    R(c, x + 3, y + 3, W - 6, H - 6, 'rgba(50,18,20,.18)');
+    // поле ковра
+    R(c, x, y, W, H, '#7a2f3a');
+    R(c, x + 2, y + 2, W - 4, H - 4, '#8c3a46');
+    // светлая кайма
+    R(c, x + 5, y + 5, W - 10, H - 10, '#d8b98a');
+    R(c, x + 7, y + 7, W - 14, H - 14, '#8c3a46');
+    // внутреннее поле
+    R(c, x + 9, y + 9, W - 18, H - 18, '#a34b56');
+    R(c, x + 9, y + 9, W - 18, 1, '#b8606a');
+    // ромб-медальон
+    const cx = x + Math.round(W / 2), cy = y + Math.round(H / 2);
     for (let i = 0; i < 5; i++) {
-      const px = x + 14 + i * 14;
-      R(c, px, y + 12, 4, 2, '#e8b45a');
-      R(c, px - 2, y + 16, 8, 2, '#e8b45a');
-      R(c, px, y + 20, 4, 2, '#e8b45a');
+      const ww = 6 + i * 4;
+      R(c, cx - ww / 2, cy - 10 + i * 4, ww, 2, i % 2 ? '#d8b98a' : '#c8707a');
     }
-    for (let i = 0; i < 4; i++) {
-      R(c, x + 10, y + 28 + i * 8, W - 20, 1, 'rgba(232,180,90,.35)');
-    }
-    // бахрома
-    for (let i = 0; i < 12; i++) {
-      R(c, x + 2 + i * 8, y - 2, 1, 4, '#d8c8a0');
-      R(c, x + 2 + i * 8, y + H - 2, 1, 4, '#d8c8a0');
+    R(c, cx - 2, cy - 2, 4, 4, '#e8c88a');
+    // угловые мотивы
+    const corner = (px, py) => {
+      R(c, px, py, 5, 1, '#d8b98a');
+      R(c, px, py, 1, 5, '#d8b98a');
+      P(c, px + 2, py + 2, '#c8707a');
+    };
+    corner(x + 12, y + 12);
+    corner(x + W - 17, y + 12);
+    corner(x + 12, y + H - 17);
+    corner(x + W - 17, y + H - 17);
+    // бахрома по бокам
+    for (let i = 0; i < Math.floor(H / 8); i++) {
+      R(c, x - 3, y + 4 + i * 8, 4, 2, '#d8c8a0');
+      R(c, x + W - 1, y + 4 + i * 8, 4, 2, '#d8c8a0');
     }
   }
   function drawChandelier(c, x, y, time) {
@@ -3518,6 +3867,26 @@
     ellipsePx(c, x + 8, y + 8, 14, 12, '#ffe8b0');
     c.globalAlpha = 1;
   }
+  function drawWardrobe(c, x, y, prop) {
+    const W = Math.max(16, ((prop && prop.w) || 2) * 16);
+    const H = Math.max(16, ((prop && prop.h) || 3) * 16);
+    R(c, x + 2, y + H - 2, W - 4, 3, 'rgba(0,0,0,.22)');
+    R(c, x + 2, y + 2, W - 4, H - 5, '#7a5232');
+    R(c, x + 2, y + 2, W - 4, 2, '#a07c50');
+    R(c, x + 2, y + 2, 2, H - 5, '#5e3f28');
+    const half = (W - 10) / 2;
+    R(c, x + 5, y + 5, half, H - 11, '#8a6242');
+    R(c, x + 7 + half, y + 5, half, H - 11, '#8a6242');
+    R(c, x + 5, y + 5, half, 1, '#b08a5a');
+    R(c, x + 7 + half, y + 5, half, 1, '#b08a5a');
+    R(c, x + 5 + half - 2, y + Math.round(H / 2), 2, 6, '#e8b45a');
+    R(c, x + 7 + half + 1, y + Math.round(H / 2), 2, 6, '#e8b45a');
+    R(c, x + 7, y + 7, Math.max(4, half - 5), Math.round(H * 0.4), '#bfe4f0');
+    R(c, x + 8, y + 8, 2, Math.round(H * 0.35), '#e8f7fc');
+    R(c, x + 2, y, W - 4, 3, '#5e3f28');
+    R(c, x + 2, y, W - 4, 1, '#8a6242');
+  }
+
   function drawBookshelf(c, x, y) {
     R(c, x + 1, y + 2, 30, 30, '#4a3020');
     R(c, x + 2, y + 3, 28, 28, '#6a4a32');
@@ -3772,12 +4141,13 @@
       case 'kiosk': drawKiosk(c, x, y, time); break;
       case 'arcade': drawArcade(c, x, y, time); break;
       case 'computer': drawComputer(c, x, y, time); break;
-      case 'tv': drawTV(c, x, y, time); break;
-      case 'sofa': drawSofa(c, x, y, theme); break;
-      case 'coffeeTable': drawCoffeeTable(c, x, y); break;
-      case 'kitchen': drawKitchen(c, x, y, time); break;
-      case 'diningTable': drawDiningTable(c, x, y); break;
-      case 'bed': drawBed(c, x, y); break;
+      case 'tv': drawTV(c, x, y, time, prop); break;
+      case 'sofa': drawSofa(c, x, y, theme, prop); break;
+      case 'coffeeTable': drawCoffeeTable(c, x, y, prop); break;
+      case 'kitchen': drawKitchen(c, x, y, time, prop); break;
+      case 'diningTable': drawDiningTable(c, x, y, prop); break;
+      case 'bed': drawBed(c, x, y, prop); break;
+      case 'showerSpot': drawShowerCabin(c, x, y, prop, time); break;
       case 'mirror': drawMirror(c, x, y, time); break;
       case 'salonDesk': drawSalonDesk(c, x, y); break;
       case 'salonChair': drawSalonChair(c, x, y); break;
@@ -3788,7 +4158,7 @@
       case 'door': drawDoor(c, x, y, theme); break;
       case 'homeDoor': drawHomeDoor(c, x, y); break;
       case 'plant': drawPlant(c, x, y); break;
-      case 'window': drawWindowProp(c, x, y); break;
+      case 'window': drawWindowProp(c, x, y, prop); break;
       case 'salonBuilding': drawFacade(c, x, y, 'salon', time); break;
       case 'cafeBuilding': drawFacade(c, x, y, 'cafe', time); break;
       case 'studioBuilding': drawFacade(c, x, y, 'studio', time); break;
@@ -3840,6 +4210,7 @@
       case 'armchair': drawArmchair(c, x, y); break;
       case 'floorLamp': drawFloorLamp(c, x, y, time); break;
       case 'bookshelf': drawBookshelf(c, x, y); break;
+      case 'wardrobe': drawWardrobe(c, x, y, prop); break;
       case 'aquarium': drawAquarium(c, x, y, time); break;
       case 'paintingSunset': drawPainting(c, x, y, 'sunset'); break;
       case 'paintingPortrait': drawPainting(c, x, y, 'portrait'); break;
@@ -4004,6 +4375,7 @@
     drawEntity,
     drawPerson,
     setHeroSheet,
+    setGroundTexture,
     get heroDebug() { return heroDebug; },
     drawPortrait,
     drawFactPortrait,
