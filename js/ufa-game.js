@@ -8494,6 +8494,41 @@
     if (uiScaleEl) uiScaleEl.value = uiScale;
   }
   applyUiScale();
+
+  // Целый масштаб пикселей: 1 пиксель игры = ровно N пикселей экрана.
+  // Без этого canvas растягивался на 2.5x и спрайты "мылились".
+  const stageEl = document.getElementById('stage');
+  const stageWrapEl = document.getElementById('stageWrap');
+  let pixelScaleRaf = 0;
+  function applyPixelScale() {
+    if (!stageEl || !stageWrapEl) return;
+    if (document.body.classList.contains('cinema')) {
+      stageEl.style.width = '';
+      stageEl.style.height = '';
+      stageEl.style.maxHeight = '';
+      stageEl.style.aspectRatio = '';
+      return;
+    }
+    const cs = getComputedStyle(stageWrapEl);
+    const availW = stageWrapEl.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const availH = stageWrapEl.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    if (availW < 200 || availH < 140) return;
+    const s = clamp(Math.floor(Math.min(availW / 384, availH / 240)), 1, 2);
+    const bs = getComputedStyle(stageEl);
+    const bw = parseFloat(bs.borderLeftWidth) + parseFloat(bs.borderRightWidth);
+    const bh = parseFloat(bs.borderTopWidth) + parseFloat(bs.borderBottomWidth);
+    stageEl.style.width = (384 * s + bw) + 'px';
+    stageEl.style.height = (240 * s + bh) + 'px';
+    stageEl.style.maxHeight = 'none';
+    stageEl.style.aspectRatio = 'auto';
+  }
+  function queuePixelScale() {
+    if (pixelScaleRaf) cancelAnimationFrame(pixelScaleRaf);
+    pixelScaleRaf = requestAnimationFrame(() => { pixelScaleRaf = 0; applyPixelScale(); });
+  }
+  applyPixelScale();
+  window.addEventListener('resize', queuePixelScale);
+  window.addEventListener('orientationchange', queuePixelScale);
   if (uiScaleEl) uiScaleEl.addEventListener('input', () => {
     uiScale = clamp(Number(uiScaleEl.value) || 100, 90, 130);
     try { localStorage.setItem('alice-ufa-ui-scale', String(uiScale)); } catch (e) { /* ignore */ }
