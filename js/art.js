@@ -4250,6 +4250,221 @@
     R(c, x + 26, y + 15, 1, 6, '#8a939c');
   }
 
+  /* --- мебель в 2x детализации (1 пиксель = 1 пиксель экрана) --- */
+  function fineBegin(c, x, y) { c.save(); c.scale(0.5, 0.5); c.translate(x * 2, y * 2); }
+  function fineEnd(c) { c.restore(); }
+
+  function drawBedFine(c, x, y, prop) {
+    const W = (prop.w || 6) * 32, H = (prop.h || 5) * 32;
+    fineBegin(c, x, y);
+    R(c, 5, H - 4, W - 10, 5, 'rgba(0,0,0,.22)');
+    // балдахин
+    R(c, 3, -16, 6, H - 6, '#5b3b28');
+    R(c, W - 9, -16, 6, H - 6, '#5b3b28');
+    R(c, 3, -16, 6, 5, '#8a6242');
+    R(c, W - 9, -16, 6, 5, '#8a6242');
+    const curW = Math.round(W * 0.17), curH = Math.round(H * 0.5);
+    R(c, 9, -14, curW, curH, 'rgba(232,150,175,.55)');
+    R(c, W - 9 - curW, -14, curW, curH, 'rgba(232,150,175,.55)');
+    R(c, 9, -14, 3, curH, 'rgba(255,220,232,.7)');
+    R(c, W - 12, -14, 3, curH, 'rgba(255,220,232,.7)');
+    R(c, 9, -14, curW + 3, 4, '#c26a82');
+    R(c, W - 12 - curW, -14, curW + 3, 4, '#c26a82');
+    // рама
+    R(c, 7, 4, W - 14, H - 10, '#6b482c');
+    R(c, 7, 4, W - 14, 3, '#8a6242');
+    // изголовье
+    const headH = Math.round(H * 0.2);
+    R(c, 9, 6, W - 18, headH, '#8a5a3c');
+    R(c, 9, 6, W - 18, 3, '#a87a52');
+    for (let i = 0; i < 5; i++) {
+      const bx = 14 + i * ((W - 28) / 4);
+      P(c, bx, 6 + headH * 0.5, '#5e3a26');
+      P(c, bx + 10, 6 + headH * 0.5, '#5e3a26');
+    }
+    // матрас
+    const my = 6 + headH + 3;
+    R(c, 11, my, W - 22, H - my - 7, '#f4ead6');
+    R(c, 11, my, W - 22, 2, '#fff8ea');
+    // подушки
+    const py = my + 4, pw = Math.round((W - 42) / 2), ph = Math.max(9, Math.round(H * 0.15));
+    R(c, 16, py, pw, ph, '#fff8ea');
+    R(c, W - 16 - pw, py, pw, ph, '#fff8ea');
+    R(c, 16, py, pw, 2, '#ffffff');
+    R(c, W - 16 - pw, py, pw, 2, '#ffffff');
+    R(c, 16 + pw - 1, py, 1, ph, '#e8dcc4');
+    R(c, W - 16 - pw, py, 1, ph, '#e8dcc4');
+    // одеяло
+    const dy = Math.round(H * 0.5), dh = H - 7 - dy;
+    R(c, 11, dy, W - 22, dh, '#c0566e');
+    R(c, 11, dy, W - 22, 3, '#d97a90');
+    R(c, 11, dy, W - 22, 1, '#e895a8');
+    R(c, 11, dy + Math.round(dh * 0.5), W - 22, 1, 'rgba(255,255,255,.16)');
+    R(c, 11, dy + dh - 3, W - 22, 3, '#a8465e');
+    R(c, 14, dy, W - 28, Math.max(4, Math.round(H * 0.06)), '#f8e2e8');
+    R(c, 14, dy, W - 28, 1, '#ffffff');
+    heartPx(c, Math.round(W / 2) - 7, dy + Math.round(dh * 0.55), '#f4a8b8');
+    // ножки
+    R(c, 10, H - 4, 5, 4, '#3a2a20');
+    R(c, W - 15, H - 4, 5, 4, '#3a2a20');
+    fineEnd(c);
+  }
+
+  function drawTVFine(c, x, y, prop, time) {
+    const W = (prop.w || 5) * 32, H = (prop.h || 3) * 32;
+    const t = time || 0;
+    fineBegin(c, x, y);
+    R(c, 4, H - 4, W - 8, 4, 'rgba(0,0,0,.22)');
+    const consH = Math.max(20, Math.round(H * 0.34));
+    const consY = H - consH - 2;
+    R(c, 2, consY, W - 4, consH, '#5b3f2a');
+    R(c, 2, consY, W - 4, 3, '#8f6a49');
+    R(c, 2, consY + consH - 3, W - 4, 3, '#3a281c');
+    const bw = (W - 8) / 2;
+    for (let i = 0; i < 2; i++) {
+      const bx = 4 + i * bw;
+      R(c, bx, consY + 6, bw - 5, consH - 12, '#6d4c33');
+      R(c, bx, consY + 6, bw - 5, 1, '#8a6242');
+      P(c, bx + bw / 2 - 3, consY + 6 + (consH - 12) / 2, '#e8b45a');
+    }
+    const midX = Math.round(W / 2);
+    R(c, midX - 12, consY - 7, 24, 7, '#2f3339');
+    R(c, midX - 10, consY - 6, 20, 4, '#3d444c');
+    P(c, midX - 7, consY - 4, '#5bd1c8');
+    P(c, midX + 6, consY - 4, '#e8b45a');
+    R(c, 7, consY - 6, 13, 6, '#2a2e33');
+    P(c, 9, consY - 4, '#c8443b');
+    P(c, 16, consY - 4, '#5bd1c8');
+    const scrW = Math.round(W * 0.8), scrH = Math.max(16, consY - 6);
+    const sx = Math.round((W - scrW) / 2), sy = 2;
+    R(c, sx + Math.round(scrW / 2) - 10, sy + scrH, 20, 4, '#20242a');
+    R(c, sx - 3, sy - 2, scrW + 6, scrH + 4, '#11151a');
+    R(c, sx, sy, scrW, scrH, '#242b33');
+    R(c, sx + 2, sy + 2, scrW - 4, scrH - 4, '#0b1622');
+    const ix = sx + 4, iy = sy + 3, iw = scrW - 8, ih = scrH - 6;
+    R(c, ix, iy, iw, ih, '#15283a');
+    R(c, ix, iy, iw, Math.round(ih * 0.4), '#1d3550');
+    R(c, ix, iy + ih - Math.round(ih * 0.3), iw, Math.round(ih * 0.3), '#3f6b4a');
+    for (let i = 0; i < 3; i++) {
+      const cx = ix + 4 + ((t * 26 + i * iw / 3) % Math.max(1, iw - 10));
+      const cy = iy + ih - Math.round(ih * 0.3) - 4;
+      R(c, cx, cy + 3, 10, 4, ['#e8b45a', '#c8443b', '#5bd1c8'][i]);
+      R(c, cx + 2, cy, 6, 3, ['#fff0d0', '#f4ead6', '#dff8ff'][i]);
+    }
+    P(c, ix + iw - 10, iy + 4, '#ffe8a0');
+    P(c, ix + iw - 11, iy + 4, '#ffe8a0');
+    c.globalAlpha = 0.1 + 0.03 * Math.sin(t * 3);
+    R(c, sx + 2, sy + 2, scrW - 4, scrH - 4, '#9fd0e8');
+    c.globalAlpha = 1;
+    fineEnd(c);
+  }
+
+  function drawKitchenFine(c, x, y, prop, time) {
+    const W = (prop.w || 8) * 32, H = (prop.h || 3) * 32;
+    const t = time || 0;
+    fineBegin(c, x, y);
+    R(c, 4, H - 3, W - 8, 4, 'rgba(0,0,0,.2)');
+    R(c, 2, 14, W - 4, H - 17, '#b8895a');
+    R(c, 2, 14, W - 4, 3, '#d1a978');
+    R(c, 2, H - 6, W - 4, 4, '#7a5535');
+    R(c, 2, 9, W - 4, 7, '#c9a06a');
+    R(c, 2, 9, W - 4, 2, '#e4c28e');
+    const bays = Math.max(4, Math.round(W / 44));
+    const bw = (W - 10) / bays;
+    for (let i = 0; i < bays; i++) {
+      const bx = 5 + i * bw;
+      R(c, bx, 20, bw - 4, H - 30, '#9a7148');
+      R(c, bx, 20, bw - 4, 1, '#b8895a');
+      R(c, bx + Math.round((bw - 4) / 2) - 4, 20 + Math.round((H - 30) / 2), 8, 2, '#e8b45a');
+    }
+    const fw = Math.max(26, Math.round(W * 0.17));
+    R(c, 3, -12, fw, H + 4, '#e8eef2');
+    R(c, 3, -12, fw, 3, '#ffffff');
+    R(c, 3, -12, 3, H + 4, '#f7fbfd');
+    R(c, 3, Math.round(H * 0.3), fw, 1, '#b8c4cc');
+    R(c, fw - 4, 0, 3, 10, '#8a939c');
+    P(c, fw - 4, -10, '#c8443b');
+    const stX = Math.round(W * 0.3), stW = Math.max(30, Math.round(W * 0.22));
+    R(c, stX, 2, stW, 8, '#33383d');
+    R(c, stX + 2, 4, stW - 4, 4, '#22272b');
+    ellipsePx(c, stX + 8, 6, 3, 2, '#e05a63');
+    ellipsePx(c, stX + stW - 8, 6, 3, 2, '#e05a63');
+    R(c, stX + 5, 16, stW - 10, 4, '#3a3f45');
+    const skX = Math.round(W * 0.62), skW = Math.round(W * 0.16);
+    R(c, skX, 3, skW, 10, '#8a939c');
+    R(c, skX + 2, 5, skW - 4, 6, '#5f6a72');
+    R(c, skX + 4, 6, skW - 8, 1, '#9fd0e8');
+    R(c, skX + Math.round(skW / 2) - 1, -2, 3, 6, '#c8d0d6');
+    const kX = Math.round(W * 0.86);
+    R(c, kX, -2, 12, 9, '#c8443b');
+    R(c, kX, -2, 12, 2, '#e88a7d');
+    R(c, kX + 12, 1, 4, 4, '#c8443b');
+    for (let i = 0; i < 3; i++) {
+      const u = ((t * 0.4 + i * 0.33) % 1);
+      c.globalAlpha = 0.3 * (1 - u);
+      ellipsePx(c, kX + 6 + Math.sin(t + i) * 3, -6 - u * 14, 3, 3, '#f4ead6');
+      c.globalAlpha = 1;
+    }
+    const shelfX = Math.round(W * 0.42), shelfW = Math.round(W * 0.16);
+    R(c, shelfX, 15, shelfW, 3, '#8a6242');
+    for (let i = 0; i < 4; i++) {
+      R(c, shelfX + 3 + i * 11, 9, 7, 6, ['#c8443b', '#5b9b67', '#e8b45a', '#7b4b8a'][i]);
+      R(c, shelfX + 3 + i * 11, 9, 7, 1, 'rgba(255,255,255,.35)');
+    }
+    fineEnd(c);
+  }
+
+  function drawDiningFine(c, x, y, prop) {
+    const W = (prop.w || 5) * 32, H = (prop.h || 4) * 32;
+    fineBegin(c, x, y);
+    const tw = Math.round(W * 0.7), th = Math.round(H * 0.5);
+    const tx = Math.round((W - tw) / 2), ty = Math.round((H - th) / 2);
+    R(c, 6, H - 4, W - 12, 4, 'rgba(0,0,0,.18)');
+    const cw = Math.max(20, Math.round(W * 0.16)), chh = Math.max(14, Math.round(H * 0.18));
+    const chair = (cx, cy) => {
+      R(c, cx - cw / 2, cy, cw, 5, '#7c5a3c');
+      R(c, cx - cw / 2, cy, cw, 2, '#a07c50');
+      R(c, cx - cw / 2 + 3, cy + 5, cw - 6, chh - 8, '#a07c50');
+      R(c, cx - cw / 2 + 3, cy + 5, cw - 6, 1, '#c9a06a');
+      R(c, cx - cw / 2 + 2, cy + chh - 3, 3, 3, '#5e4128');
+      R(c, cx + cw / 2 - 5, cy + chh - 3, 3, 3, '#5e4128');
+    };
+    chair(Math.round(W * 0.24), Math.round(H * 0.03));
+    chair(Math.round(W * 0.76), Math.round(H * 0.03));
+    chair(Math.round(W * 0.24), Math.round(H * 0.79));
+    chair(Math.round(W * 0.76), Math.round(H * 0.79));
+    R(c, tx + 4, ty + th - 5, 5, 9, '#5e4128');
+    R(c, tx + tw - 9, ty + th - 5, 5, 9, '#5e4128');
+    R(c, tx, ty, tw, th, '#a07c50');
+    R(c, tx, ty, tw, 3, '#cf9f6a');
+    R(c, tx + 4, ty + 5, tw - 8, th - 10, '#b08658');
+    R(c, tx + 4, ty + 5, tw - 8, 1, '#d6ac74');
+    const plate = (px) => {
+      ellipsePx(c, px, ty + Math.round(th * 0.45), 7, 4, '#b87850');
+      ellipsePx(c, px, ty + Math.round(th * 0.45), 5, 2, '#d8a060');
+      P(c, px, ty + Math.round(th * 0.45), '#c8443b');
+    };
+    plate(tx + Math.round(tw * 0.14));
+    plate(tx + Math.round(tw * 0.86));
+    R(c, tx + Math.round(tw * 0.26), ty + 7, 3, 7, '#bfe4f0');
+    R(c, tx + Math.round(tw * 0.72), ty + 7, 3, 7, '#bfe4f0');
+    const vx = tx + Math.round(tw * 0.78), vy = ty + Math.round(th * 0.18);
+    R(c, vx, vy, 7, 13, '#3d6c99');
+    R(c, vx, vy, 7, 2, '#6a9ac4');
+    P(c, vx + 2, vy - 4, '#e05a8f');
+    P(c, vx + 5, vy - 5, '#c8443b');
+    P(c, vx + 3, vy - 2, '#5b9b67');
+    const fx = tx + Math.round(tw / 2), fy = ty + Math.round(th * 0.48);
+    ellipsePx(c, fx, fy + 3, 9, 4, '#8a6242');
+    ellipsePx(c, fx, fy + 2, 7, 3, '#b08658');
+    P(c, fx - 3, fy - 1, '#c8443b');
+    P(c, fx, fy - 2, '#e8b45a');
+    P(c, fx + 3, fy - 1, '#5b9b67');
+    R(c, tx + Math.round(tw / 2) - 1, ty + Math.round(th * 0.72), 3, 9, '#f4ead6');
+    P(c, tx + Math.round(tw / 2), ty + Math.round(th * 0.72) - 2, '#ffd98a');
+    fineEnd(c);
+  }
+
   function drawProp(c, prop, theme, time) {
     const x = prop.x * 16, y = prop.y * 16;
     switch (prop.type) {
@@ -4271,12 +4486,12 @@
       case 'kiosk': drawKiosk(c, x, y, time); break;
       case 'arcade': drawArcade(c, x, y, time); break;
       case 'computer': drawComputer(c, x, y, time); break;
-      case 'tv': drawTV(c, x, y, time, prop); break;
+      case 'tv': drawTVFine(c, x, y, prop, time); break;
       case 'sofa': drawSofa(c, x, y, theme, prop); break;
       case 'coffeeTable': drawCoffeeTable(c, x, y, prop); break;
-      case 'kitchen': drawKitchen(c, x, y, time, prop); break;
-      case 'diningTable': drawDiningTable(c, x, y, prop); break;
-      case 'bed': drawBed(c, x, y, prop); break;
+      case 'kitchen': drawKitchenFine(c, x, y, prop, time); break;
+      case 'diningTable': drawDiningFine(c, x, y, prop); break;
+      case 'bed': drawBedFine(c, x, y, prop); break;
       case 'showerSpot': drawShowerCabin(c, x, y, prop, time); break;
       case 'mirror': drawMirror(c, x, y, time); break;
       case 'salonDesk': drawSalonDesk(c, x, y); break;
