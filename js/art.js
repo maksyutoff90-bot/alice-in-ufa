@@ -245,18 +245,61 @@
     }
   }
 
+  function paintParquet2x(c, px, py, det) {
+    const plank = Math.max(4, Math.round(TILE * det / 4));
+    for (let i = 0; i < TILE * det; i += plank) {
+      const gy = py + i;
+      const row = Math.floor(gy / plank);
+      const tones = ['#c78c54', '#bf824a', '#cf955c', '#b97c46'];
+      const base = tones[Math.floor(hash(row, 3, 9) * 4)];
+      R(c, px, gy, TILE * det, plank, base);
+      R(c, px, gy, TILE * det, 1, 'rgba(96,56,26,.28)');
+      R(c, px, gy + 1, TILE * det, 1, 'rgba(255,224,180,.1)');
+      for (let g = 0; g < 3; g++) {
+        const gx = px + hash(row, g, 2) * (TILE * det - 10);
+        R(c, gx, gy + 2 + Math.floor(hash(g, row, 4) * (plank - 4)), 4 + hash(row, g, 5) * 6, 1, 'rgba(96,56,26,.13)');
+      }
+      const phase = (row * 37) % (120 * det);
+      const jx = (px + 120 * det - phase) % (120 * det);
+      if (jx < TILE * det) R(c, px + jx, gy, 1, plank, 'rgba(88,50,24,.32)');
+    }
+  }
+
+  function paintWall2x(c, px, py, det) {
+    const tex = groundTextures.wallpaper;
+    const S = TILE * det;
+    if (tex) {
+      c.drawImage(tex, (px / det) % tex.width, (py / det) % tex.height, S / det, S / det, px, py, S, S);
+    } else {
+      R(c, px, py, S, S, '#e6d3ac');
+      for (let i = 0; i < 4; i++) R(c, px + 2 + i * 8, py + 2, 1, S - 12, 'rgba(140,110,70,.08)');
+    }
+    R(c, px, py + S * 0.72, S, S * 0.28, 'rgba(92,62,36,.3)');
+    R(c, px, py + S * 0.72, S, 1, 'rgba(255,246,224,.35)');
+    R(c, px, py + S - 1, S, 1, 'rgba(92,62,36,.45)');
+  }
+
   function buildGround(city) {
     const mw = city.map[0].length, mh = city.map.length;
+    const det = city.theme && city.theme.hiDetail ? 2 : 1;
     const cv = document.createElement('canvas');
-    cv.width = mw * TILE;
-    cv.height = mh * TILE;
+    cv.width = mw * TILE * det;
+    cv.height = mh * TILE * det;
     const c = cv.getContext('2d');
     c.imageSmoothingEnabled = false;
     for (let y = 0; y < mh; y++) {
       for (let x = 0; x < mw; x++) {
-        paintGroundTile(c, city.map[y][x], x, y, city.theme);
+        const ch = city.map[y][x];
+        if (det > 1 && (ch === '.' || ch === 'w')) {
+          const px = x * TILE * det, py = y * TILE * det;
+          if (ch === '.') paintParquet2x(c, px, py, det);
+          else paintWall2x(c, px, py, det);
+        } else {
+          paintGroundTile(c, ch, x, y, city.theme);
+        }
       }
     }
+    cv._det = det;
     if (city.theme && city.theme.parquet) {
       const g = c.createLinearGradient(0, 0, cv.width * 0.85, cv.height);
       g.addColorStop(0, 'rgba(255,232,180,.16)');

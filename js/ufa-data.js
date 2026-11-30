@@ -84,7 +84,7 @@
     path: '#8a4a3a', path2: '#7a3f32', path3: '#9a5a48',
     wall: '#e6d3ac', wall2: '#d8c298', roof: '#a8865e',
     water: '#31536f', water2: '#274660', foliage: '#4a6b4a',
-    accent: '#e8b45a', snow: '#eef4f2', parquet: true, texturedWall: true
+    accent: '#e8b45a', snow: '#eef4f2', parquet: true, texturedWall: true, hiDetail: true
   };
 
   const CITY = {

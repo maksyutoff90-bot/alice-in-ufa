@@ -52,6 +52,7 @@
     merchCancel: $('merchCancel'), merchKicker: $('merchKicker')
   };
   const ctx = els.canvas.getContext('2d');
+  let pxScale = 1;
   ctx.imageSmoothingEnabled = false;
 
   /* ------------------------------ state ------------------------------ */
@@ -2940,12 +2941,15 @@
   }
   function render(t) {
     if (!scene) return;
+    ctx.setTransform(pxScale, 0, 0, pxScale, 0, 0);
+    ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, W, H);
     ctx.save();
     const swayX = state.drunk > 0 ? Math.sin(t * 2.1) * state.drunk * 0.09 + Math.sin(t * 9.3) * state.drunk * 0.03 : 0;
     const swayY = state.drunk > 0 ? Math.cos(t * 2.7) * state.drunk * 0.06 + Math.cos(t * 8.1) * state.drunk * 0.02 : 0;
     ctx.translate(-Math.round(cam.x) + swayX, -Math.round(cam.y) + swayY);
-    ctx.drawImage(scene.ground, 0, 0);
+    const gdet = scene.ground._det || 1;
+    ctx.drawImage(scene.ground, 0, 0, scene.ground.width / gdet, scene.ground.height / gdet);
     drawWeatherGround(t);
     drawSeasonGround(t);
     drawParking(t);
@@ -8521,6 +8525,15 @@
     stageEl.style.height = (240 * s + bh) + 'px';
     stageEl.style.maxHeight = 'none';
     stageEl.style.aspectRatio = 'auto';
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cw = Math.round(384 * s * dpr), ch = Math.round(240 * s * dpr);
+    const cv = els.canvas;
+    if (cv && (cv.width !== cw || cv.height !== ch)) {
+      cv.width = cw;
+      cv.height = ch;
+    }
+    pxScale = cw / 384;
+    if (ctx) ctx.imageSmoothingEnabled = false;
   }
   function queuePixelScale() {
     if (pixelScaleRaf) cancelAnimationFrame(pixelScaleRaf);
