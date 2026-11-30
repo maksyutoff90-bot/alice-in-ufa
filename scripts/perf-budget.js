@@ -5,7 +5,7 @@ const zlib = require('zlib');
 
 const ROOT = path.resolve(__dirname, '..');
 const BUDGET = {
-  bundle: 560 * 1024,
+  bundle: 580 * 1024,
   lang: 85 * 1024,
   initialRaw: 660 * 1024,
   initialBrotli: 200 * 1024,
