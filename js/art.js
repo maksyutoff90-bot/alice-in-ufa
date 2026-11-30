@@ -569,8 +569,8 @@
     heroDebug.phase = st.phase; heroDebug.col = col; heroDebug.moving = moving; heroDebug.moved = moved;
     const CW = Math.max(1, Math.floor(sheet.width / 7));
     const CH = Math.max(1, Math.floor(sheet.height / 4));
-    const DW = CW;
-    const DH = CH;
+    const DW = Math.round(CW / 2);
+    const DH = Math.round(CH / 2);
     const dx = Math.round(px) - DW / 2;
     const dy = Math.round(py) - (DH - 1);
     c.save();
@@ -2355,12 +2355,22 @@
     // свеча по центру
     R(c, tx + Math.round(tw / 2) - 1, tableY + Math.round(th * 0.55), 2, 5, '#f4ead6');
     P(c, tx + Math.round(tw / 2), tableY + Math.round(th * 0.55) - 1, '#ffd98a');
-    // ваза с цветами
-    R(c, tx + Math.round(tw / 2) - 2, tableY + Math.round(th * 0.24), 4, 8, '#3d6c99');
-    R(c, tx + Math.round(tw / 2) - 2, tableY + Math.round(th * 0.24), 4, 1, '#6a9ac4');
-    P(c, tx + Math.round(tw / 2) - 1, tableY + Math.round(th * 0.24) - 3, '#e05a8f');
-    P(c, tx + Math.round(tw / 2) + 1, tableY + Math.round(th * 0.24) - 4, '#c8443b');
-    P(c, tx + Math.round(tw / 2), tableY + Math.round(th * 0.24) - 2, '#5b9b67');
+    // ваза с цветами в углу стола
+    const vx = tx + Math.round(tw * 0.76);
+    const vy = tableY + Math.round(th * 0.2);
+    R(c, vx, vy, 4, 7, '#3d6c99');
+    R(c, vx, vy, 4, 1, '#6a9ac4');
+    P(c, vx + 1, vy - 2, '#e05a8f');
+    P(c, vx + 3, vy - 3, '#c8443b');
+    P(c, vx + 2, vy - 1, '#5b9b67');
+    // ваза с фруктами по центру
+    const fx = tx + Math.round(tw / 2);
+    const fy = tableY + Math.round(th * 0.42);
+    ellipsePx(c, fx, fy + 2, 5, 2, '#8a6242');
+    ellipsePx(c, fx, fy + 1, 4, 2, '#b08658');
+    P(c, fx - 2, fy, '#c8443b');
+    P(c, fx, fy - 1, '#e8b45a');
+    P(c, fx + 2, fy, '#5b9b67');
   }
 
   function heartPx(c, hx, hy, col) {

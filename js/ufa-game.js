@@ -3383,7 +3383,7 @@
       } else {
         let mmx = target.mx - 6, mmy = Math.max(14, target.my);
       if (Math.hypot(target.mx - player.x, target.my - player.y) < 70) {
-        mmx = player.x - 6; mmy = player.y - 132;
+        mmx = player.x - 6; mmy = player.y - 88;
       }
       ART.drawMarker(ctx, mmx, mmy, t, isTouch ? 'A' : 'E');
       }
