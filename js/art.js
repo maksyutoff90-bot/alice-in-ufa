@@ -484,8 +484,8 @@
     if (!sheet) return;
     const ix = Math.round(px), iy = Math.round(py);
     const moved = heroPrevX !== null ? Math.hypot(ix - heroPrevX, iy - heroPrevY) : 0;
-    const moving = moved > 0.2;
-    if (moving) heroPhase = (heroPhase + moved / 9) % 6; else heroPhase = 0;
+    const moving = moved > 0.2 && moved < 40;
+    if (moving) heroPhase = (heroPhase + Math.min(1.5, moved / 16)) % 6; else heroPhase = 0;
     heroPrevX = ix; heroPrevY = iy;
     const row = dir === 'right' ? 1 : dir === 'up' ? 2 : dir === 'left' ? 3 : 0;
     const col = moving ? 1 + Math.floor(heroPhase) : 0;
