@@ -716,9 +716,13 @@
     const st = heroStates[key] || (heroStates[key] = { prevX: null, prevY: null, phase: 0, idle: 0 });
     const ix = Math.round(px), iy = Math.round(py);
     const moved = st.prevX !== null ? Math.hypot(ix - st.prevX, iy - st.prevY) : 0;
+    /* лист: 4 ряда направлений, клетки квадратные; колонка 0 — стойка, дальше кадры ходьбы */
+    const CH = Math.max(1, Math.floor(sheet.height / 4));
+    const CW = CH;
+    const walkFrames = Math.max(1, Math.round(sheet.width / CW) - 1);
     if (moved > 0.2 && moved < 40) {
       st.idle = 0;
-      st.phase = (st.phase + Math.min(1.5, moved / 16)) % 6;
+      st.phase = (st.phase + Math.min(1.5, moved / 16)) % walkFrames;
     } else {
       st.idle++;
       if (st.idle > 3) st.phase = 0;
@@ -728,8 +732,6 @@
     const row = dir === 'right' ? 1 : dir === 'up' ? 2 : dir === 'left' ? 3 : 0;
     const col = moving ? 1 + Math.floor(st.phase) : 0;
     heroDebug.phase = st.phase; heroDebug.col = col; heroDebug.moving = moving; heroDebug.moved = moved;
-    const CW = Math.max(1, Math.floor(sheet.width / 7));
-    const CH = Math.max(1, Math.floor(sheet.height / 4));
     const DW = Math.round(CW / 2);
     const DH = Math.round(CH / 2);
     const dx = Math.round(px) - DW / 2;

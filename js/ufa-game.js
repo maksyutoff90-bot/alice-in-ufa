@@ -3757,7 +3757,7 @@
         img.src = src;
       } catch (e) { /* остаёмся на процедурном спрайте */ }
     };
-    load('alice', 'assets/alice-hero.png?v=8');
+    load('alice', 'assets/alice-hero.png?v=9');
     load('robert', 'assets/robert-hero.png?v=4');
     const loadProp = (name, src) => {
       try {
