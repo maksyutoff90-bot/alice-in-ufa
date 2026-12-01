@@ -2064,7 +2064,7 @@
       else if (h < 22) pick = Math.random() < 0.6 ? 'tv' : 'eat';
       else pick = Math.random() < 0.6 ? 'tv' : 'eat';
       const actions = {
-        sleep: { x: 24.2, y: 15.6, bubble: '💤', min: 18, max: 30, face: 'up', action: 'sleep' },
+        sleep: { x: 12.5, y: 15.4, bubble: '💤', min: 18, max: 30, face: 'up', action: 'sleep' },
         cook: { x: 4.6, y: 4.8, bubble: '🍳', min: 6, max: 11, face: 'up', action: 'cook' },
         eat: { x: 3.2, y: 17.6, bubble: '🍽', min: 5, max: 9, face: 'up', action: 'eat' },
         tv: { x: 12.2, y: 6.6, bubble: '🎮', min: 8, max: 16, face: 'up', action: 'tv' },
@@ -3770,12 +3770,12 @@
     };
     loadProp('sectional', 'assets/props/sofa.png?v=1');
     loadProp('bed', 'assets/props/bed.png?v=1');
-    loadProp('kitchen', 'assets/props/kitchen.png?v=1');
-    loadProp('island', 'assets/props/island.png?v=1');
-    loadProp('diningTable', 'assets/props/dining.png?v=1');
-    loadProp('tv', 'assets/props/tv.png?v=1');
+    loadProp('kitchen', 'assets/props/kitchen.png?v=2');
+    loadProp('island', 'assets/props/island.png?v=2');
+    loadProp('diningTable', 'assets/props/dining.png?v=2');
+    loadProp('tv', 'assets/props/tv.png?v=2');
     loadProp('bookshelf', 'assets/props/bookshelf.png?v=1');
-    loadProp('wardrobe', 'assets/props/wardrobe.png?v=1');
+    loadProp('wardrobe', 'assets/props/wardrobe.png?v=2');
     loadProp('bath', 'assets/props/bath.png?v=1');
     loadProp('showerSpot', 'assets/props/shower.png?v=1');
     loadProp('plant', 'assets/props/plant.png?v=1');
@@ -3786,6 +3786,9 @@
     loadProp('pendant', 'assets/props/pendant.png?v=1');
     loadProp('computer', 'assets/props/computer.png?v=1');
     loadProp('workbench', 'assets/props/workbench.png?v=1');
+    loadProp('toilet', 'assets/props/toilet.png?v=1');
+    loadProp('sink', 'assets/props/sink.png?v=1');
+    loadProp('bathMat', 'assets/props/bath-mat.png?v=1');
     const loadTex = (name, src) => {
       try {
         const img = new Image();
@@ -4347,6 +4350,13 @@
       text = T('activity.bathText');
       add(T('activity.bathSoak'), () => { addTime(40); state.energy = clamp(state.energy + 18, 0, 100); state.health = clamp(state.health + 8, 0, 100); state.romance = clamp((state.romance || 0) + 2, 0, 100); updateHUD(); save(); toast(T('activity.bathSoakText'), 'ok', '🛁'); hideSheets(); }, state.energy > 96, T('hub.fullEnergy'));
       add(T('activity.bathWash'), () => { addTime(25); state.energy = clamp(state.energy + 10, 0, 100); state.health = clamp(state.health + 5, 0, 100); updateHUD(); save(); toast(T('activity.bathWashText'), 'ok', '💧'); hideSheets(); });
+    } else if (kind === 'toilet') {
+      text = T('activity.toiletText');
+      add(T('activity.useToilet'), () => { addTime(8); state.health = clamp(state.health + 2, 0, 100); state.energy = clamp(state.energy + 2, 0, 100); updateHUD(); save(); toast(T('activity.useToiletText'), 'ok', '🚽'); hideSheets(); });
+    } else if (kind === 'sink') {
+      text = T('activity.sinkText');
+      add(T('activity.washUp'), () => { addTime(12); state.health = clamp(state.health + 4, 0, 100); state.energy = clamp(state.energy + 3, 0, 100); updateHUD(); save(); toast(T('activity.washUpText'), 'ok', '💧'); hideSheets(); });
+      add(T('activity.brushTeeth'), () => { addTime(8); state.health = clamp(state.health + 2, 0, 100); updateHUD(); save(); toast(T('activity.brushTeethText'), 'ok', '🪥'); hideSheets(); });
     } else if (kind === 'bookshelf') {
       text = T('activity.bookshelfText');
       add(T('activity.read'), () => { addTime(30); state.energy = clamp(state.energy + 8, 0, 100); updateHUD(); save(); toast(T('activity.readText'), 'ok', '📖'); hideSheets(); });

@@ -4827,6 +4827,24 @@
     fineEnd(c);
   }
 
+  /* плиточный пол ванной комнаты (как на референсе) — просто подложка, по ней ходят */
+  function drawBathFloorFine(c, x, y, prop) {
+    const W = (prop.w || 1) * 32, H = (prop.h || 1) * 32;
+    const S = 32;
+    fineBegin(c, x, y);
+    R(c, 0, 0, W, H, '#e7e3da');
+    for (let ty = 0; ty < H; ty += S) {
+      for (let tx = 0; tx < W; tx += S) {
+        const odd = ((tx / S) + (ty / S)) % 2 === 0;
+        R(c, tx, ty, S, S, odd ? '#f1eee7' : '#e5e1d8');
+        R(c, tx + 2, ty + 2, S - 4, 1, 'rgba(255,255,255,.35)');
+      }
+    }
+    for (let tx = 0; tx <= W; tx += S) R(c, tx - 1, 0, 1, H, '#c9c4b8');
+    for (let ty = 0; ty <= H; ty += S) R(c, 0, ty - 1, W, 1, '#c9c4b8');
+    fineEnd(c);
+  }
+
   function drawProp(c, prop, theme, time) {
     const x = prop.x * 16, y = prop.y * 16;
     const spr = propSprites[prop.type];
@@ -4834,11 +4852,21 @@
       fineBegin(c, x, y - (propSpriteLift[prop.type] || 0) / 2);
       c.imageSmoothingEnabled = false;
       const dw = (prop.w || 1) * 32, dh = (prop.h || 1) * 32;
-      c.drawImage(spr, 0, 0, spr.naturalWidth, spr.naturalHeight, 0, 0, dw, dh);
+      const rot = prop.rot || 0;
+      if (rot) {
+        c.save();
+        c.translate(dw / 2, dh / 2);
+        c.rotate((rot * Math.PI) / 2);
+        c.drawImage(spr, 0, 0, spr.naturalWidth, spr.naturalHeight, -dw / 2, -dh / 2, dw, dh);
+        c.restore();
+      } else {
+        c.drawImage(spr, 0, 0, spr.naturalWidth, spr.naturalHeight, 0, 0, dw, dh);
+      }
       fineEnd(c);
       return;
     }
     switch (prop.type) {
+      case 'bathFloor': drawBathFloorFine(c, x, y, prop); break;
       case 'station': drawStation(c, x, y, prop.w, prop.h, theme); break;
       case 'cathedral': drawCathedral(c, x, y); break;
       case 'clocktower': drawClocktower(c, x, y); break;
