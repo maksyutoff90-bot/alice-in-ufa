@@ -250,7 +250,7 @@
     for (let i = 0; i < TILE * det; i += plank) {
       const gy = py + i;
       const row = Math.floor(gy / plank);
-      const tones = ['#c78c54', '#bf824a', '#cf955c', '#b97c46'];
+      const tones = ['#94613c', '#8a5834', '#9d6a42', '#815030'];
       const base = tones[Math.floor(hash(row, 3, 9) * 4)];
       R(c, px, gy, TILE * det, plank, base);
       R(c, px, gy, TILE * det, 1, 'rgba(96,56,26,.28)');
@@ -387,8 +387,8 @@
       // солнечные лучи из окна
       const w = cv.width, h = cv.height;
       c.save();
-      c.globalAlpha = 0.1;
-      c.fillStyle = '#fff2cc';
+      c.globalAlpha = 0.055;
+      c.fillStyle = '#ffe9bd';
       const beams = [[0.13, 0.2], [0.26, 0.28], [0.39, 0.16]];
       for (const [sx, sw] of beams) {
         c.beginPath();
@@ -628,6 +628,47 @@
   /* ------------------ герои-спрайты (64x64, 4 направления) ------------------ */
   const heroSheets = {};
   const heroCache = {};
+  /* мебель и предметы интерьера, нарисованные в PixelLab (PNG на 2x) */
+  const propSprites = {};
+  const propSpriteLift = { plant: 32, pendant: 16 };
+  /* у AI-ковра внутри бывают прозрачные дыры — заливаем их цветом ворса */
+  function sealHoles(img) {
+    const cv = document.createElement('canvas');
+    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    const cx = cv.getContext('2d');
+    cx.imageSmoothingEnabled = false;
+    cx.drawImage(img, 0, 0);
+    const id = cx.getImageData(0, 0, cv.width, cv.height);
+    const d = id.data, W = cv.width, H = cv.height;
+    let fr = 239, fg = 232, fb = 214;
+    const cIdx = ((H >> 1) * W + (W >> 1)) * 4;
+    if (d[cIdx + 3] > 200) { fr = d[cIdx]; fg = d[cIdx + 1]; fb = d[cIdx + 2]; }
+    const outside = new Uint8Array(W * H);
+    const stack = [];
+    const push = (x, y) => {
+      if (x < 0 || y < 0 || x >= W || y >= H) return;
+      const i = y * W + x;
+      if (outside[i] || d[i * 4 + 3] > 120) return;
+      outside[i] = 1; stack.push(i);
+    };
+    for (let x = 0; x < W; x++) { push(x, 0); push(x, H - 1); }
+    for (let y = 0; y < H; y++) { push(0, y); push(W - 1, y); }
+    while (stack.length) {
+      const i = stack.pop(); const x = i % W, y = (i - x) / W;
+      push(x + 1, y); push(x - 1, y); push(x, y + 1); push(x, y - 1);
+    }
+    for (let i = 0; i < W * H; i++) {
+      if (d[i * 4 + 3] <= 120 && !outside[i]) {
+        d[i * 4] = fr; d[i * 4 + 1] = fg; d[i * 4 + 2] = fb; d[i * 4 + 3] = 255;
+      }
+    }
+    cx.putImageData(id, 0, 0);
+    return cv;
+  }
+  function setPropSprite(name, img) {
+    if (!img) return;
+    propSprites[name] = name === 'rug' ? sealHoles(img) : img;
+  }
   function setHeroSheet(name, img) {
     heroSheets[name] = img;
     for (const k in heroCache) delete heroCache[k];
@@ -4254,108 +4295,83 @@
   function fineBegin(c, x, y) { c.save(); c.scale(0.5, 0.5); c.translate(x * 2, y * 2); }
   function fineEnd(c) { c.restore(); }
 
+  /* мебель-студия из референса: 1:1 к персонажам */
   function drawBedFine(c, x, y, prop) {
-    const W = (prop.w || 6) * 32, H = (prop.h || 5) * 32;
+    const W = (prop.w || 5) * 32, H = (prop.h || 5) * 32;
     fineBegin(c, x, y);
-    R(c, 5, H - 4, W - 10, 5, 'rgba(0,0,0,.22)');
-    // балдахин
-    R(c, 3, -16, 6, H - 6, '#5b3b28');
-    R(c, W - 9, -16, 6, H - 6, '#5b3b28');
-    R(c, 3, -16, 6, 5, '#8a6242');
-    R(c, W - 9, -16, 6, 5, '#8a6242');
-    const curW = Math.round(W * 0.17), curH = Math.round(H * 0.5);
-    R(c, 9, -14, curW, curH, 'rgba(232,150,175,.55)');
-    R(c, W - 9 - curW, -14, curW, curH, 'rgba(232,150,175,.55)');
-    R(c, 9, -14, 3, curH, 'rgba(255,220,232,.7)');
-    R(c, W - 12, -14, 3, curH, 'rgba(255,220,232,.7)');
-    R(c, 9, -14, curW + 3, 4, '#c26a82');
-    R(c, W - 12 - curW, -14, curW + 3, 4, '#c26a82');
-    // рама
-    R(c, 7, 4, W - 14, H - 10, '#6b482c');
-    R(c, 7, 4, W - 14, 3, '#8a6242');
-    // изголовье
-    const headH = Math.round(H * 0.2);
-    R(c, 9, 6, W - 18, headH, '#8a5a3c');
-    R(c, 9, 6, W - 18, 3, '#a87a52');
-    for (let i = 0; i < 5; i++) {
-      const bx = 14 + i * ((W - 28) / 4);
-      P(c, bx, 6 + headH * 0.5, '#5e3a26');
-      P(c, bx + 10, 6 + headH * 0.5, '#5e3a26');
+    R(c, 8, H - 6, W - 16, 6, 'rgba(0,0,0,.22)');
+    R(c, 5, 6, W - 10, H - 12, '#3f2a1c');
+    R(c, 5, 6, W - 10, 2, '#5c3f2a');
+    const hh = Math.round(H * 0.18);
+    R(c, 9, 5, W - 18, hh, '#553521');
+    R(c, 9, 5, W - 18, 2, '#7a5236');
+    R(c, 9, 5 + hh - 2, W - 18, 2, '#3a2416');
+    for (let i = 0; i < 7; i++) {
+      const bx = 13 + i * ((W - 28) / 6);
+      P(c, bx, 8 + hh * 0.4, '#2e1c11');
+      P(c, bx + 1, 9 + hh * 0.4, '#8a6242');
+      P(c, bx, 8 + hh * 0.72, '#2e1c11');
     }
-    // матрас
-    const my = 6 + headH + 3;
-    R(c, 11, my, W - 22, H - my - 7, '#f4ead6');
-    R(c, 11, my, W - 22, 2, '#fff8ea');
-    // подушки
-    const py = my + 4, pw = Math.round((W - 42) / 2), ph = Math.max(9, Math.round(H * 0.15));
-    R(c, 16, py, pw, ph, '#fff8ea');
-    R(c, W - 16 - pw, py, pw, ph, '#fff8ea');
-    R(c, 16, py, pw, 2, '#ffffff');
-    R(c, W - 16 - pw, py, pw, 2, '#ffffff');
-    R(c, 16 + pw - 1, py, 1, ph, '#e8dcc4');
-    R(c, W - 16 - pw, py, 1, ph, '#e8dcc4');
-    // одеяло
-    const dy = Math.round(H * 0.5), dh = H - 7 - dy;
-    R(c, 11, dy, W - 22, dh, '#c0566e');
-    R(c, 11, dy, W - 22, 3, '#d97a90');
-    R(c, 11, dy, W - 22, 1, '#e895a8');
-    R(c, 11, dy + Math.round(dh * 0.5), W - 22, 1, 'rgba(255,255,255,.16)');
-    R(c, 11, dy + dh - 3, W - 22, 3, '#a8465e');
-    R(c, 14, dy, W - 28, Math.max(4, Math.round(H * 0.06)), '#f8e2e8');
-    R(c, 14, dy, W - 28, 1, '#ffffff');
-    heartPx(c, Math.round(W / 2) - 7, dy + Math.round(dh * 0.55), '#f4a8b8');
-    // ножки
-    R(c, 10, H - 4, 5, 4, '#3a2a20');
-    R(c, W - 15, H - 4, 5, 4, '#3a2a20');
+    const my = 5 + hh;
+    R(c, 12, my, W - 24, H - my - 12, '#f0e8d6');
+    R(c, 12, my, W - 24, 2, '#fbf5e6');
+    const pw = Math.round((W - 46) / 2), ph = Math.max(12, Math.round(H * 0.15));
+    R(c, 18, my + 5, pw, ph, '#e8e2d2');
+    R(c, 18, my + 5, pw, 2, '#f6f1e4');
+    R(c, 18 + pw - 1, my + 5, 1, ph, '#c9c2b0');
+    R(c, W - 18 - pw, my + 5, pw, ph, '#e8e2d2');
+    R(c, W - 18 - pw, my + 5, pw, 2, '#f6f1e4');
+    R(c, W - 19, my + 5, 1, ph, '#c9c2b0');
+    R(c, Math.round(W / 2) - 9, my + 9, 18, 12, '#9aa4a0');
+    R(c, Math.round(W / 2) - 9, my + 9, 18, 2, '#b4bcb8');
+    const by = my + Math.round((H - my) * 0.46);
+    R(c, 10, by, W - 20, H - by - 10, '#b6a47c');
+    R(c, 10, by, W - 20, 2, '#cbbc94');
+    for (let i = 0; i < 5; i++) R(c, 12, by + 7 + i * 5, W - 24, 1, i % 2 ? '#a8946c' : '#c2b28a');
+    R(c, 11, by - 3, W - 22, 5, '#ded4b8');
+    R(c, 11, by - 3, W - 22, 1, '#f2ead2');
+    R(c, 24, H - 32, W - 48, 12, '#8a9a92');
+    R(c, 24, H - 32, W - 48, 2, '#a4b2aa');
+    for (let i = 0; i < 6; i++) P(c, 28 + i * 10, H - 26, '#d8ded6');
+    R(c, 10, H - 5, 6, 5, '#2e1e14');
+    R(c, W - 16, H - 5, 6, 5, '#2e1e14');
     fineEnd(c);
   }
 
   function drawTVFine(c, x, y, prop, time) {
-    const W = (prop.w || 5) * 32, H = (prop.h || 3) * 32;
+    const W = (prop.w || 6) * 32, H = (prop.h || 3) * 32;
     const t = time || 0;
     fineBegin(c, x, y);
-    R(c, 4, H - 4, W - 8, 4, 'rgba(0,0,0,.22)');
-    const consH = Math.max(20, Math.round(H * 0.34));
-    const consY = H - consH - 2;
-    R(c, 2, consY, W - 4, consH, '#5b3f2a');
-    R(c, 2, consY, W - 4, 3, '#8f6a49');
-    R(c, 2, consY + consH - 3, W - 4, 3, '#3a281c');
-    const bw = (W - 8) / 2;
-    for (let i = 0; i < 2; i++) {
-      const bx = 4 + i * bw;
-      R(c, bx, consY + 6, bw - 5, consH - 12, '#6d4c33');
-      R(c, bx, consY + 6, bw - 5, 1, '#8a6242');
-      P(c, bx + bw / 2 - 3, consY + 6 + (consH - 12) / 2, '#e8b45a');
-    }
-    const midX = Math.round(W / 2);
-    R(c, midX - 12, consY - 7, 24, 7, '#2f3339');
-    R(c, midX - 10, consY - 6, 20, 4, '#3d444c');
-    P(c, midX - 7, consY - 4, '#5bd1c8');
-    P(c, midX + 6, consY - 4, '#e8b45a');
-    R(c, 7, consY - 6, 13, 6, '#2a2e33');
-    P(c, 9, consY - 4, '#c8443b');
-    P(c, 16, consY - 4, '#5bd1c8');
-    const scrW = Math.round(W * 0.8), scrH = Math.max(16, consY - 6);
-    const sx = Math.round((W - scrW) / 2), sy = 2;
-    R(c, sx + Math.round(scrW / 2) - 10, sy + scrH, 20, 4, '#20242a');
-    R(c, sx - 3, sy - 2, scrW + 6, scrH + 4, '#11151a');
-    R(c, sx, sy, scrW, scrH, '#242b33');
-    R(c, sx + 2, sy + 2, scrW - 4, scrH - 4, '#0b1622');
-    const ix = sx + 4, iy = sy + 3, iw = scrW - 8, ih = scrH - 6;
-    R(c, ix, iy, iw, ih, '#15283a');
-    R(c, ix, iy, iw, Math.round(ih * 0.4), '#1d3550');
-    R(c, ix, iy + ih - Math.round(ih * 0.3), iw, Math.round(ih * 0.3), '#3f6b4a');
-    for (let i = 0; i < 3; i++) {
-      const cx = ix + 4 + ((t * 26 + i * iw / 3) % Math.max(1, iw - 10));
-      const cy = iy + ih - Math.round(ih * 0.3) - 4;
-      R(c, cx, cy + 3, 10, 4, ['#e8b45a', '#c8443b', '#5bd1c8'][i]);
-      R(c, cx + 2, cy, 6, 3, ['#fff0d0', '#f4ead6', '#dff8ff'][i]);
-    }
-    P(c, ix + iw - 10, iy + 4, '#ffe8a0');
-    P(c, ix + iw - 11, iy + 4, '#ffe8a0');
-    c.globalAlpha = 0.1 + 0.03 * Math.sin(t * 3);
-    R(c, sx + 2, sy + 2, scrW - 4, scrH - 4, '#9fd0e8');
+    R(c, 4, H - 4, W - 8, 4, 'rgba(0,0,0,.2)');
+    const sw = Math.round(W * 0.66), sx = Math.round((W - sw) / 2), sy = 0, sh = Math.round(H * 0.52);
+    R(c, sx - 3, sy - 2, sw + 6, sh + 4, '#0c0f13');
+    R(c, sx, sy, sw, sh, '#181d24');
+    R(c, sx + 2, sy + 2, sw - 4, sh - 4, '#090d12');
+    c.globalAlpha = 0.07 + 0.02 * Math.sin(t * 1.6);
+    R(c, sx + 6, sy + 4, Math.round(sw * 0.42), 2, '#9fc8e8');
+    R(c, sx + 12, sy + 8, Math.round(sw * 0.2), 2, '#9fc8e8');
     c.globalAlpha = 1;
+    const cy = Math.round(H * 0.55), ch = H - cy - 6;
+    R(c, 4, cy, W - 8, ch, '#3b2a1e');
+    R(c, 4, cy, W - 8, 3, '#6a4a33');
+    R(c, 4, cy + ch - 3, W - 8, 3, '#241811');
+    const bays = 6, bw = (W - 14) / bays;
+    const cols = ['#c8443b', '#3d6c99', '#5b8f6a', '#e8b45a', '#8a5a9a', '#d8d0b8'];
+    for (let i = 0; i < bays; i++) {
+      const bx = 7 + i * bw;
+      R(c, bx, cy + 6, bw - 3, ch - 14, '#241811');
+      for (let j = 0; j < 4; j++) {
+        const bh2 = Math.max(5, ch - 18 - (j % 2) * 2);
+        R(c, bx + 2 + j * 3, cy + 6 + (ch - 14 - bh2), 2, bh2, cols[(i + j) % 6]);
+      }
+      R(c, bx + 2, cy + 6 + (ch - 18), 2, 2, i % 2 ? '#f4ead6' : '#e8b45a');
+    }
+    R(c, Math.round(W * 0.3), cy - 6, Math.round(W * 0.4), 5, '#2c3036');
+    R(c, Math.round(W * 0.3), cy - 6, Math.round(W * 0.4), 1, '#4a5058');
+    R(c, W - 18, cy - 9, 8, 9, '#22262b');
+    P(c, W - 15, cy - 5, '#c8443b');
+    R(c, 8, cy - 10, 6, 10, '#5a7a52');
+    ellipsePx(c, 11, cy - 13, 7, 4, '#5b8f6a');
     fineEnd(c);
   }
 
@@ -4363,110 +4379,463 @@
     const W = (prop.w || 8) * 32, H = (prop.h || 3) * 32;
     const t = time || 0;
     fineBegin(c, x, y);
-    R(c, 4, H - 3, W - 8, 4, 'rgba(0,0,0,.2)');
-    R(c, 2, 14, W - 4, H - 17, '#b8895a');
-    R(c, 2, 14, W - 4, 3, '#d1a978');
-    R(c, 2, H - 6, W - 4, 4, '#7a5535');
-    R(c, 2, 9, W - 4, 7, '#c9a06a');
-    R(c, 2, 9, W - 4, 2, '#e4c28e');
-    const bays = Math.max(4, Math.round(W / 44));
-    const bw = (W - 10) / bays;
-    for (let i = 0; i < bays; i++) {
-      const bx = 5 + i * bw;
-      R(c, bx, 20, bw - 4, H - 30, '#9a7148');
-      R(c, bx, 20, bw - 4, 1, '#b8895a');
-      R(c, bx + Math.round((bw - 4) / 2) - 4, 20 + Math.round((H - 30) / 2), 8, 2, '#e8b45a');
+    R(c, 4, H - 3, W - 8, 4, 'rgba(0,0,0,.22)');
+    R(c, 6, -6, W - 70, 20, '#8a5f3a');
+    R(c, 6, -6, W - 70, 2, '#a87a4e');
+    for (let i = 0; i < 5; i++) {
+      const bx = 9 + i * ((W - 88) / 5);
+      R(c, bx, -3, (W - 92) / 5, 14, '#9a6c42');
+      R(c, bx, -3, (W - 92) / 5, 1, '#b8895a');
+      P(c, bx + 4, 8, '#d8b060');
     }
-    const fw = Math.max(26, Math.round(W * 0.17));
-    R(c, 3, -12, fw, H + 4, '#e8eef2');
-    R(c, 3, -12, fw, 3, '#ffffff');
-    R(c, 3, -12, 3, H + 4, '#f7fbfd');
-    R(c, 3, Math.round(H * 0.3), fw, 1, '#b8c4cc');
-    R(c, fw - 4, 0, 3, 10, '#8a939c');
-    P(c, fw - 4, -10, '#c8443b');
-    const stX = Math.round(W * 0.3), stW = Math.max(30, Math.round(W * 0.22));
-    R(c, stX, 2, stW, 8, '#33383d');
-    R(c, stX + 2, 4, stW - 4, 4, '#22272b');
-    ellipsePx(c, stX + 8, 6, 3, 2, '#e05a63');
-    ellipsePx(c, stX + stW - 8, 6, 3, 2, '#e05a63');
-    R(c, stX + 5, 16, stW - 10, 4, '#3a3f45');
-    const skX = Math.round(W * 0.62), skW = Math.round(W * 0.16);
-    R(c, skX, 3, skW, 10, '#8a939c');
-    R(c, skX + 2, 5, skW - 4, 6, '#5f6a72');
-    R(c, skX + 4, 6, skW - 8, 1, '#9fd0e8');
-    R(c, skX + Math.round(skW / 2) - 1, -2, 3, 6, '#c8d0d6');
-    const kX = Math.round(W * 0.86);
-    R(c, kX, -2, 12, 9, '#c8443b');
-    R(c, kX, -2, 12, 2, '#e88a7d');
-    R(c, kX + 12, 1, 4, 4, '#c8443b');
+    const hx = Math.round(W * 0.42);
+    R(c, hx, -10, 40, 12, '#8a949c');
+    R(c, hx + 4, -8, 32, 4, '#b8c2ca');
+    R(c, 4, 16, W - 70, H - 22, '#2f4a38');
+    R(c, 4, 16, W - 70, 3, '#3d5c46');
+    R(c, 4, 12, W - 70, 10, '#e6e2d6');
+    R(c, 4, 12, W - 70, 2, '#f6f3ea');
+    R(c, 4, 20, W - 70, 2, '#b8b2a2');
+    for (let i = 0; i < 8; i++) {
+      const gx = 8 + hash(i, 3, 9) * (W - 82);
+      R(c, gx, 14 + hash(i, 4, 5) * 5, 6 + hash(i, 5, 2) * 8, 1, 'rgba(150,150,150,.35)');
+    }
+    const bays = 6, bw = (W - 78) / bays;
+    for (let i = 0; i < bays; i++) {
+      const bx = 7 + i * bw;
+      R(c, bx, 26, bw - 4, H - 38, '#33513d');
+      R(c, bx, 26, bw - 4, 1, '#48684f');
+      R(c, bx, H - 14, bw - 4, 1, '#22382a');
+      R(c, bx + Math.round((bw - 4) / 2) - 5, 26 + Math.round((H - 38) / 2), 10, 2, '#c8a45c');
+    }
+    const skX = Math.round(W * 0.16), skW = Math.round(W * 0.14);
+    R(c, skX, 14, skW, 12, '#9aa4ac');
+    R(c, skX + 2, 16, skW - 4, 8, '#6d767e');
+    R(c, skX + 3, 17, skW - 6, 2, '#b8d8e8');
+    R(c, skX + Math.round(skW / 2) - 2, 6, 4, 8, '#c8d0d6');
+    R(c, skX + Math.round(skW / 2) - 6, 6, 12, 3, '#d8e0e6');
+    const stX = Math.round(W * 0.37), stW = Math.round(W * 0.17);
+    R(c, stX, 12, stW, 14, '#2a2f34');
+    R(c, stX + 2, 14, stW - 4, 10, '#1a1e22');
+    for (let i = 0; i < 4; i++) {
+      ellipsePx(c, stX + 9 + (i % 2) * (stW - 18), 16 + Math.floor(i / 2) * 5, 4, 2, i % 2 ? '#e05a63' : '#d84a54');
+    }
+    R(c, stX, 28, stW, H - 40, '#3a4046');
+    R(c, stX + 4, 32, stW - 8, H - 48, '#22262a');
+    R(c, stX + 4, 32, stW - 8, 2, '#4a5056');
+    const fw = Math.round(W * 0.23);
+    R(c, W - fw - 4, -12, fw, H + 4, '#3a5a44');
+    R(c, W - fw - 4, -12, fw, 3, '#4f7358');
+    R(c, W - fw - 4, -12, 3, H + 4, '#4a6a50');
+    const mid = Math.round((H + 4) * 0.45) - 12;
+    R(c, W - fw, mid, fw - 4, 2, '#22382a');
+    R(c, W - fw + 3, mid - 10, 3, 8, '#c8c2b4');
+    R(c, W - fw + 3, mid + 4, 3, 10, '#c8c2b4');
+    P(c, W - fw + 14, -6, '#e8b45a');
+    R(c, Math.round(W * 0.25), 6, 14, 5, '#b8864e');
+    R(c, Math.round(W * 0.25), 6, 14, 1, '#d1a978');
     for (let i = 0; i < 3; i++) {
-      const u = ((t * 0.4 + i * 0.33) % 1);
-      c.globalAlpha = 0.3 * (1 - u);
-      ellipsePx(c, kX + 6 + Math.sin(t + i) * 3, -6 - u * 14, 3, 3, '#f4ead6');
+      R(c, Math.round(W * 0.27) + i * 5, 2, 4, 4, ['#c8443b', '#e8b45a', '#5b9b67'][i]);
+    }
+    for (let i = 0; i < 3; i++) {
+      const u = ((t * 0.35 + i * 0.33) % 1);
+      c.globalAlpha = 0.25 * (1 - u);
+      ellipsePx(c, Math.round(W * 0.16) + 10 + Math.sin(t + i) * 3, 4 - u * 12, 3, 3, '#f4ead6');
       c.globalAlpha = 1;
     }
-    const shelfX = Math.round(W * 0.42), shelfW = Math.round(W * 0.16);
-    R(c, shelfX, 15, shelfW, 3, '#8a6242');
-    for (let i = 0; i < 4; i++) {
-      R(c, shelfX + 3 + i * 11, 9, 7, 6, ['#c8443b', '#5b9b67', '#e8b45a', '#7b4b8a'][i]);
-      R(c, shelfX + 3 + i * 11, 9, 7, 1, 'rgba(255,255,255,.35)');
+    fineEnd(c);
+  }
+
+  function drawIslandFine(c, x, y, prop) {
+    const W = (prop.w || 5) * 32, H = (prop.h || 2) * 32;
+    fineBegin(c, x, y);
+    R(c, 6, H - 5, W - 12, 5, 'rgba(0,0,0,.2)');
+    R(c, 8, 14, W - 16, H - 20, '#7a5536');
+    R(c, 8, 14, W - 16, 2, '#9a7048');
+    const bays = 4, bw = (W - 22) / bays;
+    for (let i = 0; i < bays; i++) {
+      const bx = 11 + i * bw;
+      R(c, bx, 20, bw - 4, H - 32, '#8a6242');
+      R(c, bx, 20, bw - 4, 1, '#a87a4e');
+      R(c, bx + Math.round((bw - 4) / 2) - 4, 20 + Math.round((H - 32) / 2), 8, 2, '#d8b060');
     }
+    R(c, 2, 4, W - 4, 14, '#e6e2d6');
+    R(c, 2, 4, W - 4, 2, '#f7f4ec');
+    R(c, 2, 16, W - 4, 2, '#b8b2a2');
+    for (let i = 0; i < 5; i++) {
+      const gx = 6 + hash(i, 7, 3) * (W - 16);
+      R(c, gx, 8 + hash(i, 8, 5) * 6, 7 + hash(i, 9, 2) * 9, 1, 'rgba(150,150,150,.32)');
+    }
+    const bx2 = Math.round(W * 0.24);
+    ellipsePx(c, bx2, 10, 13, 6, '#3d6c99');
+    ellipsePx(c, bx2, 9, 10, 4, '#517fa8');
+    P(c, bx2 - 4, 8, '#c8443b');
+    P(c, bx2, 8, '#e8b45a');
+    P(c, bx2 + 4, 8, '#5b9b67');
+    R(c, Math.round(W * 0.52), 5, 20, 8, '#b8864e');
+    R(c, Math.round(W * 0.52), 5, 20, 1, '#d1a978');
+    R(c, Math.round(W * 0.56), 2, 5, 7, '#5b8f6a');
+    R(c, Math.round(W * 0.62), 2, 5, 7, '#c8443b');
+    R(c, Math.round(W * 0.78), 4, 12, 10, '#7a4a2a');
+    R(c, Math.round(W * 0.78), 4, 12, 2, '#9a6a44');
     fineEnd(c);
   }
 
   function drawDiningFine(c, x, y, prop) {
     const W = (prop.w || 5) * 32, H = (prop.h || 4) * 32;
     fineBegin(c, x, y);
-    const tw = Math.round(W * 0.7), th = Math.round(H * 0.5);
-    const tx = Math.round((W - tw) / 2), ty = Math.round((H - th) / 2);
-    R(c, 6, H - 4, W - 12, 4, 'rgba(0,0,0,.18)');
-    const cw = Math.max(20, Math.round(W * 0.16)), chh = Math.max(14, Math.round(H * 0.18));
-    const chair = (cx, cy) => {
-      R(c, cx - cw / 2, cy, cw, 5, '#7c5a3c');
-      R(c, cx - cw / 2, cy, cw, 2, '#a07c50');
-      R(c, cx - cw / 2 + 3, cy + 5, cw - 6, chh - 8, '#a07c50');
-      R(c, cx - cw / 2 + 3, cy + 5, cw - 6, 1, '#c9a06a');
-      R(c, cx - cw / 2 + 2, cy + chh - 3, 3, 3, '#5e4128');
-      R(c, cx + cw / 2 - 5, cy + chh - 3, 3, 3, '#5e4128');
+    R(c, 10, H - 4, W - 20, 4, 'rgba(0,0,0,.18)');
+    const tw = Math.round(W * 0.62), th = Math.round(H * 0.46);
+    const tx = Math.round((W - tw) / 2), ty = Math.round((H - th) / 2) + 2;
+    const cw = Math.round(W * 0.16), cd = Math.round(H * 0.15);
+    const chair = (cx, cy, side) => {
+      R(c, cx - cw / 2, cy, cw, cd, '#7a5636');
+      R(c, cx - cw / 2, cy, cw, 2, '#9c7248');
+      R(c, cx - cw / 2 + 4, cy + 4, cw - 8, cd - 8, '#d8ccb0');
+      R(c, cx - cw / 2 + 4, cy + 4, cw - 8, 1, '#eee4cc');
+      if (side === 'up') R(c, cx - cw / 2, cy - 7, cw, 7, '#8a6242');
+      else if (side === 'down') R(c, cx - cw / 2, cy + cd, cw, 7, '#6a4a2e');
+      else if (side === 'left') R(c, cx - cw / 2 - 7, cy, 7, cd, '#8a6242');
+      else R(c, cx + cw / 2, cy, 7, cd, '#6a4a2e');
     };
-    chair(Math.round(W * 0.24), Math.round(H * 0.03));
-    chair(Math.round(W * 0.76), Math.round(H * 0.03));
-    chair(Math.round(W * 0.24), Math.round(H * 0.79));
-    chair(Math.round(W * 0.76), Math.round(H * 0.79));
-    R(c, tx + 4, ty + th - 5, 5, 9, '#5e4128');
-    R(c, tx + tw - 9, ty + th - 5, 5, 9, '#5e4128');
+    chair(Math.round(tx + tw * 0.3), ty - cd - 6, 'up');
+    chair(Math.round(tx + tw * 0.7), ty - cd - 6, 'up');
+    chair(Math.round(tx + tw * 0.3), ty + th + 6, 'down');
+    chair(Math.round(tx + tw * 0.7), ty + th + 6, 'down');
+    chair(tx - cw - 6, Math.round(ty + th * 0.5) - cd / 2, 'left');
+    chair(tx + tw + 6, Math.round(ty + th * 0.5) - cd / 2, 'right');
+    R(c, tx + 5, ty + th - 4, 6, 10, '#5e4128');
+    R(c, tx + tw - 11, ty + th - 4, 6, 10, '#5e4128');
     R(c, tx, ty, tw, th, '#a07c50');
     R(c, tx, ty, tw, 3, '#cf9f6a');
-    R(c, tx + 4, ty + 5, tw - 8, th - 10, '#b08658');
-    R(c, tx + 4, ty + 5, tw - 8, 1, '#d6ac74');
+    R(c, tx + 3, ty + 4, tw - 6, th - 8, '#b08658');
+    for (let i = 0; i < 5; i++) R(c, tx + 5, ty + 6 + i * 4, tw - 10, 1, i % 2 ? 'rgba(90,55,28,.25)' : 'rgba(255,220,170,.18)');
     const plate = (px) => {
-      ellipsePx(c, px, ty + Math.round(th * 0.45), 7, 4, '#b87850');
-      ellipsePx(c, px, ty + Math.round(th * 0.45), 5, 2, '#d8a060');
-      P(c, px, ty + Math.round(th * 0.45), '#c8443b');
+      ellipsePx(c, px, ty + Math.round(th * 0.42), 8, 4, '#b87850');
+      ellipsePx(c, px, ty + Math.round(th * 0.42), 6, 2, '#e0b070');
+      P(c, px - 1, ty + Math.round(th * 0.42), '#c8443b');
+      P(c, px + 2, ty + Math.round(th * 0.42), '#5b9b67');
     };
-    plate(tx + Math.round(tw * 0.14));
-    plate(tx + Math.round(tw * 0.86));
-    R(c, tx + Math.round(tw * 0.26), ty + 7, 3, 7, '#bfe4f0');
-    R(c, tx + Math.round(tw * 0.72), ty + 7, 3, 7, '#bfe4f0');
-    const vx = tx + Math.round(tw * 0.78), vy = ty + Math.round(th * 0.18);
+    plate(tx + Math.round(tw * 0.13));
+    plate(tx + Math.round(tw * 0.87));
+    plate(tx + Math.round(tw * 0.34));
+    plate(tx + Math.round(tw * 0.66));
+    R(c, tx + Math.round(tw * 0.22), ty + 8, 3, 7, '#bfe4f0');
+    R(c, tx + Math.round(tw * 0.78), ty + 8, 3, 7, '#bfe4f0');
+    R(c, tx + Math.round(tw * 0.46), ty + 6, 3, 6, '#bfe4f0');
+    const vx = tx + Math.round(tw * 0.82), vy = ty + Math.round(th * 0.14);
     R(c, vx, vy, 7, 13, '#3d6c99');
     R(c, vx, vy, 7, 2, '#6a9ac4');
     P(c, vx + 2, vy - 4, '#e05a8f');
     P(c, vx + 5, vy - 5, '#c8443b');
-    P(c, vx + 3, vy - 2, '#5b9b67');
-    const fx = tx + Math.round(tw / 2), fy = ty + Math.round(th * 0.48);
-    ellipsePx(c, fx, fy + 3, 9, 4, '#8a6242');
-    ellipsePx(c, fx, fy + 2, 7, 3, '#b08658');
-    P(c, fx - 3, fy - 1, '#c8443b');
+    const fx = tx + Math.round(tw / 2), fy = ty + Math.round(th * 0.5);
+    ellipsePx(c, fx, fy + 4, 11, 4, '#8a6242');
+    ellipsePx(c, fx, fy + 3, 8, 3, '#b08658');
+    P(c, fx - 4, fy - 1, '#c8443b');
     P(c, fx, fy - 2, '#e8b45a');
-    P(c, fx + 3, fy - 1, '#5b9b67');
-    R(c, tx + Math.round(tw / 2) - 1, ty + Math.round(th * 0.72), 3, 9, '#f4ead6');
-    P(c, tx + Math.round(tw / 2), ty + Math.round(th * 0.72) - 2, '#ffd98a');
+    P(c, fx + 4, fy - 1, '#5b9b67');
+    for (let i = 0; i < 2; i++) {
+      const cx2 = tx + Math.round(tw * (0.17 + i * 0.66));
+      R(c, cx2, ty + 6, 3, 12, '#f4ead6');
+      R(c, cx2, ty + 6, 3, 2, '#fff8ea');
+      P(c, cx2 + 1, ty + 4, '#ffd98a');
+    }
+    fineEnd(c);
+  }
+
+  function drawSofaLFine(c, x, y, prop) {
+    const W = (prop.w || 7) * 32, H = (prop.h || 4) * 32;
+    fineBegin(c, x, y);
+    R(c, 8, H - 6, W - 16, 6, 'rgba(0,0,0,.22)');
+    R(c, 4, 6, W - 56, 24, '#3f4248');
+    R(c, 4, 6, W - 56, 3, '#565b63');
+    R(c, W - 52, 6, 46, H - 14, '#3f4248');
+    R(c, W - 52, 6, 3, H - 14, '#565b63');
+    R(c, 0, 12, 14, H - 24, '#4a4e55');
+    R(c, 0, 12, 2, H - 24, '#5c6169');
+    R(c, 6, 30, W - 60, H - 38, '#4c5058');
+    R(c, W - 50, 30, 44, H - 38, '#484c54');
+    const seats = 3, sw = (W - 62) / seats;
+    for (let i = 0; i < seats; i++) {
+      const sx = 8 + i * sw;
+      R(c, sx, 32, sw - 4, H - 42, '#545962');
+      R(c, sx, 32, sw - 4, 2, '#666c76');
+      R(c, sx, H - 16, sw - 4, 2, '#3a3e45');
+      R(c, sx + sw - 4, 32, 2, H - 42, '#3a3e45');
+    }
+    R(c, 22, 10, 26, 18, '#d8cfb4');
+    R(c, 22, 10, 26, 2, '#e8e0c8');
+    R(c, 30, 12, 10, 14, 'rgba(140,120,80,.25)');
+    R(c, W - 46, 12, 24, 16, '#c9c2ae');
+    R(c, W - 46, 12, 24, 2, '#ded7c2');
+    R(c, W - 42, H - 34, 20, 14, '#8a8f88');
+    R(c, W - 42, H - 34, 20, 2, '#a2a79f');
+    R(c, 14, H - 10, 8, 6, '#2c2018');
+    R(c, W - 24, H - 10, 8, 6, '#2c2018');
+    fineEnd(c);
+  }
+
+  function drawRugFine(c, x, y, w, h) {
+    const W = w * 32, H = h * 32;
+    fineBegin(c, x, y);
+    R(c, 2, 2, W - 4, H - 4, 'rgba(40,24,12,.16)');
+    R(c, 0, 0, W, H, '#cfc4aa');
+    R(c, 0, 0, W, 2, '#ded4bc');
+    R(c, 0, H - 2, W, 2, '#b8ab8e');
+    R(c, 4, 4, W - 8, H - 8, '#c8bda2');
+    R(c, 8, 8, W - 16, H - 16, '#d6ccb4');
+    R(c, 8, 8, W - 16, 1, '#e4dbc6');
+    for (let yy = 12; yy < H - 12; yy += 6) {
+      R(c, 10, yy, W - 20, 1, 'rgba(168,155,124,.28)');
+      R(c, 10, yy + 2, W - 20, 1, 'rgba(255,250,238,.25)');
+    }
+    fineEnd(c);
+  }
+
+  function drawWindowFine(c, x, y, prop) {
+    const W = Math.max(32, ((prop && prop.w) || 3) * 32), H = Math.max(32, ((prop && prop.h) || 1) * 32);
+    fineBegin(c, x, y);
+    R(c, 0, 0, W, H, '#2a2018');
+    const gx = 3, gy = 3, gw = W - 6, gh = H - 8;
+    R(c, gx, gy, gw, gh, '#101a2e');
+    R(c, gx, gy, gw, Math.round(gh * 0.45), '#16233c');
+    R(c, gx, gy + Math.round(gh * 0.7), gw, Math.round(gh * 0.3), '#1d2c46');
+    P(c, gx + Math.round(gw * 0.78), gy + 5, '#f4ecd0');
+    P(c, gx + Math.round(gw * 0.78) + 1, gy + 5, '#f4ecd0');
+    const lights = ['#f4d48a', '#f8e8b0', '#9fd0e8', '#e8b45a', '#ffe8a0'];
+    for (let i = 0; i < Math.floor(gw / 9); i++) {
+      const bx = gx + 3 + i * 9;
+      const bh = 4 + Math.floor(hash(i, 2, 5) * (gh * 0.45));
+      R(c, bx, gy + gh - bh, 7, bh, '#1a2436');
+      R(c, bx, gy + gh - bh, 7, 1, '#26324a');
+      for (let j = 0; j < 3; j++) {
+        if (hash(i, j, 7) > 0.45) P(c, bx + 1 + (j % 2) * 3, gy + gh - bh + 2 + j * 2, lights[(i + j) % 5]);
+      }
+    }
+    R(c, 0, 0, W, 2, '#d8cfbc');
+    R(c, 0, H - 5, W, 5, '#b49a76');
+    R(c, 0, 0, 2, H, '#d8cfbc');
+    R(c, W - 2, 0, 2, H, '#d8cfbc');
+    R(c, Math.round(W / 2) - 1, 0, 2, H - 4, '#c8bfae');
+    P(c, gx + 4, gy + 6, 'rgba(255,255,255,.35)');
+    fineEnd(c);
+  }
+
+  function drawShowerFine(c, x, y, prop, time) {
+    const W = (prop.w || 4) * 32, H = (prop.h || 4) * 32;
+    const t = time || 0;
+    fineBegin(c, x, y);
+    R(c, 4, H - 4, W - 8, 4, 'rgba(0,0,0,.2)');
+    R(c, 2, 2, W - 4, H - 6, '#8fb0b8');
+    for (let i = 0; i < H; i += 8) R(c, 2, 2 + i, W - 4, 1, '#7ba0a8');
+    for (let i = 0; i < W; i += 8) R(c, 2 + i, 2, 1, H - 6, '#7ba0a8');
+    R(c, 4, H - 12, W - 8, 6, '#c8d6da');
+    R(c, 4, H - 12, W - 8, 1, '#e8f2f5');
+    c.globalAlpha = 0.32;
+    R(c, 2, 2, W - 4, H - 8, '#cfeaf2');
+    R(c, 6, 4, 4, H - 14, 'rgba(255,255,255,.6)');
+    c.globalAlpha = 1;
+    R(c, 2, 2, 3, H - 6, '#9aa4aa');
+    R(c, W - 5, 2, 3, H - 6, '#9aa4aa');
+    R(c, 2, 2, W - 4, 3, '#9aa4aa');
+    R(c, Math.round(W / 2) - 1, 2, 2, H - 6, '#8a949a');
+    R(c, Math.round(W * 0.6), 4, 3, 10, '#c8d0d6');
+    R(c, Math.round(W * 0.6) - 6, 11, 14, 4, '#e0e8ec');
+    R(c, Math.round(W * 0.6) - 5, 15, 12, 1, '#8a949a');
+    c.globalAlpha = 0.4 + 0.1 * Math.sin(t * 7);
+    for (let i = 0; i < 6; i++) {
+      const dy = (t * 46 + i * 6) % Math.max(6, H - 20);
+      R(c, Math.round(W * 0.6) - 4 + (i % 3) * 4, 17 + dy, 1, 4, '#bfe8ff');
+    }
+    c.globalAlpha = 1;
+    for (let i = 0; i < 3; i++) {
+      const u = ((t * 0.25 + i * 0.33) % 1);
+      c.globalAlpha = 0.16 * (1 - u);
+      ellipsePx(c, 8 + i * (W / 4), H - 14 - u * 14, 4, 3, '#ffffff');
+      c.globalAlpha = 1;
+    }
+    R(c, 5, Math.round(H * 0.5), 7, Math.round(H * 0.34), '#f4ead6');
+    R(c, 5, Math.round(H * 0.5), 7, 1, '#e8dcc4');
+    fineEnd(c);
+  }
+
+  function drawBathFine(c, x, y, prop, time) {
+    const W = (prop.w || 4) * 32, H = (prop.h || 2) * 32;
+    const t = time || 0;
+    fineBegin(c, x, y);
+    R(c, 6, H - 5, W - 12, 5, 'rgba(0,0,0,.18)');
+    ellipsePx(c, Math.round(W / 2), Math.round(H * 0.52), Math.round(W * 0.46), Math.round(H * 0.4), '#b8b2a6');
+    ellipsePx(c, Math.round(W / 2), Math.round(H * 0.5), Math.round(W * 0.45), Math.round(H * 0.38), '#f2efe6');
+    ellipsePx(c, Math.round(W / 2), Math.round(H * 0.5), Math.round(W * 0.38), Math.round(H * 0.31), '#d8e8ea');
+    ellipsePx(c, Math.round(W / 2), Math.round(H * 0.5), Math.round(W * 0.34), Math.round(H * 0.27), '#a8ccd6');
+    c.globalAlpha = 0.5;
+    ellipsePx(c, Math.round(W / 2) - 8, Math.round(H * 0.42), Math.round(W * 0.12), 4, '#dff2f6');
+    c.globalAlpha = 1;
+    for (let i = 0; i < 3; i++) {
+      const rx = Math.round(W / 2) - 16 + i * 14;
+      R(c, rx, Math.round(H * 0.44) + Math.sin(t * 1.6 + i) * 2, 10, 1, 'rgba(255,255,255,.45)');
+    }
+    R(c, W - 18, 6, 4, 12, '#c8d0d6');
+    R(c, W - 24, 6, 12, 3, '#d8e0e6');
+    R(c, 10, 8, 7, 5, '#f4ead6');
+    P(c, 13, 7, '#ffd98a');
+    fineEnd(c);
+  }
+
+  function drawClosetFine(c, x, y, prop) {
+    const W = (prop.w || 2) * 32, H = (prop.h || 3) * 32;
+    fineBegin(c, x, y);
+    R(c, 2, H - 3, W - 4, 4, 'rgba(0,0,0,.22)');
+    R(c, 1, 1, W - 2, H - 4, '#4a3020');
+    R(c, 3, 3, W - 6, H - 8, '#e6dcc8');
+    R(c, 3, 3, W - 6, 2, '#f4ecda');
+    R(c, 5, 12, W - 14, 2, '#8a6a46');
+    R(c, 5, 12, W - 14, 1, '#b08a5e');
+    const cols = ['#c8443b', '#3d6c99', '#5b8f6a', '#e8b45a', '#8a5a9a', '#d8d0b8'];
+    for (let i = 0; i < 6; i++) {
+      const hx = 6 + i * 4;
+      R(c, hx, 14, 3, 16 + (i % 3) * 2, cols[i]);
+      R(c, hx, 14, 3, 1, 'rgba(255,255,255,.3)');
+    }
+    R(c, 4, 34, W - 12, 2, '#8a6a46');
+    R(c, 6, 38, 12, 8, '#b8a88a');
+    R(c, 20, 38, 10, 6, '#9a8a70');
+    R(c, 6, 50, 16, 6, '#c9bda4');
+    // зеркало
+    R(c, 4, 60, W - 12, H - 66, '#8a6a46');
+    R(c, 6, 62, W - 16, H - 70, '#bfe4f0');
+    R(c, 7, 63, 3, H - 74, 'rgba(255,255,255,.6)');
+    R(c, 10, 66, 6, 1, 'rgba(255,255,255,.4)');
+    R(c, 1, 1, W - 2, 3, '#5e3f28');
+    fineEnd(c);
+  }
+
+  function drawBookshelfFine(c, x, y, prop) {
+    const W = (prop.w || 2) * 32, H = (prop.h || 3) * 32;
+    fineBegin(c, x, y);
+    R(c, 2, H - 4, W - 4, 5, 'rgba(0,0,0,.22)');
+    R(c, 1, 1, W - 2, H - 5, '#4a3020');
+    R(c, 3, 3, W - 6, H - 9, '#6a4a32');
+    const cols = ['#c8443b', '#3d6c99', '#5b8f6a', '#e8b45a', '#8a5a9a', '#d8d0b8', '#e05a8a', '#f4ead6'];
+    for (let s = 0; s < 5; s++) {
+      const sy = 5 + s * ((H - 14) / 5);
+      R(c, 4, sy + ((H - 14) / 5) - 2, W - 8, 2, '#3a2214');
+      for (let i = 0; i < 8; i++) {
+        const bh = ((H - 14) / 5) - 5 - (i % 3);
+        R(c, 5 + i * 3, sy + ((H - 14) / 5) - 3 - bh, 2, bh, cols[(i + s * 2) % 8]);
+      }
+    }
+    R(c, 4, 10, 6, 8, '#2a1a10');
+    ellipsePx(c, 7, 8, 5, 4, '#4a8a5a');
+    R(c, W - 10, 4, 2, H - 10, '#8a6a46');
+    R(c, W - 12, 10, 2, H - 16, '#8a6a46');
+    R(c, W - 14, 18, 2, H - 24, '#8a6a46');
+    R(c, 2, 1, W - 4, 3, '#5e3f28');
+    fineEnd(c);
+  }
+
+  function drawNightstandFine(c, x, y, prop) {
+    const W = (prop.w || 1) * 32, H = (prop.h || 2) * 32;
+    fineBegin(c, x, y);
+    R(c, 3, H - 4, W - 6, 4, 'rgba(0,0,0,.2)');
+    R(c, 3, 18, W - 6, H - 24, '#6a4a32');
+    R(c, 3, 18, W - 6, 2, '#8a6242');
+    R(c, 5, 22, W - 10, 10, '#7c5838');
+    R(c, 5, 22, W - 10, 1, '#9c7248');
+    R(c, W / 2 - 3, 26, 6, 2, '#d8c060');
+    R(c, 6, 34, W - 12, 8, '#5a3e2a');
+    R(c, W / 2 - 4, 37, 8, 2, '#d8c060');
+    R(c, W / 2 - 1, 6, 2, 12, '#c8a050');
+    ellipsePx(c, W / 2, 5, 7, 4, '#f4ead6');
+    ellipsePx(c, W / 2, 4, 5, 2, '#fff8e8');
+    c.globalAlpha = 0.18 + 0.04 * Math.sin((prop._t || 0) * 2);
+    ellipsePx(c, W / 2, 8, 12, 9, '#ffe8b0');
+    c.globalAlpha = 1;
+    fineEnd(c);
+  }
+
+  function drawPlantFine(c, x, y) {
+    const W = 32, H = 32;
+    fineBegin(c, x, y);
+    R(c, 8, H - 4, 16, 3, 'rgba(0,0,0,.18)');
+    R(c, 9, 20, 14, 10, '#a8623e');
+    R(c, 9, 20, 14, 2, '#c07c50');
+    R(c, 11, 22, 10, 6, '#8a4a2e');
+    R(c, 15, 12, 2, 9, '#3a6a3a');
+    const leaf = (lx, ly, rx, ry, col) => ellipsePx(c, lx, ly, rx, ry, col);
+    leaf(10, 14, 5, 3, '#4a8a52');
+    leaf(22, 13, 5, 3, '#3f7a49');
+    leaf(12, 9, 4, 3, '#5b9b62');
+    leaf(20, 8, 4, 3, '#4a8a52');
+    leaf(16, 6, 4, 4, '#5fae6a');
+    leaf(8, 18, 4, 2, '#3f7a49');
+    leaf(24, 18, 4, 2, '#4a8a52');
+    P(c, 16, 5, '#7ac884');
+    fineEnd(c);
+  }
+
+  function drawRecordFine(c, x, y, prop, time) {
+    const W = (prop.w || 2) * 32, H = (prop.h || 1) * 32;
+    const t = time || 0;
+    fineBegin(c, x, y);
+    R(c, 3, H - 4, W - 6, 4, 'rgba(0,0,0,.2)');
+    R(c, 1, 10, W - 2, H - 14, '#5a3f2a');
+    R(c, 1, 10, W - 2, 2, '#7a5536');
+    R(c, 1, H - 5, W - 2, 2, '#3a281c');
+    R(c, 4, 13, W - 22, H - 20, '#3a2a20');
+    ellipsePx(c, Math.round((W - 18) / 2) + 3, 19, 7, 5, '#15151a');
+    for (let i = 0; i < 3; i++) ringPx(c, Math.round((W - 18) / 2) + 3, 19, 3 + i, 0.5, 'rgba(120,120,130,.35)');
+    P(c, Math.round((W - 18) / 2) + 3, 19, '#c8443b');
+    R(c, W - 16, 14, 2, 10, '#c8c2b4');
+    R(c, W - 15, 13, 8, 2, '#d8d2c4');
+    R(c, W - 8, 20, 6, 8, '#2a2e33');
+    P(c, W - 5, 23, '#5ad8ff');
+    c.globalAlpha = 0.12 + 0.03 * Math.sin(t * 2);
+    ellipsePx(c, W / 2, 22, 18, 10, '#ffe8b0');
+    c.globalAlpha = 1;
+    fineEnd(c);
+  }
+
+  function drawVacuumFine(c, x, y, prop, time) {
+    const t = time || 0;
+    fineBegin(c, x, y);
+    ellipsePx(c, 16, 19, 12, 9, 'rgba(0,0,0,.22)');
+    ellipsePx(c, 16, 16, 12, 10, '#2a2e33');
+    ellipsePx(c, 16, 15, 11, 9, '#3a4046');
+    ellipsePx(c, 16, 15, 8, 6, '#4a5058');
+    ellipsePx(c, 16, 15, 4, 3, '#22262b');
+    P(c, 16, 14, '#5ad8ff');
+    P(c, 13, 18, '#5ad8ff');
+    c.globalAlpha = 0.25 + 0.1 * Math.sin(t * 3);
+    ellipsePx(c, 16, 15, 14, 11, '#7fd8e8');
+    c.globalAlpha = 1;
+    fineEnd(c);
+  }
+
+  function drawPendantFine(c, x, y, prop, time) {
+    const t = time || 0;
+    fineBegin(c, x, y);
+    R(c, 15, -28, 2, 26, '#1a1a1e');
+    R(c, 9, 2, 14, 5, '#1f1f24');
+    ellipsePx(c, 16, 4, 8, 3, '#2c2c32');
+    ellipsePx(c, 16, 7, 5, 2, '#ffd98a');
+    c.globalAlpha = 0.18 + 0.04 * Math.sin(t * 2.4);
+    ellipsePx(c, 16, 14, 18, 12, '#ffe8b0');
+    c.globalAlpha = 1;
     fineEnd(c);
   }
 
   function drawProp(c, prop, theme, time) {
     const x = prop.x * 16, y = prop.y * 16;
+    const spr = propSprites[prop.type];
+    if (spr && spr.complete && spr.naturalWidth) {
+      fineBegin(c, x, y - (propSpriteLift[prop.type] || 0) / 2);
+      c.imageSmoothingEnabled = false;
+      const dw = (prop.w || 1) * 32, dh = (prop.h || 1) * 32;
+      c.drawImage(spr, 0, 0, spr.naturalWidth, spr.naturalHeight, 0, 0, dw, dh);
+      fineEnd(c);
+      return;
+    }
     switch (prop.type) {
       case 'station': drawStation(c, x, y, prop.w, prop.h, theme); break;
       case 'cathedral': drawCathedral(c, x, y); break;
@@ -4488,11 +4857,17 @@
       case 'computer': drawComputer(c, x, y, time); break;
       case 'tv': drawTVFine(c, x, y, prop, time); break;
       case 'sofa': drawSofa(c, x, y, theme, prop); break;
+      case 'sectional': drawSofaLFine(c, x, y, prop); break;
       case 'coffeeTable': drawCoffeeTable(c, x, y, prop); break;
       case 'kitchen': drawKitchenFine(c, x, y, prop, time); break;
+      case 'island': drawIslandFine(c, x, y, prop); break;
       case 'diningTable': drawDiningFine(c, x, y, prop); break;
       case 'bed': drawBedFine(c, x, y, prop); break;
-      case 'showerSpot': drawShowerCabin(c, x, y, prop, time); break;
+      case 'showerSpot': drawShowerFine(c, x, y, prop, time); break;
+      case 'bath': drawBathFine(c, x, y, prop, time); break;
+      case 'record': drawRecordFine(c, x, y, prop, time); break;
+      case 'vacuum': drawVacuumFine(c, x, y, prop, time); break;
+      case 'pendant': drawPendantFine(c, x, y, prop, time); break;
       case 'mirror': drawMirror(c, x, y, time); break;
       case 'salonDesk': drawSalonDesk(c, x, y); break;
       case 'salonChair': drawSalonChair(c, x, y); break;
@@ -4502,8 +4877,8 @@
       case 'monument': drawMonument(c, x, y); break;
       case 'door': drawDoor(c, x, y, theme); break;
       case 'homeDoor': drawHomeDoor(c, x, y); break;
-      case 'plant': drawPlant(c, x, y); break;
-      case 'window': drawWindowProp(c, x, y, prop); break;
+      case 'plant': drawPlantFine(c, x, y); break;
+      case 'window': drawWindowFine(c, x, y, prop); break;
       case 'salonBuilding': drawFacade(c, x, y, 'salon', time); break;
       case 'cafeBuilding': drawFacade(c, x, y, 'cafe', time); break;
       case 'studioBuilding': drawFacade(c, x, y, 'studio', time); break;
@@ -4549,13 +4924,13 @@
       case 'speaker': drawSpeaker(c, x, y, time); break;
       case 'showerHead': drawShowerHead(c, x, y, time); break;
       case 'lockers': drawLockers(c, x, y); break;
-      case 'rug': drawRug(c, x, y, prop.w, prop.h); break;
+      case 'rug': drawRugFine(c, x, y, prop.w, prop.h); break;
       case 'chandelier': drawChandelier(c, x, y, time); break;
-      case 'nightstand': drawNightstand(c, x, y); break;
+      case 'nightstand': drawNightstandFine(c, x, y, prop); break;
       case 'armchair': drawArmchair(c, x, y); break;
       case 'floorLamp': drawFloorLamp(c, x, y, time); break;
-      case 'bookshelf': drawBookshelf(c, x, y); break;
-      case 'wardrobe': drawWardrobe(c, x, y, prop); break;
+      case 'bookshelf': drawBookshelfFine(c, x, y, prop); break;
+      case 'wardrobe': drawClosetFine(c, x, y, prop); break;
       case 'aquarium': drawAquarium(c, x, y, time); break;
       case 'paintingSunset': drawPainting(c, x, y, 'sunset'); break;
       case 'paintingPortrait': drawPainting(c, x, y, 'portrait'); break;
@@ -4720,6 +5095,7 @@
     drawEntity,
     drawPerson,
     setHeroSheet,
+    setPropSprite,
     setGroundTexture,
     get heroDebug() { return heroDebug; },
     drawPortrait,

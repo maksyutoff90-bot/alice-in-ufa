@@ -2064,10 +2064,10 @@
       else if (h < 22) pick = Math.random() < 0.6 ? 'tv' : 'eat';
       else pick = Math.random() < 0.6 ? 'tv' : 'eat';
       const actions = {
-        sleep: { x: 22.5, y: 19.6, bubble: '💤', min: 18, max: 30, face: 'up', action: 'sleep' },
-        cook: { x: 22.5, y: 3.6, bubble: '🍳', min: 6, max: 11, face: 'up', action: 'cook' },
-        eat: { x: 20.5, y: 10.7, bubble: '🍽', min: 5, max: 9, face: 'up', action: 'eat' },
-        tv: { x: 11.5, y: 6.4, bubble: '🎮', min: 8, max: 16, face: 'up', action: 'tv' },
+        sleep: { x: 24.2, y: 15.6, bubble: '💤', min: 18, max: 30, face: 'up', action: 'sleep' },
+        cook: { x: 4.6, y: 4.8, bubble: '🍳', min: 6, max: 11, face: 'up', action: 'cook' },
+        eat: { x: 3.2, y: 17.6, bubble: '🍽', min: 5, max: 9, face: 'up', action: 'eat' },
+        tv: { x: 12.2, y: 6.6, bubble: '🎮', min: 8, max: 16, face: 'up', action: 'tv' },
         wander: null
       };
       let a = actions[pick];
@@ -2505,10 +2505,12 @@
   }
   function drawPlayerStatus(t) {
     if (!state.started || !scene || mode !== 'play' || sleeping || dying || overlay || dialog.active) return;
+    /* при полном здоровье полоски не висят над героем — комната остаётся чистой */
+    if (state.health >= 45 && state.energy >= 30 && state.hunger >= 30) return;
     const hungry = state.hunger < 35;
     const w = 30, h = 4, gap = 2;
     const x = Math.round(player.x) - 15;
-    const base = Math.round(player.y) - (hungry ? 50 : 44);
+    const base = Math.round(player.y) - (hungry ? 82 : 76);
     const rows = hungry ? 3 : 2;
     const total = rows * h + (rows - 1) * gap;
     const low = state.health < 30 || state.energy < 25;
@@ -3757,6 +3759,33 @@
     };
     load('alice', 'assets/alice-hero.png?v=8');
     load('robert', 'assets/robert-hero.png?v=4');
+    const loadProp = (name, src) => {
+      try {
+        const img = new Image();
+        img.onload = () => {
+          if (ART.setPropSprite) ART.setPropSprite(name, img);
+        };
+        img.src = src;
+      } catch (e) { /* остаёмся на процедурной мебели */ }
+    };
+    loadProp('sectional', 'assets/props/sofa.png?v=1');
+    loadProp('bed', 'assets/props/bed.png?v=1');
+    loadProp('kitchen', 'assets/props/kitchen.png?v=1');
+    loadProp('island', 'assets/props/island.png?v=1');
+    loadProp('diningTable', 'assets/props/dining.png?v=1');
+    loadProp('tv', 'assets/props/tv.png?v=1');
+    loadProp('bookshelf', 'assets/props/bookshelf.png?v=1');
+    loadProp('wardrobe', 'assets/props/wardrobe.png?v=1');
+    loadProp('bath', 'assets/props/bath.png?v=1');
+    loadProp('showerSpot', 'assets/props/shower.png?v=1');
+    loadProp('plant', 'assets/props/plant.png?v=1');
+    loadProp('nightstand', 'assets/props/nightstand.png?v=1');
+    loadProp('record', 'assets/props/record.png?v=1');
+    loadProp('vacuum', 'assets/props/vacuum.png?v=1');
+    loadProp('rug', 'assets/props/rug.png?v=1');
+    loadProp('pendant', 'assets/props/pendant.png?v=1');
+    loadProp('computer', 'assets/props/computer.png?v=1');
+    loadProp('workbench', 'assets/props/workbench.png?v=1');
     const loadTex = (name, src) => {
       try {
         const img = new Image();
@@ -4301,6 +4330,55 @@
     } else if (kind === 'kitchen') {
       text = T('activity.kitchenText');      add(T('activity.cook'), () => { addTime(30); state.hunger = clamp(state.hunger + 30, 0, 100); state.energy = clamp(state.energy + 5, 0, 100); updateHUD(); save(); toast(T('toast.eat'), 'ok', '✚'); hideSheets(); });
       add(T('activity.eat'), () => { addTime(15); state.hunger = clamp(state.hunger + 35, 0, 100); updateHUD(); save(); toast(T('toast.eat'), 'ok', '✚'); hideSheets(); });
+    } else if (kind === 'dining') {
+      text = T('activity.diningText');
+      add(T('activity.eat'), () => { addTime(25); state.hunger = clamp(state.hunger + 40, 0, 100); state.energy = clamp(state.energy + 6, 0, 100); updateHUD(); save(); toast(T('toast.eat'), 'ok', '✚'); hideSheets(); });
+      add(T('activity.dinnerDate'), () => {
+        addTime(45);
+        state.hunger = clamp(state.hunger + 25, 0, 100);
+        state.energy = clamp(state.energy + 8, 0, 100);
+        state.romance = clamp((state.romance || 0) + 10, 0, 100);
+        reduceCorruption(5);
+        updateHUD(); save();
+        toast(T('activity.dinnerDateText'), 'ok', '❤');
+        hideSheets();
+      }, state.robertLeft, state.robertLeft ? T('phone.robertGone') : '');
+    } else if (kind === 'bath') {
+      text = T('activity.bathText');
+      add(T('activity.bathSoak'), () => { addTime(40); state.energy = clamp(state.energy + 18, 0, 100); state.health = clamp(state.health + 8, 0, 100); state.romance = clamp((state.romance || 0) + 2, 0, 100); updateHUD(); save(); toast(T('activity.bathSoakText'), 'ok', '🛁'); hideSheets(); }, state.energy > 96, T('hub.fullEnergy'));
+      add(T('activity.bathWash'), () => { addTime(25); state.energy = clamp(state.energy + 10, 0, 100); state.health = clamp(state.health + 5, 0, 100); updateHUD(); save(); toast(T('activity.bathWashText'), 'ok', '💧'); hideSheets(); });
+    } else if (kind === 'bookshelf') {
+      text = T('activity.bookshelfText');
+      add(T('activity.read'), () => { addTime(30); state.energy = clamp(state.energy + 8, 0, 100); updateHUD(); save(); toast(T('activity.readText'), 'ok', '📖'); hideSheets(); });
+      add(T('activity.magazine'), () => { addTime(15); state.energy = clamp(state.energy + 3, 0, 100); updateHUD(); save(); toast(T('activity.magazineText'), 'ok', '📰'); hideSheets(); });
+    } else if (kind === 'record') {
+      text = T('activity.recordText');
+      add(T('activity.listen'), () => { addTime(20); state.energy = clamp(state.energy + 8, 0, 100); state.romance = clamp((state.romance || 0) + 5, 0, 100); updateHUD(); save(); toast(T('activity.listenText'), 'ok', '🎵'); hideSheets(); });
+      add(T('activity.dance'), () => {
+        if (!useEnergy(5)) return;
+        addTime(20);
+        state.romance = clamp((state.romance || 0) + 8, 0, 100);
+        updateHUD(); save(); toast(T('activity.danceText'), 'ok', '💃'); hideSheets();
+      }, state.energy < 5, T('toast.needEnergy'));
+    } else if (kind === 'nightstand') {
+      text = T('activity.nightstandText');
+      add(T('activity.nightstandWater'), () => { addTime(10); state.health = clamp(state.health + 3, 0, 100); updateHUD(); save(); toast(T('activity.nightstandWaterText'), 'ok', '💧'); hideSheets(); });
+      add(T('activity.nightstandDiary'), () => { addTime(20); state.energy = clamp(state.energy + 5, 0, 100); state.romance = clamp((state.romance || 0) + 3, 0, 100); updateHUD(); save(); toast(T('activity.nightstandDiaryText'), 'ok', '📔'); hideSheets(); });
+    } else if (kind === 'plant') {
+      text = T('activity.plantText');
+      add(T('activity.waterPlant'), () => { addTime(10); state.romance = clamp((state.romance || 0) + 2, 0, 100); updateHUD(); save(); toast(T('activity.waterPlantText'), 'ok', '🌿'); hideSheets(); });
+    } else if (kind === 'vacuum') {
+      text = T('activity.vacuumText');
+      add(T('activity.clean'), () => { addTime(30); state.energy = clamp(state.energy + 4, 0, 100); updateHUD(); save(); toast(T('activity.cleanText'), 'ok', '🤖'); hideSheets(); });
+    } else if (kind === 'window') {
+      text = T('activity.windowText');
+      add(T('activity.lookCity'), () => { addTime(15); state.energy = clamp(state.energy + 5, 0, 100); state.romance = clamp((state.romance || 0) + 2, 0, 100); updateHUD(); save(); toast(T('activity.lookCityText'), 'ok', '🌃'); hideSheets(); });
+    } else if (kind === 'lamp') {
+      text = T('activity.lampText');
+      add(T('activity.lampToggle'), () => { addTime(5); toast(T('activity.lampToggleText'), 'ok', '💡'); hideSheets(); });
+    } else if (kind === 'painting') {
+      text = T('activity.paintingText');
+      add(T('activity.admire'), () => { addTime(10); state.energy = clamp(state.energy + 3, 0, 100); state.romance = clamp((state.romance || 0) + 2, 0, 100); updateHUD(); save(); toast(T('activity.admireText'), 'ok', '🖼'); hideSheets(); });
     } else if (kind === 'bed') {
       text = T('activity.bedText');
       add(T('activity.sleep'), () => {

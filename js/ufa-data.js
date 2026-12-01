@@ -538,7 +538,7 @@
     ],
     spawn: [14, 18],
     npc: {
-      name: 'Роберт', role: 'твой парень', x: 11, y: 12,
+      name: 'Роберт', role: 'твой парень', x: 12, y: 8,
       look: { skin: '#e3b48d', hair: '#3b2a20', coat: '#c8443b', hat: '#c8443b', hatType: 'none', scarf: '#a83232', pants: '#315f8f', noStar: true, hero: 'robert' },
       greeting: [
         'Доброе утро, Элис! Как тебе наша квартира в Уфе?',
@@ -553,26 +553,46 @@
       ]
     },
     props: [
-      { type: 'rug', x: 8, y: 4, w: 7, h: 6, passable: true, baseY: 0 },
-      { type: 'tv', x: 9, y: 1, w: 5, h: 3, action: 'tv', title: 'Большой телевизор с приставкой', titleEn: 'Big TV & console' },
-      { type: 'coffeeTable', x: 10, y: 5, w: 3, h: 1 },
-      { type: 'sofa', x: 8, y: 7, w: 6, h: 3, action: 'sofa', title: 'Диван', titleEn: 'Sofa' },
-      { type: 'kitchen', x: 19, y: 1, w: 8, h: 3, action: 'kitchen', title: 'Кухня', titleEn: 'Kitchen' },
-      { type: 'showerSpot', x: 1, y: 1, w: 4, h: 4, action: 'shower', title: 'Душевая', titleEn: 'Shower' },
-      { type: 'diningTable', x: 18, y: 6, w: 5, h: 4 },
-      { type: 'bed', x: 20, y: 15, w: 6, h: 5, action: 'bed', title: 'Романтичная кровать', titleEn: 'Romantic bed' },
-      { type: 'wardrobe', x: 1, y: 17, w: 2, h: 3 },
-      { type: 'nightstand', x: 19, y: 15, w: 1, h: 2 },
-      { type: 'nightstand', x: 26, y: 15, w: 1, h: 2 },
-      { type: 'computer', x: 1, y: 8, w: 2, h: 2, action: 'computer', title: 'Компьютер', titleEn: 'Computer' },
-      { type: 'workbench', x: 1, y: 11, w: 2, h: 2, action: 'workbench', title: 'Верстак', titleEn: 'Workbench' },
-      { type: 'mirror', x: 1, y: 14, w: 2, h: 2, action: 'mirror', title: 'Зеркало и косметика', titleEn: 'Mirror & cosmetics' },
-      { type: 'plant', x: 27, y: 21, w: 1, h: 1 },
-      { type: 'plant', x: 1, y: 21, w: 1, h: 1 },
-      { type: 'window', x: 5, y: 0, w: 3, h: 1 },
+      /* пол: два больших ковра */
+      { type: 'rug', x: 8, y: 8, w: 9, h: 7, passable: true, baseY: 0 },
+      { type: 'rug', x: 20, y: 9, w: 7, h: 7, passable: true, baseY: 0 },
+      /* кухня вдоль верхней стены + остров */
+      { type: 'kitchen', x: 1, y: 1, w: 8, h: 3, action: 'kitchen', title: 'Кухня', titleEn: 'Kitchen' },
+      { type: 'island', x: 3, y: 6, w: 5, h: 2, action: 'kitchen', title: 'Кухонный остров', titleEn: 'Kitchen island' },
+      { type: 'pendant', x: 4, y: 4, w: 1, h: 1, passable: true, action: 'lamp', title: 'Подвесной светильник', titleEn: 'Pendant lamp' },
+      { type: 'pendant', x: 6, y: 4, w: 1, h: 1, passable: true, action: 'lamp', title: 'Подвесной светильник', titleEn: 'Pendant lamp' },
+      { type: 'pendant', x: 8, y: 4, w: 1, h: 1, passable: true, action: 'lamp', title: 'Подвесной светильник', titleEn: 'Pendant lamp' },
+      /* гостиная: стена с ТВ, книжный шкаф, гардеробная */
+      { type: 'tv', x: 10, y: 1, w: 6, h: 3, action: 'tv', title: 'Телевизор с приставкой', titleEn: 'TV & console' },
+      { type: 'bookshelf', x: 17, y: 1, w: 2, h: 3, action: 'bookshelf', title: 'Книжный шкаф', titleEn: 'Bookshelf' },
+      { type: 'wardrobe', x: 19, y: 1, w: 2, h: 3, action: 'mirror', title: 'Гардеробная', titleEn: 'Walk-in closet' },
+      { type: 'window', x: 22, y: 0, w: 6, h: 1, action: 'window', title: 'Окно с видом на город', titleEn: 'City window' },
+      { type: 'paintingPortrait', x: 9, y: 0, w: 1, h: 1, action: 'painting', title: 'Портрет в раме', titleEn: 'Framed portrait' },
+      { type: 'paintingAbstract', x: 16, y: 0, w: 1, h: 1, action: 'painting', title: 'Абстрактная картина', titleEn: 'Abstract painting' },
+      { type: 'paintingSunset', x: 21, y: 0, w: 1, h: 1, action: 'painting', title: 'Картина «Уфа на закате»', titleEn: 'Painting "Ufa at sunset"' },
+      /* обеденная зона */
+      { type: 'diningTable', x: 2, y: 13, w: 5, h: 4, action: 'dining', title: 'Обеденный стол', titleEn: 'Dining table' },
+      /* большой угловой диван и робот-пылесос */
+      { type: 'sectional', x: 9, y: 10, w: 7, h: 4, action: 'sofa', title: 'Диван', titleEn: 'Sectional sofa' },
+      { type: 'vacuum', x: 16, y: 15, w: 1, h: 1, passable: true, action: 'vacuum', title: 'Робот-пылесос', titleEn: 'Robot vacuum' },
+      /* спальня */
+      { type: 'bed', x: 22, y: 10, w: 5, h: 5, action: 'bed', title: 'Кровать', titleEn: 'Bed' },
+      { type: 'nightstand', x: 21, y: 9, w: 1, h: 2, action: 'nightstand', title: 'Тумбочка с лампой', titleEn: 'Nightstand with lamp' },
+      { type: 'nightstand', x: 27, y: 9, w: 1, h: 2, action: 'nightstand', title: 'Тумбочка с лампой', titleEn: 'Nightstand with lamp' },
+      { type: 'plant', x: 20, y: 9, w: 1, h: 1, action: 'plant', title: 'Монстера', titleEn: 'Monstera' },
+      { type: 'plant', x: 27, y: 15, w: 1, h: 1, action: 'plant', title: 'Фикус', titleEn: 'Ficus' },
+      /* ванная: стеклянная душевая и ванна */
+      { type: 'showerSpot', x: 24, y: 17, w: 4, h: 4, action: 'shower', title: 'Душевая', titleEn: 'Shower' },
+      { type: 'bath', x: 20, y: 20, w: 4, h: 2, action: 'bath', title: 'Ванна', titleEn: 'Bathtub' },
+      { type: 'plant', x: 19, y: 20, w: 1, h: 1, action: 'plant', title: 'Папоротник', titleEn: 'Fern' },
+      { type: 'record', x: 16, y: 20, w: 2, h: 1, action: 'record', title: 'Проигрыватель', titleEn: 'Record player' },
+      /* рабочий уголок */
+      { type: 'computer', x: 1, y: 18, w: 2, h: 2, action: 'computer', title: 'Компьютер', titleEn: 'Computer' },
+      { type: 'workbench', x: 1, y: 20, w: 2, h: 2, action: 'workbench', title: 'Верстак', titleEn: 'Workbench' },
+      { type: 'plant', x: 1, y: 9, w: 1, h: 1, action: 'plant', title: 'Фикус', titleEn: 'Ficus' },
       { type: 'door', x: 13, y: 20, w: 2, h: 2, action: 'door', to: 'street', spawn: [23, 28], title: 'Выйти на улицу', titleEn: 'Go outside' }
     ],
-    cat: [10, 17]
+    cat: [16, 16]
   };
 
   /* -------------------------------- УФА -------------------------------- */
