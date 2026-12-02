@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Alice in Ufa — Phaser 3 prototype</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #0d1119; overflow: hidden;
+    font-family: "Golos Text", "Segoe UI", system-ui, sans-serif; color: #f4ead6; }
+  #game { position: absolute; inset: 0; }
+  #ui { position: absolute; inset: 0; pointer-events: none; }
+  .panel { position: absolute; pointer-events: none; background: rgba(10,16,24,.72);
+    border: 1px solid rgba(232,180,90,.35); border-radius: 10px; padding: 8px 12px;
+    font-size: 13px; line-height: 1.35; backdrop-filter: blur(4px); }
+  #title { left: 12px; top: 12px; }
+  #title b { color: #ffd98a; font-size: 15px; letter-spacing: .04em; }
+  #hint { left: 50%; bottom: 10px; transform: translateX(-50%); color: #cfc7b4;
+    font-size: 12px; background: rgba(8,12,18,.6); }
+  #toast { left: 50%; top: 16%; transform: translateX(-50%); min-width: 220px; text-align: center;
+    opacity: 0; transition: opacity .18s ease; border-color: rgba(255,217,138,.55); }
+  #toast.show { opacity: 1; }
+  #toast .label { color: #ffd98a; font-weight: 700; }
+  #fps { right: 12px; top: 12px; font-size: 11px; color: #8fa0b4; }
+  /* мобильное управление */
+  #stick, #act { position: absolute; pointer-events: auto; touch-action: none; user-select: none; }
+  #stick { left: 18px; bottom: 18px; width: 118px; height: 118px; border-radius: 50%;
+    border: 2px solid rgba(244,234,214,.22); background: rgba(10,16,24,.35); }
+  #stick .knob { position: absolute; left: 39px; top: 39px; width: 40px; height: 40px;
+    border-radius: 50%; background: rgba(244,234,214,.35); border: 2px solid rgba(244,234,214,.5); }
+  #act { right: 18px; bottom: 26px; width: 82px; height: 82px; border-radius: 50%;
+    border: 2px solid rgba(232,180,90,.6); background: rgba(232,180,90,.18);
+    color: #ffd98a; font-weight: 800; font-size: 22px; display: flex; align-items: center;
+    justify-content: center; }
+  @media (hover: hover) and (pointer: fine) { #stick, #act { display: none; } }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="ui">
+  <div id="title" class="panel"><b>ALICE IN UFA</b><br>Phaser 3 · изометрический прототип</div>
+  <div id="fps" class="panel">—</div>
+  <div id="hint" class="panel">WASD / стрелки — ходить · E — взаимодействовать · клик по мебели</div>
+  <div id="toast" class="panel"></div>
+  <div id="stick"><div class="knob"></div></div>
+  <div id="act">A</div>
+</div>
+<script src="phaser.min.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
