@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alice Life — редактор сцен</title>
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<link rel="stylesheet" href="css/editor.css">
+</head>
+<body>
+<header class="ed-topbar">
+  <div class="ed-brand">
+    <span class="ed-logo">ALICE</span>
+    <span class="ed-brandtext">LEVEL<br>STUDIO</span>
+  </div>
+
+  <label class="ed-loc">
+    <span>Локация</span>
+    <select id="locSelect" aria-label="Локация"></select>
+  </label>
+
+  <div class="ed-toolbar">
+    <button type="button" id="btnUndo" class="ed-icon" title="Отменить (Ctrl+Z)">↶</button>
+    <button type="button" id="btnRedo" class="ed-icon" title="Повторить (Ctrl+Shift+Z)">↷</button>
+    <span class="ed-sep"></span>
+    <button type="button" id="btnGrid" class="ed-icon is-on" title="Сетка (G)">#</button>
+    <button type="button" id="btnZoomOut" class="ed-icon" title="Уменьшить (−)">−</button>
+    <span id="zoomLabel" class="ed-zoom">100%</span>
+    <button type="button" id="btnZoomIn" class="ed-icon" title="Увеличить (+)">+</button>
+    <button type="button" id="btnFit" class="ed-icon" title="Вписать в экран">⤢</button>
+    <span class="ed-sep"></span>
+    <button type="button" id="btnExport" class="ed-ghost" title="Скачать JSON">JSON ↓</button>
+    <button type="button" id="btnImport" class="ed-ghost" title="Загрузить JSON">JSON ↑</button>
+    <button type="button" id="btnReset" class="ed-ghost danger" title="Вернуть локацию к оригиналу">Сбросить</button>
+    <button type="button" id="btnSave" class="ed-primary" title="Записать js/ufa-scenes.js">Сохранить в игру</button>
+    <a class="ed-play" href="index.html" target="_blank" rel="noopener" title="Открыть игру в новой вкладке">Играть ↗</a>
+  </div>
+</header>
+
+<main class="ed-layout">
+  <aside class="ed-palette">
+    <div class="ed-searchwrap">
+      <span class="ed-searchicon">⌕</span>
+      <input id="search" type="search" autocomplete="off" placeholder="Диван, дом, персонаж…">
+      <button type="button" id="searchClear" class="ed-clear" hidden>×</button>
+    </div>
+    <nav class="ed-tabs" id="tabs" aria-label="Разделы"></nav>
+    <div class="ed-palette-scroll" id="palette"></div>
+    <p class="ed-note">
+      Выбери предмет и щёлкни по карте. Перетаскивай, тяни за угол,
+      <kbd>R</kbd> — поворот, <kbd>Del</kbd> — удалить.
+    </p>
+  </aside>
+
+  <section class="ed-stage" id="stage">
+    <div class="ed-canvas-wrap" id="canvasWrap">
+      <canvas id="scene" width="512" height="400"></canvas>
+    </div>
+    <div class="ed-statusbar">
+      <span id="statusLeft">Загрузка…</span>
+      <span id="statusRight"></span>
+    </div>
+    <div class="ed-toast" id="toast" hidden></div>
+  </section>
+
+  <aside class="ed-inspector" id="inspector" aria-label="Инспектор"></aside>
+</main>
+
+<input id="fileInput" type="file" accept="application/json,.json" hidden>
+
+<script src="js/art.js"></script>
+<script src="js/ufa-data.js"></script>
+<script src="js/ufa-scenes.js"></script>
+<script src="js/editor.js"></script>
+</body>
+</html>

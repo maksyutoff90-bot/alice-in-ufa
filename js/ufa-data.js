@@ -20,16 +20,16 @@
 
   // Мебель и декор для квартиры: доставка на следующий день
   const FURNITURE = [
-    { id: 'rug', name: 'Персидский ковёр', nameEn: 'Persian rug', price: 1200, desc: 'Тёплый узорчатый ковёр в центре комнаты.', descEn: 'A warm patterned rug for the living room.', prop: { type: 'rug', x: 9, y: 11, w: 6, h: 4, passable: true, baseY: 0 } },
-    { id: 'chandelier', name: 'Хрустальная люстра', nameEn: 'Crystal chandelier', price: 3200, desc: 'Свет, который делает квартиру дворцом.', descEn: 'Light that turns the flat into a palace.', prop: { type: 'chandelier', x: 14, y: 2, w: 2, h: 2, passable: true } },
-    { id: 'nightstand', name: 'Тумбочка с лампой', nameEn: 'Nightstand with lamp', price: 900, desc: 'Дерево, латунь и мягкий свет.', descEn: 'Wood, brass and soft light.', prop: { type: 'nightstand', x: 18, y: 15, w: 1, h: 2 } },
-    { id: 'armchair', name: 'Бархатное кресло', nameEn: 'Velvet armchair', price: 1500, desc: 'Стильное кресло с высокой спинкой.', descEn: 'A stylish high-backed armchair.', prop: { type: 'armchair', x: 6, y: 15, w: 2, h: 2 } },
-    { id: 'floorLamp', name: 'Латунный торшер', nameEn: 'Brass floor lamp', price: 700, desc: 'Тёплый свет для вечерних разговоров.', descEn: 'Warm light for late conversations.', prop: { type: 'floorLamp', x: 8, y: 2, w: 1, h: 2 } },
-    { id: 'bookshelf', name: 'Книжный шкаф', nameEn: 'Bookshelf', price: 1800, desc: 'Книги, растения и пара безделушек.', descEn: 'Books, plants and a few trinkets.', prop: { type: 'bookshelf', x: 16, y: 18, w: 2, h: 2 } },
-    { id: 'aquarium', name: 'Аквариум', nameEn: 'Aquarium', price: 2600, desc: 'Живые рыбки и мягкий свет воды.', descEn: 'Live fish and soft water light.', prop: { type: 'aquarium', x: 16, y: 10, w: 3, h: 2 } },
-    { id: 'paintingSunset', name: 'Картина «Уфа на закате»', nameEn: 'Painting “Ufa at Sunset”', price: 1400, desc: 'Город, который остался в сердце.', descEn: 'The city that stayed in your heart.', prop: { type: 'paintingSunset', x: 16, y: 0, w: 2, h: 1 } },
-    { id: 'paintingPortrait', name: 'Портрет в золочёной раме', nameEn: 'Portrait in a gilded frame', price: 1800, desc: 'Смотрит на тебя, как родной.', descEn: 'Looks at you like family.', prop: { type: 'paintingPortrait', x: 11, y: 0, w: 2, h: 1 } },
-    { id: 'paintingAbstract', name: 'Абстракция «Неон»', nameEn: 'Abstract “Neon”', price: 1600, desc: 'Яркое пятно для смелых интерьеров.', descEn: 'A bright statement for bold interiors.', prop: { type: 'paintingAbstract', x: 24, y: 0, w: 2, h: 1 } }
+    { id: 'rug', name: 'Персидский ковёр', nameEn: 'Persian rug', price: 1200, desc: 'Тёплый узорчатый ковёр в центре комнаты.', descEn: 'A warm patterned rug for the living room.', prop: { type: 'rug', x: 9, y: 9, w: 8, h: 5, passable: true, baseY: 0 } },
+    { id: 'chandelier', name: 'Хрустальная люстра', nameEn: 'Crystal chandelier', price: 3200, desc: 'Свет, который делает квартиру дворцом.', descEn: 'Light that turns the flat into a palace.', prop: { type: 'chandelier', x: 15, y: 7, w: 2, h: 2, passable: true } },
+    { id: 'nightstand', name: 'Тумбочка с лампой', nameEn: 'Nightstand with lamp', price: 900, desc: 'Дерево, латунь и мягкий свет.', descEn: 'Wood, brass and soft light.', prop: { type: 'nightstand', x: 22, y: 6, w: 2, h: 2 } },
+    { id: 'armchair', name: 'Бархатное кресло', nameEn: 'Velvet armchair', price: 1500, desc: 'Стильное кресло с высокой спинкой.', descEn: 'A stylish high-backed armchair.', prop: { type: 'armchair', x: 18, y: 11, w: 2, h: 2 } },
+    { id: 'floorLamp', name: 'Латунный торшер', nameEn: 'Brass floor lamp', price: 700, desc: 'Тёплый свет для вечерних разговоров.', descEn: 'Warm light for late conversations.', prop: { type: 'floorLamp', x: 19, y: 9, w: 1, h: 2 } },
+    { id: 'bookshelf', name: 'Книжный шкаф', nameEn: 'Bookshelf', price: 1800, desc: 'Книги, растения и пара безделушек.', descEn: 'Books, plants and a few trinkets.', prop: { type: 'bookshelf', x: 16, y: 18, w: 2, h: 4 } },
+    { id: 'aquarium', name: 'Аквариум', nameEn: 'Aquarium', price: 2600, desc: 'Живые рыбки и мягкий свет воды.', descEn: 'Live fish and soft water light.', prop: { type: 'aquarium', x: 3, y: 11, w: 3, h: 2 } },
+    { id: 'paintingSunset', name: 'Картина «Уфа на закате»', nameEn: 'Painting “Ufa at Sunset”', price: 1400, desc: 'Город, который остался в сердце.', descEn: 'The city that stayed in your heart.', prop: { type: 'paintingSunset', x: 22, y: 0, w: 2, h: 1 } },
+    { id: 'paintingPortrait', name: 'Портрет в золочёной раме', nameEn: 'Portrait in a gilded frame', price: 1800, desc: 'Смотрит на тебя, как родной.', descEn: 'Looks at you like family.', prop: { type: 'paintingPortrait', x: 13, y: 0, w: 2, h: 1 } },
+    { id: 'paintingAbstract', name: 'Абстракция «Неон»', nameEn: 'Abstract “Neon”', price: 1600, desc: 'Яркое пятно для смелых интерьеров.', descEn: 'A bright statement for bold interiors.', prop: { type: 'paintingAbstract', x: 29, y: 0, w: 2, h: 1 } }
   ];
 
   // Типы машин: характеристики, цвета и редкость в потоке
@@ -348,7 +348,7 @@
     bld(16, 23, 14, 5, 23, {
       kind: 'apartment', sign: 'ДОМ', signEn: 'HOME', sub: 'УЛ. ЛЕНИНА 12', subEn: '12 LENINA ST',
       address: '12', title: 'Квартира', titleEn: 'Apartment',
-      action: 'enter', to: 'apartment', spawn: [11, 10]
+      action: 'enter', to: 'apartment', spawn: [15, 22]
     }),
     bld(16, 15, 14, 5, 23, {
       kind: 'apartment', sign: 'ЖИЛОЙ ДОМ', signEn: 'APARTMENTS', sub: 'УЛ. ЛЕНИНА 10', subEn: '10 LENINA ST',
@@ -512,84 +512,88 @@
     outdoor: false,
     theme: INTERIOR_APARTMENT,
     map: [
-      'wwwwwwwwwwwwwwwwwwwwwwwwwwwww',
-      'w...........................w',
-      'w...........................w',
-      'w...........................w',
-      'w...........................w',
-      'w...........................w',
-      'w...........................w',
-      'w...................wwwwwwwww',
-      'w...................w.......w',
-      'w...................w.......w',
-      'w...................w.......w',
-      'w...................w.......w',
-      'w...................w.......w',
-      'w...................w.......w',
-      'w...........................w',
-      'w...........................w',
-      'w...................w.......w',
-      'w...................w.......w',
-      'w...................w.......w',
-      'w...................w.......w',
-      'w...................w.......w',
-      'w...................w.......w',
-      'wwwwwwwwwwwwwwwwwwwwwwwwwwwww',
+      'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'w................................w',
+      'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww',
     ],
-    spawn: [14, 18],
+    spawn: [15, 22],
     npc: {
-      name: 'Роберт', role: 'твой парень', x: 12, y: 8,
+      name: 'Роберт', role: 'твой парень', x: 13, y: 8,
       look: { skin: '#e3b48d', hair: '#3b2a20', coat: '#c8443b', hat: '#c8443b', hatType: 'none', scarf: '#a83232', pants: '#315f8f', noStar: true, hero: 'robert' },
       greeting: [
         'Доброе утро, Элис! Как тебе наша квартира в Уфе?',
         'Мы переехали совсем недавно. Твоя цель — заработать $50 000 на квартиру в Таиланде и собственную студию макияжа.',
-        'Компьютер в углу — ищи работу. Или выйди в город: салон, кафе, рынок — всё в паре кварталов.',
+        'Ноутбук на тумбе — ищи работу. Или выйди в город: салон, кафе, рынок — всё в паре кварталов.',
         'Если устанешь — отдохни, поспи или поиграем в приставку. Я рядом.'
       ],
       questions: [],
       after: [
-        'Как продвигается? Компьютер в углу, салон в центре, кафе через дорогу.',
+        'Как продвигается? Ноутбук на тумбе, салон в центре, кафе через дорогу.',
         'Не забывай отдыхать, Элис. И помни: я горжусь тобой.'
       ]
     },
     props: [
-      /* пол: ковёр в гостиной и плитка в ванной комнате */
-      { type: 'rug', x: 8, y: 8, w: 9, h: 7, passable: true, baseY: 0 },
-      { type: 'bathFloor', x: 21, y: 8, w: 7, h: 13, passable: true, baseY: 0 },
-      { type: 'bathMat', x: 22, y: 17, w: 3, h: 2, passable: true, baseY: 0 },
-      /* кухня вдоль верхней стены + остров, как на референсе */
-      { type: 'kitchen', x: 1, y: 1, w: 8, h: 3, action: 'kitchen', title: 'Кухня', titleEn: 'Kitchen' },
-      { type: 'island', x: 3, y: 6, w: 5, h: 2, action: 'kitchen', title: 'Кухонный остров', titleEn: 'Kitchen island' },
-      { type: 'pendant', x: 4, y: 4, w: 1, h: 1, passable: true, action: 'lamp', title: 'Подвесной светильник', titleEn: 'Pendant lamp' },
-      { type: 'pendant', x: 6, y: 4, w: 1, h: 1, passable: true, action: 'lamp', title: 'Подвесной светильник', titleEn: 'Pendant lamp' },
-      { type: 'pendant', x: 8, y: 4, w: 1, h: 1, passable: true, action: 'lamp', title: 'Подвесной светильник', titleEn: 'Pendant lamp' },
-      /* стена с ТВ, книжный шкаф, гардеробная, окно и картины */
-      { type: 'tv', x: 10, y: 1, w: 6, h: 3, action: 'tv', title: 'Телевизор с приставкой', titleEn: 'TV & console' },
-      { type: 'bookshelf', x: 17, y: 1, w: 2, h: 3, action: 'bookshelf', title: 'Книжный шкаф', titleEn: 'Bookshelf' },
-      { type: 'wardrobe', x: 19, y: 1, w: 2, h: 3, action: 'mirror', title: 'Гардеробная', titleEn: 'Walk-in closet' },
-      { type: 'window', x: 22, y: 0, w: 6, h: 1, action: 'window', title: 'Окно с видом на город', titleEn: 'City window' },
-      { type: 'paintingPortrait', x: 9, y: 0, w: 1, h: 1, action: 'painting', title: 'Портрет в раме', titleEn: 'Framed portrait' },
-      { type: 'paintingAbstract', x: 16, y: 0, w: 1, h: 1, action: 'painting', title: 'Абстрактная картина', titleEn: 'Abstract painting' },
-      { type: 'paintingSunset', x: 21, y: 0, w: 1, h: 1, action: 'painting', title: 'Картина «Уфа на закате»', titleEn: 'Painting "Ufa at sunset"' },
-      /* большая кровать вместо дивана: изголовьем к югу, лицом к телевизору */
-      { type: 'bed', x: 10, y: 9, w: 5, h: 5, rot: 2, action: 'bed', title: 'Кровать', titleEn: 'Bed' },
-      { type: 'nightstand', x: 9, y: 13, w: 1, h: 2, action: 'nightstand', title: 'Тумбочка с лампой', titleEn: 'Nightstand with lamp' },
-      { type: 'nightstand', x: 15, y: 13, w: 1, h: 2, action: 'nightstand', title: 'Тумбочка с лампой', titleEn: 'Nightstand with lamp' },
+      /* пол: плитка в ванной, ковёр в гостиной */
+      { type: 'bathFloor', x: 21, y: 18, w: 10, h: 6, passable: true, baseY: 0 },
+      { type: 'bathMat', x: 25, y: 22, w: 2, h: 1, passable: true, baseY: 0 },
+      { type: 'rug', x: 8, y: 11, w: 9, h: 7, passable: true, baseY: 0 },
+      /* кухня */
+      { type: 'kitchen', x: 1, y: 1, w: 12, h: 8, action: 'kitchen', title: 'Кухня', titleEn: 'Kitchen' },
       /* обеденная зона */
-      { type: 'diningTable', x: 2, y: 13, w: 5, h: 4, action: 'dining', title: 'Обеденный стол', titleEn: 'Dining table' },
-      /* ванная комната справа: душевая, туалет, раковина, ванна */
-      { type: 'showerSpot', x: 23, y: 8, w: 4, h: 4, action: 'shower', title: 'Душевая', titleEn: 'Shower' },
-      { type: 'toilet', x: 21, y: 12, w: 1, h: 2, action: 'toilet', title: 'Туалет', titleEn: 'Toilet' },
-      { type: 'sink', x: 21, y: 15, w: 2, h: 2, action: 'sink', title: 'Раковина', titleEn: 'Washbasin' },
-      { type: 'bath', x: 22, y: 19, w: 4, h: 2, action: 'bath', title: 'Ванна', titleEn: 'Bathtub' },
-      { type: 'plant', x: 26, y: 17, w: 1, h: 1, action: 'plant', title: 'Папоротник', titleEn: 'Fern' },
-      /* музыкальный уголок и техника */
-      { type: 'record', x: 17, y: 5, w: 2, h: 1, action: 'record', title: 'Проигрыватель', titleEn: 'Record player' },
-      { type: 'vacuum', x: 17, y: 16, w: 1, h: 1, passable: true, action: 'vacuum', title: 'Робот-пылесос', titleEn: 'Robot vacuum' },
-      { type: 'computer', x: 1, y: 18, w: 2, h: 2, action: 'computer', title: 'Компьютер', titleEn: 'Computer' },
-      { type: 'workbench', x: 1, y: 20, w: 2, h: 2, action: 'workbench', title: 'Верстак', titleEn: 'Workbench' },
-      { type: 'plant', x: 1, y: 12, w: 1, h: 1, action: 'plant', title: 'Фикус', titleEn: 'Ficus' },
-      { type: 'door', x: 13, y: 20, w: 2, h: 2, action: 'door', to: 'street', spawn: [23, 28], title: 'Выйти на улицу', titleEn: 'Go outside' }
+      { type: 'diningTable', x: 1, y: 12, w: 8, h: 5, action: 'dining', title: 'Обеденный стол', titleEn: 'Dining table' },
+      /* гостиная */
+      { type: 'couch', x: 9, y: 12, w: 6, h: 3, action: 'sofa', title: 'Диван', titleEn: 'Sofa' },
+      { type: 'coffeeTable', x: 10, y: 15, w: 3, h: 2, action: 'dining', title: 'Журнальный столик', titleEn: 'Coffee table' },
+      { type: 'tv', x: 17, y: 1, w: 7, h: 6, action: 'tv', title: 'Телевизор с приставкой', titleEn: 'TV & console' },
+      /* спальня */
+      { type: 'bed', x: 25, y: 8, w: 6, h: 6, action: 'bed', title: 'Кровать', titleEn: 'Bed' },
+      { type: 'nightstand', x: 23, y: 10, w: 2, h: 2, action: 'nightstand', title: 'Тумбочка с лампой', titleEn: 'Nightstand with lamp' },
+      { type: 'cabinet', x: 18, y: 14, w: 2, h: 2, title: 'Тумба', titleEn: 'Cabinet' },
+      { type: 'laptop', x: 18, y: 14, w: 1, h: 1, baseY: 270, action: 'computer', title: 'Ноутбук', titleEn: 'Laptop' },
+      { type: 'closet', x: 17, y: 8, w: 2, h: 4, action: 'mirror', title: 'Шкаф', titleEn: 'Wardrobe' },
+      /* ванная комната */
+      { type: 'showerSpot', x: 27, y: 18, w: 4, h: 6, action: 'shower', title: 'Душевая', titleEn: 'Shower' },
+      { type: 'bath', x: 21, y: 21, w: 4, h: 3, action: 'bath', title: 'Ванна', titleEn: 'Bathtub' },
+      { type: 'toilet', x: 25, y: 20, w: 2, h: 2, action: 'toilet', title: 'Туалет', titleEn: 'Toilet' },
+      { type: 'sink', x: 22, y: 19, w: 2, h: 2, action: 'sink', title: 'Раковина', titleEn: 'Washbasin' },
+      /* дверь на улицу */
+      { type: 'door', x: 15, y: 23, w: 2, h: 2, action: 'door', to: 'street', spawn: [23, 28], title: 'Выйти на улицу', titleEn: 'Go outside' },
+      /* окна и картины на верхней стене */
+      { type: 'windowA', x: 24, y: 0, w: 3, h: 3, passable: true, baseY: 0, action: 'window', title: 'Окно с видом на город', titleEn: 'City window' },
+      { type: 'windowB', x: 27, y: 0, w: 3, h: 3, passable: true, baseY: 0, action: 'window', title: 'Окно с видом на город', titleEn: 'City window' },
+      { type: 'windowC', x: 17, y: 0, w: 4, h: 4, passable: true, baseY: 0, action: 'window', title: 'Окно с видом на город', titleEn: 'City window' },
+      { type: 'paintingA', x: 13, y: 0, w: 1, h: 2, passable: true, baseY: 0, action: 'painting', title: 'Картина', titleEn: 'Painting' },
+      { type: 'paintingB', x: 16, y: 0, w: 1, h: 2, passable: true, baseY: 0, action: 'painting', title: 'Картина', titleEn: 'Painting' },
+      { type: 'paintingC', x: 23, y: 0, w: 1, h: 2, passable: true, baseY: 0, action: 'painting', title: 'Картина', titleEn: 'Painting' },
+      { type: 'paintingD', x: 31, y: 0, w: 1, h: 2, passable: true, baseY: 0, action: 'painting', title: 'Картина', titleEn: 'Painting' },
+      /* растения */
+      { type: 'plantSmall', x: 27, y: 5, w: 1, h: 2, action: 'plant', title: 'Фикус', titleEn: 'Ficus' },
+      { type: 'plantSmall', x: 16, y: 18, w: 1, h: 2, action: 'plant', title: 'Монстера', titleEn: 'Monstera' },
+      { type: 'plantMedium', x: 31, y: 14, w: 1, h: 2, action: 'plant', title: 'Папоротник', titleEn: 'Fern' },
+      { type: 'ficus', x: 12, y: 17, w: 2, h: 3, action: 'plant', title: 'Фикус', titleEn: 'Ficus' }
     ],
     cat: [16, 16]
   };

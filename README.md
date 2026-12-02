@@ -139,9 +139,13 @@ https://maksyutoff90-bot.github.io/alice-in-ufa/?server=https://твой-сер�
 ```
 russia-rpg/
 ├── index.html
+├── editor.html        # визуальный редактор сцен
 ├── css/style.css
+├── css/editor.css     # стили редактора
 ├── js/
 │   ├── ufa-data.js    # большой город, здания, POI, курьерские точки
+│   ├── ufa-scenes.js  # правки локаций из редактора
+│   ├── editor.js      # логика визуального редактора
 │   ├── ufa-i18n.js    # RU/EN runtime, строки в strings-ru.js / strings-en.js
 │   ├── art.js         # тайлы, дороги, здания, машина, вывески
 │   ├── audio.js       # WebAudio: музыка и эффекты
@@ -150,7 +154,7 @@ russia-rpg/
 │   ├── makeup.js      # мини-игра визажиста
 │   ├── sidejob.js     # подработки и экзамены
 │   └── ufa-game.js    # движок, камера, курьер, машина, UI
-├── scripts/           # build.js, perf-budget.js, lighthouse.js
+├── scripts/           # build.js, editor-server.js, perf-budget.js, lighthouse.js
 ├── js/bundle.min.js   # собранный и минифицированный бандл
 └── assets/fonts/      # Pixelify Sans + Golos Text (OFL)
 ```
@@ -182,6 +186,20 @@ Lighthouse теперь запускается автоматически в CI 
 - проверяет бюджет размеров в `npm test`.
 
 Лениво загружаются: `slots`, `roach`, `beach`, `prison`, `online`, `store`, `robbery`, `post`, `console`, `pregnancy`, `birth`, `finale`, `wedding`, `heist`.
+
+---
+
+## Редактор сцен
+
+Быстрое размещение мебели, персонажей и зданий прямо на карте:
+
+```bash
+npm run editor
+```
+
+Откроется `http://127.0.0.1:8123/editor.html`. Выбери локацию, предмет слева и щёлкни по карте. Перетаскивай мышью, меняй размер за угол, `R` — поворот, `Ctrl+Z` — отмена. Кнопка **«Сохранить в игру»** пишет `js/ufa-scenes.js`; игра подхватывает правки после `F5`. Экспорт/импорт JSON — для переноса сцен между копиями проекта.
+
+Подробности: [docs/scene-editor.md](docs/scene-editor.md).
 
 ---
 

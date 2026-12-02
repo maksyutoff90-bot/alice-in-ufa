@@ -713,17 +713,27 @@
     const sheet = heroSheetFor(look, name);
     if (!sheet) return;
     const key = ((c.canvas && c.canvas.id) || 'canvas') + '|' + name;
-    const st = heroStates[key] || (heroStates[key] = { prevX: null, prevY: null, phase: 0, idle: 0 });
-    const ix = Math.round(px), iy = Math.round(py);
+    const st = heroStates[key] || (heroStates[key] = { prevX: null, prevY: null, phase: 0, idle: 0, lastT: 0 });
+    const ix = px, iy = py;
     const moved = st.prevX !== null ? Math.hypot(ix - st.prevX, iy - st.prevY) : 0;
     /* лист: 4 ряда направлений, клетки квадратные; колонка 0 — стойка, дальше кадры ходьбы */
     const CH = Math.max(1, Math.floor(sheet.height / 4));
     const CW = CH;
     const walkFrames = Math.max(1, Math.round(sheet.width / CW) - 1);
-    if (moved > 0.2 && moved < 40) {
+    if (moved > 0.02 && moved < 40) {
       st.idle = 0;
-      st.phase = (st.phase + Math.min(1.5, moved / 16)) % walkFrames;
+      let step = Math.min(1.5, moved / 16);
+      /* Роберт-НПС ходит медленно (0.75 тайла/с), поэтому шаг по пройденному
+         пути почти не двигал кадры. Даём ему минимальные ~5 кадров/с. */
+      if (name === 'robert') {
+        const now = performance.now();
+        const dt = st.lastT ? Math.min(0.1, Math.max(0, (now - st.lastT) / 1000)) : 0;
+        st.lastT = now;
+        step = Math.max(step, Math.min(0.2, dt * 5));
+      }
+      st.phase = (st.phase + step) % walkFrames;
     } else {
+      st.lastT = 0;
       st.idle++;
       if (st.idle > 3) st.phase = 0;
     }
@@ -2852,6 +2862,26 @@
     R(c, x + 9, y + 0, 14, 3, '#f4ead6');
   }
 
+  /* настенный бра: тёплая полоска света на стене, как в референсе */
+  function drawWallSconce(c, x, y, prop, time) {
+    const W = Math.max(16, (prop.w || 2) * 16);
+    const cx = x + W / 2, cy = y + 6;
+    const pulse = 0.92 + Math.sin((time || 0) * 2.3 + x) * 0.05;
+    const g = c.createRadialGradient(cx, cy + 2, 1, cx, cy + 2, 36);
+    g.addColorStop(0, 'rgba(255,226,164,' + (0.34 * pulse).toFixed(3) + ')');
+    g.addColorStop(0.55, 'rgba(255,222,160,0.10)');
+    g.addColorStop(1, 'rgba(255,222,160,0)');
+    c.save();
+    c.fillStyle = g;
+    c.beginPath(); c.arc(cx, cy + 2, 36, 0, Math.PI * 2); c.fill();
+    c.restore();
+    R(c, cx - 13, cy - 4, 26, 4, '#c8c0ae');
+    R(c, cx - 13, cy - 4, 26, 1, '#efe7d4');
+    R(c, cx - 9, cy, 18, 3, '#8b8378');
+    R(c, cx - 7, cy + 2, 14, 2, 'rgba(255,238,194,.9)');
+    R(c, cx - 4, cy + 4, 8, 1, 'rgba(255,238,194,.45)');
+  }
+
   function drawPlant(c, x, y) {
     R(c, x + 4, y + 12, 8, 3, '#8a6242');
     R(c, x + 5, y + 8, 6, 5, '#7c5a3c');
@@ -4907,6 +4937,7 @@
       case 'monument': drawMonument(c, x, y); break;
       case 'door': drawDoor(c, x, y, theme); break;
       case 'homeDoor': drawHomeDoor(c, x, y); break;
+      case 'wallSconce': drawWallSconce(c, x, y, prop, time); break;
       case 'plant': drawPlantFine(c, x, y); break;
       case 'window': drawWindowFine(c, x, y, prop); break;
       case 'salonBuilding': drawFacade(c, x, y, 'salon', time); break;

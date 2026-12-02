@@ -90,7 +90,7 @@
     };
   }
   let state = fresh();
-  let cities = D.getCities(I.lang);
+  let cities = applySceneOverrides(D.getCities(I.lang));
   let scene = null;
   let player = { x: 0, y: 0, dir: 'down', anim: 0, moving: false, frame: 0 };
   let keys = {}, touchKeys = { up: false, down: false, left: false, right: false };
@@ -446,6 +446,22 @@
   }
   function hasSave() { return !!load(); }
 
+  /* Правки из визуального редактора (js/ufa-scenes.js). Локация целиком
+     заменяется, если для неё сохранена сцена; иначе остаются данные игры. */
+  function applySceneOverrides(list) {
+    const pack = window.GAME_SCENES;
+    if (!pack || !pack.locations) return list;
+    const copy = v => JSON.parse(JSON.stringify(v));
+    for (const loc of list) {
+      const over = pack.locations[loc.id];
+      if (!over) continue;
+      if (Array.isArray(over.props)) loc.props = copy(over.props);
+      if (over.npc && typeof over.npc === 'object') loc.npc = copy(over.npc);
+      if (Array.isArray(over.visitors)) loc.visitors = copy(over.visitors);
+    }
+    return list;
+  }
+
   /* ------------------------------ locations ------------------------------ */
   function build(id, spawn) {
     const loc = cities.find(c => c.id === id) || cities[0];
@@ -470,7 +486,7 @@
     if (loc.id === 'apartment' && state.baby && state.childChoice !== 'moscow') {
       const st = childStage();
       baseProps.push({
-        type: 'crib', x: 23, y: 11, w: 2, h: 2, action: 'child', stage: st, sex: state.childSex,
+        type: 'crib', x: 14, y: 8, w: 2, h: 2, action: 'child', stage: st, sex: state.childSex,
         title: T(st === 'baby' ? 'child.crib' : st === 'teen' ? 'child.roomTeen' : 'child.roomAdult'),
         titleEn: 'Child room'
       });
@@ -493,7 +509,7 @@
     if (loc.id === 'apartment' && state.baby && (state.childChoice !== 'moscow' || state.childVisitDay === state.day) && childStage() !== 'baby') {
       npcs.push({
         name: state.childName, role: T('child.role'), roleEn: 'your child',
-        x: 22.3, y: 12.6, look: childLook(),
+        x: 19, y: 9.5, look: childLook(),
         greeting: [T('child.greet', { name: state.childName })],
         questions: [], after: [T('child.after')], idx: npcs.length
       });
@@ -2064,10 +2080,10 @@
       else if (h < 22) pick = Math.random() < 0.6 ? 'tv' : 'eat';
       else pick = Math.random() < 0.6 ? 'tv' : 'eat';
       const actions = {
-        sleep: { x: 12.5, y: 15.4, bubble: '💤', min: 18, max: 30, face: 'up', action: 'sleep' },
-        cook: { x: 4.6, y: 4.8, bubble: '🍳', min: 6, max: 11, face: 'up', action: 'cook' },
-        eat: { x: 3.2, y: 17.6, bubble: '🍽', min: 5, max: 9, face: 'up', action: 'eat' },
-        tv: { x: 12.2, y: 6.6, bubble: '🎮', min: 8, max: 16, face: 'up', action: 'tv' },
+        sleep: { x: 26, y: 14.5, bubble: '💤', min: 18, max: 30, face: 'up', action: 'sleep' },
+        cook: { x: 4.2, y: 10.5, bubble: '🍳', min: 6, max: 11, face: 'up', action: 'cook' },
+        eat: { x: 9, y: 17, bubble: '🍽', min: 5, max: 9, face: 'left', action: 'eat' },
+        tv: { x: 20, y: 7.5, bubble: '🎮', min: 8, max: 16, face: 'up', action: 'tv' },
         wander: null
       };
       let a = actions[pick];
@@ -2602,69 +2618,20 @@
     }
   }
 
-  function drawRobertSleeping(t) {
-    const bx = 16 * TILE, by = 8 * TILE;
-    const breath = Math.sin(t * 1.4) * 1;
-    R(ctx, bx + 18, by + 10 + breath, 40, 18, '#c8443b');
-    R(ctx, bx + 18, by + 10 + breath, 40, 2, '#e06a5a');
-    R(ctx, bx + 18, by + 26 + breath, 40, 2, '#8a2a2a');
-    R(ctx, bx + 6, by + 12, 15, 11, '#f4ead6');
-    R(ctx, bx + 6, by + 12, 15, 1, '#fff8ec');
-    ellipsePx(ctx, bx + 13, by + 17, 5, 5, '#e3b48d');
-    R(ctx, bx + 8, by + 12, 10, 3, '#3b2a20');
-    R(ctx, bx + 8, by + 14, 1, 3, '#3b2a20');
-    R(ctx, bx + 10, by + 17, 2, 1, '#3a2a20');
-    R(ctx, bx + 15, by + 17, 2, 1, '#3a2a20');
-    R(ctx, bx + 12, by + 20, 3, 1, '#8a5a4a');
-    ctx.font = '700 8px "Golos Text", sans-serif';
-    ctx.fillStyle = 'rgba(159,216,255,.8)';
-    const z = Math.sin(t * 2) * 1.5;
-    ctx.fillText('z', bx + 4, by - 2 + z);
-    ctx.font = '700 6px "Golos Text", sans-serif';
-    ctx.fillText('z', bx + 1, by + 4 - z * 0.5);
+  function drawRobertSleeping(nx, ny, t, look) {
+    ART.drawPerson(ctx, nx, ny, look, 'up', 0, 1);
+    ctx.font = '700 9px "Golos Text", sans-serif';
+    ctx.fillStyle = 'rgba(159,216,255,.85)';
+    const z = Math.sin(t * 2) * 2;
+    ctx.fillText('z', nx + 14, ny - 68 + z);
+    ctx.font = '700 7px "Golos Text", sans-serif';
+    ctx.fillText('z', nx + 21, ny - 58 - z * 0.5);
   }
   function drawRobertSeated(nx, ny, t, look) {
-    const skin = (look && look.skin) || '#e3b48d';
-    const coat = (look && look.coat) || '#c8443b';
-    const hair = (look && look.hair) || '#3b2a20';
-    const bob = Math.sin(t * 2.4) * 0.8;
-    ellipsePx(ctx, nx, ny + 2, 7, 3, 'rgba(0,0,0,.28)');
-    R(ctx, nx - 4, ny - 12, 3, 8, '#315f8f');
-    R(ctx, nx + 1, ny - 12, 3, 8, '#315f8f');
-    R(ctx, nx - 6, ny - 23 + bob, 12, 12, coat);
-    R(ctx, nx - 6, ny - 23 + bob, 12, 1, '#e06a5a');
-    ellipsePx(ctx, nx, ny - 27 + bob, 4, 4, skin);
-    R(ctx, nx - 4, ny - 31 + bob, 8, 2, hair);
-    R(ctx, nx - 5, ny - 29 + bob, 1, 3, hair);
-    R(ctx, nx + 4, ny - 29 + bob, 1, 3, hair);
-    R(ctx, nx - 2, ny - 28 + bob, 1, 1, '#2a201a');
-    R(ctx, nx + 2, ny - 28 + bob, 1, 1, '#2a201a');
-    R(ctx, nx - 4, ny - 18 + bob, 3, 4, skin);
-    R(ctx, nx + 2, ny - 18 + bob, 3, 4, skin);
-    R(ctx, nx - 3, ny - 16 + bob, 7, 2, '#2f3a52');
-    R(ctx, nx - 1, ny - 16 + bob, 2, 1, '#ffd98a');
-    ctx.globalAlpha = 0.12 + 0.05 * Math.sin(t * 5);
-    R(ctx, nx - 10, ny - 26 + bob, 20, 18, '#9fd8ff');
-    ctx.globalAlpha = 1;
+    ART.drawPerson(ctx, nx, ny, look, 'up', 0, 1);
   }
   function drawRobertCooking(nx, ny, t, look) {
     ART.drawPerson(ctx, nx, ny, look, 'up', 0, 1, { expression: 'happy' });
-    const skin = (look && look.skin) || '#e3b48d';
-    const stir = Math.sin(t * 6) * 2.5;
-    ctx.strokeStyle = skin;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(nx + 4, ny - 14);
-    ctx.lineTo(nx + 7 + stir, ny - 26);
-    ctx.stroke();
-    R(ctx, nx + 3, ny - 30, 10, 4, '#3a3a42');
-    R(ctx, nx + 3, ny - 30, 10, 1, '#6a6a72');
-    R(ctx, nx + 12, ny - 28, 5, 1, '#4a4a52');
-    R(ctx, nx + 6 + stir, ny - 31, 2, 5, '#c8a060');
-    ctx.globalAlpha = 0.22 + 0.08 * Math.sin(t * 3);
-    ctx.fillStyle = '#e8f4f0';
-    ctx.beginPath(); ctx.ellipse(nx + 6, ny - 36 - (t % 1.4) * 5, 4, 2.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = 1;
   }
 
   let streetSceneTimer = 55;
@@ -3105,7 +3072,7 @@
             else frame = 0;
           }
           if (isRob && robertAI && robertAI.action === 'sleep' && !robertAI.moving) {
-            drawRobertSleeping(t);
+            drawRobertSleeping(nx, ny, t, n.look);
           } else if (isRob && robertAI && robertAI.action === 'tv' && !robertAI.moving) {
             drawRobertSeated(nx, ny, t, n.look);
           } else if (isRob && robertAI && robertAI.action === 'cook' && !robertAI.moving) {
@@ -3116,12 +3083,12 @@
           if (isRob && robertAI && robertAI.bubble) {
             const bob = Math.sin(t * 3) * 1.5;
             ctx.fillStyle = 'rgba(8,14,21,.78)';
-            R(ctx, nx - 8, ny - 42 + bob, 16, 14);
+            R(ctx, nx - 8, ny - 78 + bob, 16, 14);
             ctx.fillStyle = '#ffe8b0';
             ctx.font = '700 9px "Golos Text", sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(robertAI.bubble, nx, ny - 35 + bob);
+            ctx.fillText(robertAI.bubble, nx, ny - 71 + bob);
             ctx.textAlign = 'left';
             ctx.textBaseline = 'alphabetic';
           }
@@ -3757,7 +3724,7 @@
         img.src = src;
       } catch (e) { /* остаёмся на процедурном спрайте */ }
     };
-    load('alice', 'assets/alice-hero.png?v=10');
+    load('alice', 'assets/alice-hero.png?v=11');
     load('robert', 'assets/robert-hero.png?v=4');
     const loadProp = (name, src) => {
       try {
@@ -3768,27 +3735,43 @@
         img.src = src;
       } catch (e) { /* остаёмся на процедурной мебели */ }
     };
-    loadProp('sectional', 'assets/props/sofa.png?v=1');
-    loadProp('bed', 'assets/props/bed.png?v=1');
-    loadProp('kitchen', 'assets/props/kitchen.png?v=2');
-    loadProp('island', 'assets/props/island.png?v=2');
-    loadProp('diningTable', 'assets/props/dining.png?v=2');
-    loadProp('tv', 'assets/props/tv.png?v=2');
-    loadProp('bookshelf', 'assets/props/bookshelf.png?v=1');
-    loadProp('wardrobe', 'assets/props/wardrobe.png?v=2');
-    loadProp('bath', 'assets/props/bath.png?v=1');
-    loadProp('showerSpot', 'assets/props/shower.png?v=1');
+    loadProp('sectional', 'assets/props/sectional.png?v=4');
+    loadProp('sofa', 'assets/props/sofa.png?v=1');
+    loadProp('couch', 'assets/props/couch.png?v=5');
+    loadProp('bed', 'assets/props/bed.png?v=5');
+    loadProp('kitchen', 'assets/props/kitchen.png?v=5');
+    loadProp('diningTable', 'assets/props/diningTable.png?v=4');
+    loadProp('tv', 'assets/props/tv.png?v=4');
+    loadProp('bookshelf', 'assets/props/bookshelf.png?v=4');
+    loadProp('closet', 'assets/props/closet.png?v=4');
+    loadProp('coffeeTable', 'assets/props/coffeeTable.png?v=4');
+    loadProp('cabinet', 'assets/props/cabinet.png?v=4');
+    loadProp('laptop', 'assets/props/laptop.png?v=4');
+    loadProp('windowA', 'assets/props/windowA.png?v=4');
+    loadProp('windowB', 'assets/props/windowB.png?v=4');
+    loadProp('windowC', 'assets/props/windowC.png?v=4');
+    loadProp('paintingA', 'assets/props/paintingA.png?v=4');
+    loadProp('paintingB', 'assets/props/paintingB.png?v=4');
+    loadProp('paintingC', 'assets/props/paintingC.png?v=4');
+    loadProp('paintingD', 'assets/props/paintingD.png?v=4');
+    loadProp('bath', 'assets/props/bath.png?v=5');
+    loadProp('showerSpot', 'assets/props/showerSpot.png?v=4');
     loadProp('plant', 'assets/props/plant.png?v=1');
-    loadProp('nightstand', 'assets/props/nightstand.png?v=1');
+    loadProp('plantSmall', 'assets/props/plantSmall.png?v=4');
+    loadProp('nightstand', 'assets/props/nightstand.png?v=4');
+    loadProp('rug', 'assets/props/rug.png?v=3');
+    loadProp('toilet', 'assets/props/toilet.png?v=3');
+    loadProp('sink', 'assets/props/sink.png?v=3');
+    loadProp('mirror', 'assets/props/mirror.png?v=3');
+    loadProp('towelShelf', 'assets/props/towelShelf.png?v=3');
+    loadProp('bathMat', 'assets/props/bathMat.png?v=4');
     loadProp('record', 'assets/props/record.png?v=1');
     loadProp('vacuum', 'assets/props/vacuum.png?v=1');
-    loadProp('rug', 'assets/props/rug.png?v=1');
-    loadProp('pendant', 'assets/props/pendant.png?v=1');
     loadProp('computer', 'assets/props/computer.png?v=1');
+    loadProp('island', 'assets/props/island.png?v=1');
+    loadProp('wardrobe', 'assets/props/wardrobe.png?v=1');
     loadProp('workbench', 'assets/props/workbench.png?v=1');
-    loadProp('toilet', 'assets/props/toilet.png?v=1');
-    loadProp('sink', 'assets/props/sink.png?v=1');
-    loadProp('bathMat', 'assets/props/bath-mat.png?v=1');
+    loadProp('pendant', 'assets/props/pendant.png?v=1');
     const loadTex = (name, src) => {
       try {
         const img = new Image();
@@ -4357,6 +4340,9 @@
       text = T('activity.sinkText');
       add(T('activity.washUp'), () => { addTime(12); state.health = clamp(state.health + 4, 0, 100); state.energy = clamp(state.energy + 3, 0, 100); updateHUD(); save(); toast(T('activity.washUpText'), 'ok', '💧'); hideSheets(); });
       add(T('activity.brushTeeth'), () => { addTime(8); state.health = clamp(state.health + 2, 0, 100); updateHUD(); save(); toast(T('activity.brushTeethText'), 'ok', '🪥'); hideSheets(); });
+    } else if (kind === 'towels') {
+      text = T('activity.towelsText');
+      add(T('activity.takeTowel'), () => { addTime(6); state.energy = clamp(state.energy + 2, 0, 100); state.health = clamp(state.health + 1, 0, 100); updateHUD(); save(); toast(T('activity.takeTowelText'), 'ok', '🧺'); hideSheets(); });
     } else if (kind === 'bookshelf') {
       text = T('activity.bookshelfText');
       add(T('activity.read'), () => { addTime(30); state.energy = clamp(state.energy + 8, 0, 100); updateHUD(); save(); toast(T('activity.readText'), 'ok', '📖'); hideSheets(); });
@@ -8867,7 +8853,7 @@
     requestAnimationFrame(loop);
   }
   I.onChange(() => {
-    cities = D.getCities(I.lang);
+    cities = applySceneOverrides(D.getCities(I.lang));
     if (mode === 'title') { updateTitle(); return; }
     const keep = { x: player.x, y: player.y, dir: player.dir };
     hideSheets();
@@ -8878,7 +8864,7 @@
     if (overlay === 'ending') showEnding();
   });
   function boot() {
-    state = fresh(); cities = D.getCities(I.lang);
+    state = fresh(); cities = applySceneOverrides(D.getCities(I.lang));
     I.applyStatic();
     bindTouch();
     updateHUD(); updateTitle();
@@ -8902,7 +8888,7 @@
       if (!scene || !robertAI) return;
       const n = scene.npcs.find(x => x.name === 'Роберт' || x.name === 'Robert');
       if (!n) return;
-      const at = { sleep: [18, 9.2], tv: [5.5, 5.4], cook: [16.5, 3.2], eat: [17, 6.2] }[action];
+      const at = { sleep: [26, 14.5], tv: [20, 7.5], cook: [6, 9.5], eat: [9, 17] }[action];
       if (!at) return;
       n.x = at[0]; n.y = at[1];
       robertAI.action = action;

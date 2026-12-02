@@ -22,7 +22,10 @@ const missingEn = Object.keys(ru).filter(k => !(k in en));
 const missingRu = Object.keys(en).filter(k => !(k in ru));
 const cyrEn = Object.keys(en).filter(k => /[\u0400-\u04FF]/.test(String(en[k])));
 
-const files = fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.endsWith('.js') && !f.startsWith('strings-') && !f.includes('.min.'));
+const files = fs.readdirSync(path.join(ROOT, 'js')).filter(f =>
+  f.endsWith('.js') && !f.startsWith('strings-') && !f.includes('.min.') && f !== 'editor.js'
+);
+// js/editor.js — локальный инструмент разработчика, не часть игры и не переводится.
 const bad = [];
 for (const f of files) {
   const text = fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');

@@ -5,6 +5,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "editor": "node scripts/editor-server.js",
+    "comfy": "powershell -ExecutionPolicy Bypass -File scripts/comfy-start.ps1",
+    "gen:sprite": "node scripts/gen-sprite.mjs",
     "build": "node scripts/build.js",
     "build:check": "node scripts/build.js --check",
     "perf": "node scripts/perf-budget.js",

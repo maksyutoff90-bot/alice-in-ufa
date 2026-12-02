@@ -1,11 +1,12 @@
 /* Alice in Ufa — service worker: офлайн-режим для GitHub Pages */
 'use strict';
 
-const CACHE = 'alice-ufa-v10';
+const CACHE = 'alice-ufa-v12';
 const CORE = [
   './',
   './index.html',
   './js/i18n-boot.js',
+  './js/ufa-scenes.js',
   './js/bundle.min.js'
 ];
 
